@@ -2221,11 +2221,14 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
                              inner,
                              () =>
                              {
-                                 if (cancelNextUpsert)
+                                 if (!cancelNextUpsert)
                                  {
-                                     cancelNextUpsert = false;
-                                     abortCts.Cancel();
+                                     return false;
                                  }
+
+                                 cancelNextUpsert = false;
+                                 abortCts.Cancel();
+                                 return true;
                              })))
         {
             using var http = new HttpClient();
@@ -2251,6 +2254,20 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
                     "42",
                     new { username = "alice", enabled = true, backendId = "secondary", streamLimit = 3 },
                     abortCts.Token));
+
+            // Client-side HttpClient cancellation returns before Kestrel finishes propagating RequestAborted
+            // and persisting the fail-closed rollback state.
+            var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
+            while (DateTimeOffset.UtcNow < deadline)
+            {
+                var current = await store1.FindUserAsync("42");
+                if (current is { Enabled: false })
+                {
+                    break;
+                }
+
+                await Task.Delay(20);
+            }
 
             secondaryUserId = mockB.GetUserIdByUsername("grainwave_42")!.Value;
             Assert.Null(mockA.GetApiKey(mainUserId));
@@ -3727,7 +3744,7 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
 
     private sealed class CancelOnUpsertStoreDecorator(
         IGatewayStore inner,
-        Action onBeforeUpsert) : IGatewayStore
+        Func<bool> onBeforeUpsert) : IGatewayStore
     {
         public Task InitializeAsync(CancellationToken cancellationToken = default) => inner.InitializeAsync(cancellationToken);
         public Task<LiveTvUser?> FindAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.FindAsync(siloUserId, cancellationToken);
@@ -3735,11 +3752,15 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         public Task<IReadOnlyList<StoredUserSummary>> ListUsersAsync(CancellationToken cancellationToken = default) => inner.ListUsersAsync(cancellationToken);
         public Task<StoredUserSummary?> FindUserAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.FindUserAsync(siloUserId, cancellationToken);
         public Task<StoredUserSecrets?> GetUserSecretsAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.GetUserSecretsAsync(siloUserId, cancellationToken);
-        public Task<StoredUserSummary> UpsertEnabledUserAsync(UpsertEnabledUserCommand command, CancellationToken cancellationToken = default)
+        public async Task<StoredUserSummary> UpsertEnabledUserAsync(UpsertEnabledUserCommand command, CancellationToken cancellationToken = default)
         {
-            onBeforeUpsert();
+            if (onBeforeUpsert())
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
-            return inner.UpsertEnabledUserAsync(command, cancellationToken);
+            return await inner.UpsertEnabledUserAsync(command, cancellationToken);
         }
         public Task<DisableUserResult> DisableUserAsync(DisableUserCommand command, CancellationToken cancellationToken = default) => inner.DisableUserAsync(command, cancellationToken);
         public Task<int?> GetRevocationEpochAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.GetRevocationEpochAsync(siloUserId, cancellationToken);
