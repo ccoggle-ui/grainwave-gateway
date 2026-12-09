@@ -1809,7 +1809,7 @@ public sealed class SiloAuthHandlerTests
 
     private static string CaptureJsonConsole(Action<ILogger> emit, bool redact)
     {
-        var capture = new StringWriter();
+        var capture = new ThreadSafeStringWriter();
         var original = Console.Out;
         Console.SetOut(capture);
         try
@@ -1882,7 +1882,7 @@ public sealed class SiloAuthHandlerTests
 
     private static async Task<string> CaptureKestrelJsonConsoleAsync(IReadOnlyList<string> rawPaths, bool redact)
     {
-        var capture = new StringWriter();
+        var capture = new ThreadSafeStringWriter();
         var original = Console.Out;
         Console.SetOut(capture);
         try
@@ -1962,6 +1962,59 @@ public sealed class SiloAuthHandlerTests
         }
 
         return capture.ToString();
+    }
+
+    private sealed class ThreadSafeStringWriter : TextWriter
+    {
+        private readonly object _gate = new();
+        private readonly StringBuilder _buffer = new();
+
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public override void Write(char value)
+        {
+            lock (_gate)
+            {
+                _buffer.Append(value);
+            }
+        }
+
+        public override void Write(string? value)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            lock (_gate)
+            {
+                _buffer.Append(value);
+            }
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            lock (_gate)
+            {
+                _buffer.Append(buffer, index, count);
+            }
+        }
+
+        public override void Write(ReadOnlySpan<char> buffer)
+        {
+            lock (_gate)
+            {
+                _buffer.Append(buffer);
+            }
+        }
+
+        public override string ToString()
+        {
+            lock (_gate)
+            {
+                return _buffer.ToString();
+            }
+        }
     }
 
     private sealed class CapturingLoggerProvider : ILoggerProvider
