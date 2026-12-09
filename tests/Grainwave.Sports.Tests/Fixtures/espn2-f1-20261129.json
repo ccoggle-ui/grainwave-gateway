@@ -1,0 +1,119 @@
+{
+  "events": [
+    {
+      "id": "600057450",
+      "date": "2026-11-27T13:30Z",
+      "name": "Qatar Airways Qatar Grand Prix",
+      "shortName": "Qatar Airways Qatar GP",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "5829",
+              "homeAway": null
+            },
+            {
+              "id": "5503",
+              "homeAway": null
+            },
+            {
+              "id": "5790",
+              "homeAway": null
+            },
+            {
+              "id": "5579",
+              "homeAway": null
+            },
+            {
+              "id": "5752",
+              "homeAway": null
+            },
+            {
+              "id": "4665",
+              "homeAway": null
+            },
+            {
+              "id": "5498",
+              "homeAway": null
+            },
+            {
+              "id": "868",
+              "homeAway": null
+            },
+            {
+              "id": "5855",
+              "homeAway": null
+            },
+            {
+              "id": "5501",
+              "homeAway": null
+            },
+            {
+              "id": "5835",
+              "homeAway": null
+            },
+            {
+              "id": "5823",
+              "homeAway": null
+            },
+            {
+              "id": "4396",
+              "homeAway": null
+            },
+            {
+              "id": "5741",
+              "homeAway": null
+            },
+            {
+              "id": "5912",
+              "homeAway": null
+            },
+            {
+              "id": "5592",
+              "homeAway": null
+            },
+            {
+              "id": "5789",
+              "homeAway": null
+            },
+            {
+              "id": "4686",
+              "homeAway": null
+            },
+            {
+              "id": "5868",
+              "homeAway": null
+            },
+            {
+              "id": "4775",
+              "homeAway": null
+            },
+            {
+              "id": "4472",
+              "homeAway": null
+            },
+            {
+              "id": "4520",
+              "homeAway": null
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "Apple TV"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

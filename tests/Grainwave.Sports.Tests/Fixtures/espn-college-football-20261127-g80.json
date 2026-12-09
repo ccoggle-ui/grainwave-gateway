@@ -1,0 +1,446 @@
+{
+    "events":  [
+                   {
+                       "id":  "401856762",
+                       "date":  "2026-11-27T17:00Z",
+                       "name":  "Mississippi State Bulldogs at Ole Miss Rebels",
+                       "shortName":  "MSST @ MISS",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "145",
+                                                                                     "location":  "Ole Miss",
+                                                                                     "name":  "Rebels",
+                                                                                     "displayName":  "Ole Miss Rebels",
+                                                                                     "shortDisplayName":  "Ole Miss",
+                                                                                     "abbreviation":  "MISS"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "344",
+                                                                                     "location":  "Mississippi State",
+                                                                                     "name":  "Bulldogs",
+                                                                                     "displayName":  "Mississippi State Bulldogs",
+                                                                                     "shortDisplayName":  "Mississippi St",
+                                                                                     "abbreviation":  "MSST"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401862840",
+                       "date":  "2026-11-27T17:00Z",
+                       "name":  "Tulsa Golden Hurricane at UTSA Roadrunners",
+                       "shortName":  "TLSA @ UTSA",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2636",
+                                                                                     "location":  "UTSA",
+                                                                                     "name":  "Roadrunners",
+                                                                                     "displayName":  "UTSA Roadrunners",
+                                                                                     "shortDisplayName":  "UTSA",
+                                                                                     "abbreviation":  "UTSA"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "202",
+                                                                                     "location":  "Tulsa",
+                                                                                     "name":  "Golden Hurricane",
+                                                                                     "displayName":  "Tulsa Golden Hurricane",
+                                                                                     "shortDisplayName":  "Tulsa",
+                                                                                     "abbreviation":  "TLSA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401866472",
+                       "date":  "2026-11-27T17:00Z",
+                       "name":  "Buffalo Bulls at Akron Zips",
+                       "shortName":  "BUFF @ AKR",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2006",
+                                                                                     "location":  "Akron",
+                                                                                     "name":  "Zips",
+                                                                                     "displayName":  "Akron Zips",
+                                                                                     "shortDisplayName":  "Akron",
+                                                                                     "abbreviation":  "AKR"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2084",
+                                                                                     "location":  "Buffalo",
+                                                                                     "name":  "Bulls",
+                                                                                     "displayName":  "Buffalo Bulls",
+                                                                                     "shortDisplayName":  "Buffalo",
+                                                                                     "abbreviation":  "BUFF"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401866473",
+                       "date":  "2026-11-27T17:00Z",
+                       "name":  "Toledo Rockets at Ohio Bobcats",
+                       "shortName":  "TOL @ OHIO",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "195",
+                                                                                     "location":  "Ohio",
+                                                                                     "name":  "Bobcats",
+                                                                                     "displayName":  "Ohio Bobcats",
+                                                                                     "shortDisplayName":  "Ohio",
+                                                                                     "abbreviation":  "OHIO"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2649",
+                                                                                     "location":  "Toledo",
+                                                                                     "name":  "Rockets",
+                                                                                     "displayName":  "Toledo Rockets",
+                                                                                     "shortDisplayName":  "Toledo",
+                                                                                     "abbreviation":  "TOL"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401858536",
+                       "date":  "2026-11-27T17:08Z",
+                       "name":  "Nebraska Cornhuskers at Iowa Hawkeyes",
+                       "shortName":  "NEB @ IOWA",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2294",
+                                                                                     "location":  "Iowa",
+                                                                                     "name":  "Hawkeyes",
+                                                                                     "displayName":  "Iowa Hawkeyes",
+                                                                                     "shortDisplayName":  "Iowa",
+                                                                                     "abbreviation":  "IOWA"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "158",
+                                                                                     "location":  "Nebraska",
+                                                                                     "name":  "Cornhuskers",
+                                                                                     "displayName":  "Nebraska Cornhuskers",
+                                                                                     "shortDisplayName":  "Nebraska",
+                                                                                     "abbreviation":  "NEB"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401869930",
+                       "date":  "2026-11-27T20:00Z",
+                       "name":  "App State Mountaineers at South Alabama Jaguars",
+                       "shortName":  "APP @ USA",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "6",
+                                                                                     "location":  "South Alabama",
+                                                                                     "name":  "Jaguars",
+                                                                                     "displayName":  "South Alabama Jaguars",
+                                                                                     "shortDisplayName":  "South Alabama",
+                                                                                     "abbreviation":  "USA"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2026",
+                                                                                     "location":  "App State",
+                                                                                     "name":  "Mountaineers",
+                                                                                     "displayName":  "App State Mountaineers",
+                                                                                     "shortDisplayName":  "App State",
+                                                                                     "abbreviation":  "APP"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401856759",
+                       "date":  "2026-11-27T20:30Z",
+                       "name":  "Florida Gators at Florida State Seminoles",
+                       "shortName":  "FLA @ FSU",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "52",
+                                                                                     "location":  "Florida State",
+                                                                                     "name":  "Seminoles",
+                                                                                     "displayName":  "Florida State Seminoles",
+                                                                                     "shortDisplayName":  "Florida St",
+                                                                                     "abbreviation":  "FSU"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "57",
+                                                                                     "location":  "Florida",
+                                                                                     "name":  "Gators",
+                                                                                     "displayName":  "Florida Gators",
+                                                                                     "shortDisplayName":  "Florida",
+                                                                                     "abbreviation":  "FLA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401862838",
+                       "date":  "2026-11-27T20:30Z",
+                       "name":  "Temple Owls at Memphis Tigers",
+                       "shortName":  "TEM @ MEM",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "235",
+                                                                                     "location":  "Memphis",
+                                                                                     "name":  "Tigers",
+                                                                                     "displayName":  "Memphis Tigers",
+                                                                                     "shortDisplayName":  "Memphis",
+                                                                                     "abbreviation":  "MEM"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "218",
+                                                                                     "location":  "Temple",
+                                                                                     "name":  "Owls",
+                                                                                     "displayName":  "Temple Owls",
+                                                                                     "shortDisplayName":  "Temple",
+                                                                                     "abbreviation":  "TEM"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401864549",
+                       "date":  "2026-11-27T20:30Z",
+                       "name":  "North Dakota State Bison at San José State Spartans",
+                       "shortName":  "NDSU @ SJSU",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "23",
+                                                                                     "location":  "San José State",
+                                                                                     "name":  "Spartans",
+                                                                                     "displayName":  "San José State Spartans",
+                                                                                     "shortDisplayName":  "San José St",
+                                                                                     "abbreviation":  "SJSU"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2449",
+                                                                                     "location":  "North Dakota State",
+                                                                                     "name":  "Bison",
+                                                                                     "displayName":  "North Dakota State Bison",
+                                                                                     "shortDisplayName":  "N Dakota St",
+                                                                                     "abbreviation":  "NDSU"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401864546",
+                       "date":  "2026-11-27T21:30Z",
+                       "name":  "Air Force Falcons at New Mexico Lobos",
+                       "shortName":  "AFA @ UNM",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "167",
+                                                                                     "location":  "New Mexico",
+                                                                                     "name":  "Lobos",
+                                                                                     "displayName":  "New Mexico Lobos",
+                                                                                     "shortDisplayName":  "New Mexico",
+                                                                                     "abbreviation":  "UNM"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2005",
+                                                                                     "location":  "Air Force",
+                                                                                     "name":  "Falcons",
+                                                                                     "displayName":  "Air Force Falcons",
+                                                                                     "shortDisplayName":  "Air Force",
+                                                                                     "abbreviation":  "AFA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401856756",
+                       "date":  "2026-11-28T00:30Z",
+                       "name":  "Texas Longhorns at Texas A\u0026M Aggies",
+                       "shortName":  "TEX @ TA\u0026M",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "245",
+                                                                                     "location":  "Texas A\u0026M",
+                                                                                     "name":  "Aggies",
+                                                                                     "displayName":  "Texas A\u0026M Aggies",
+                                                                                     "shortDisplayName":  "Texas A\u0026M",
+                                                                                     "abbreviation":  "TA\u0026M"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "251",
+                                                                                     "location":  "Texas",
+                                                                                     "name":  "Longhorns",
+                                                                                     "displayName":  "Texas Longhorns",
+                                                                                     "shortDisplayName":  "Texas",
+                                                                                     "abbreviation":  "TEX"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401858544",
+                       "date":  "2026-11-28T00:30Z",
+                       "name":  "Minnesota Golden Gophers at Wisconsin Badgers",
+                       "shortName":  "MINN @ WIS",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "275",
+                                                                                     "location":  "Wisconsin",
+                                                                                     "name":  "Badgers",
+                                                                                     "displayName":  "Wisconsin Badgers",
+                                                                                     "shortDisplayName":  "Wisconsin",
+                                                                                     "abbreviation":  "WIS"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "135",
+                                                                                     "location":  "Minnesota",
+                                                                                     "name":  "Golden Gophers",
+                                                                                     "displayName":  "Minnesota Golden Gophers",
+                                                                                     "shortDisplayName":  "Minnesota",
+                                                                                     "abbreviation":  "MINN"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401856880",
+                       "date":  "2026-11-28T02:00Z",
+                       "name":  "West Virginia Mountaineers at Utah Utes",
+                       "shortName":  "WVU @ UTAH",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "254",
+                                                                                     "location":  "Utah",
+                                                                                     "name":  "Utes",
+                                                                                     "displayName":  "Utah Utes",
+                                                                                     "shortDisplayName":  "Utah",
+                                                                                     "abbreviation":  "UTAH"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "277",
+                                                                                     "location":  "West Virginia",
+                                                                                     "name":  "Mountaineers",
+                                                                                     "displayName":  "West Virginia Mountaineers",
+                                                                                     "shortDisplayName":  "West Virginia",
+                                                                                     "abbreviation":  "WVU"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

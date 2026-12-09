@@ -1,0 +1,169 @@
+{
+  "v": 2,
+  "token": "613a9f4c6191504e3d808ce492caca9b",
+  "now": "2026-11-29T18:00:00Z",
+  "tz": "America/New_York",
+  "enrichment": "on",
+  "espnAsOfUtc": "2026-11-29T17:58:00Z",
+  "sports": [
+    {
+      "id": "football",
+      "name": "Football",
+      "leagues": [
+        {
+          "id": "nfl",
+          "name": "NFL"
+        }
+      ]
+    },
+    {
+      "id": "basketball",
+      "name": "Basketball",
+      "leagues": [
+        {
+          "id": "nba",
+          "name": "NBA"
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "name": "Other",
+      "leagues": [
+        {
+          "id": "other",
+          "name": "Other"
+        }
+      ]
+    }
+  ],
+  "games": [
+    {
+      "id": "espn:401772800",
+      "aliases": [],
+      "sport": "basketball",
+      "league": "nba",
+      "leagueName": "NBA",
+      "kind": "matchup",
+      "title": "Boston Celtics @ New York Knicks",
+      "away": {
+        "espnId": "2",
+        "name": "Boston Celtics",
+        "abbr": "BOS",
+        "record": "14-4",
+        "score": "112",
+        "winner": true
+      },
+      "home": {
+        "espnId": "18",
+        "name": "New York Knicks",
+        "abbr": "NYK",
+        "record": "10-8",
+        "score": "104",
+        "winner": false
+      },
+      "day": "2026-11-28",
+      "startUtc": "2026-11-29T00:30:00Z",
+      "endUtc": "2026-11-29T03:00:00Z",
+      "state": "post",
+      "detail": "Final",
+      "network": "TNT",
+      "followed": false,
+      "channelCount": 1,
+      "onNow": false,
+      "availability": "available"
+    },
+    {
+      "id": "espn:401772891",
+      "aliases": [
+        "t:112233445566"
+      ],
+      "sport": "football",
+      "league": "nfl",
+      "leagueName": "NFL",
+      "kind": "matchup",
+      "title": "Kansas City Chiefs @ Buffalo Bills",
+      "away": {
+        "espnId": "12",
+        "name": "Kansas City Chiefs",
+        "abbr": "KC",
+        "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/kc.png",
+        "record": "10-1",
+        "score": "21"
+      },
+      "home": {
+        "espnId": "2",
+        "name": "Buffalo Bills",
+        "abbr": "BUF",
+        "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/buf.png",
+        "record": "9-2",
+        "score": "17"
+      },
+      "day": "2026-11-29",
+      "startUtc": "2026-11-29T17:00:00Z",
+      "endUtc": "2026-11-29T20:30:00Z",
+      "state": "in",
+      "detail": "Q3 08:42",
+      "network": "CBS",
+      "odds": {
+        "provider": "ESPN BET",
+        "details": "KC -2.5",
+        "overUnder": 47.5,
+        "spread": -2.5,
+        "awayMoneyline": -135,
+        "homeMoneyline": 115,
+        "asOfUtc": "2026-11-29T17:58:00Z"
+      },
+      "followed": true,
+      "channelCount": 2,
+      "onNow": true,
+      "availability": "available"
+    },
+    {
+      "id": "t:abcdef012345",
+      "aliases": [],
+      "sport": "other",
+      "league": "other",
+      "leagueName": "Other",
+      "kind": "event",
+      "title": "Formula 1 Qatar Grand Prix",
+      "day": "2026-11-30",
+      "startUtc": "2026-11-30T16:00:00Z",
+      "state": "unknown",
+      "followed": false,
+      "channelCount": 0,
+      "onNow": false,
+      "availability": "none"
+    },
+    {
+      "id": "espn:401773100",
+      "aliases": [],
+      "sport": "football",
+      "league": "nfl",
+      "leagueName": "NFL",
+      "kind": "matchup",
+      "title": "Green Bay Packers @ Detroit Lions",
+      "away": {
+        "espnId": "9",
+        "name": "Green Bay Packers",
+        "abbr": "GB",
+        "record": "8-3"
+      },
+      "home": {
+        "espnId": "8",
+        "name": "Detroit Lions",
+        "abbr": "DET",
+        "record": "10-1"
+      },
+      "day": "2026-12-03",
+      "startUtc": "2026-12-04T01:15:00Z",
+      "state": "pre",
+      "detail": "Thu, Dec 3 at 8:15 PM EST",
+      "network": "Prime Video",
+      "followed": false,
+      "channelCount": 0,
+      "onNow": false,
+      "availability": "pending"
+    }
+  ]
+}

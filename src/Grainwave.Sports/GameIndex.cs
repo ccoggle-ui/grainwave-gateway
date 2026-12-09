@@ -1,0 +1,1103 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Ported from JellyLive (owner-authored, relicensed by the author).
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+
+namespace Grainwave.Sports;
+
+/// <summary>
+/// An immutable rebuild of the game index: every game on now or coming up in
+/// <c>built - 6 h .. built + 24 h</c> with all the channels carrying it.
+/// </summary>
+/// <param name="BuiltUtc">When the snapshot was built (UTC).</param>
+/// <param name="Games">The games, ordered by start time.</param>
+/// <param name="ChannelCount">How many channels the build considered.</param>
+/// <param name="ProgrammeCount">How many guide programmes the build considered.</param>
+/// <param name="BuildSequence">Monotonic build number, incremented per successful build.</param>
+public sealed record GameIndexSnapshot(
+    DateTimeOffset BuiltUtc,
+    IReadOnlyList<ChannelGame> Games,
+    int ChannelCount,
+    int ProgrammeCount,
+    long BuildSequence = 0);
+
+/// <summary>
+/// Merges Teamarr event channels, Teamarr-less event channels and linear airings into one
+/// <see cref="ChannelGame"/> per game, matched against the ESPN league schedules.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The index is built in two layers so it never touches a network or a database per request:
+/// <see cref="RebuildAsync"/> reads the injected <see cref="IGameGuideSource"/> and
+/// <see cref="ITeamarrEventChannelSource"/>, fetches the ESPN priority window through
+/// <see cref="LeagueScheduleService"/>, and calls the pure <see cref="Build"/>.
+/// <see cref="GetGames"/> only reads <see cref="Current"/>.
+/// </para>
+/// <para>
+/// The matching rules are ported unchanged from the JellyLive game index: teamarr channels are
+/// identified by Teamarr's own metadata, by the <c>teamarr-event-</c> EPG id, or by the legacy
+/// <c>Live Sports</c>/7000-7999 heuristics; every other channel is scanned for ESPN-matched or
+/// self-described games. Games merge on the ESPN event id, then on canonical teams plus start
+/// time, so a simulcast on forty affiliates is one game with forty channels.
+/// </para>
+/// </remarks>
+public sealed class GameIndex : IGameChannelSource
+{
+    /// <summary>How far before "now" the index looks.</summary>
+    public static readonly TimeSpan WindowBack = TimeSpan.FromHours(6);
+
+    /// <summary>How far after "now" the index looks.</summary>
+    public static readonly TimeSpan WindowAhead = TimeSpan.FromHours(24);
+
+    /// <summary>The EPG id prefix Teamarr gives the channels it creates.</summary>
+    public const string TeamarrEventTvgIdPrefix = "teamarr-event-";
+
+    private const string TeamarrSource = "teamarr";
+    private const string LinearSource = "linear";
+    private const string OtherLeagueId = "other";
+    private const string DefaultLeagueName = "Sports";
+    private const string LiveSportsGroupPrefix = "Live Sports";
+    private const int TeamarrNumberMin = 7000;
+    private const int TeamarrNumberMax = 7999;
+
+    /// <summary>
+    /// Air window assumed for a Teamarr event channel whose EPG has not arrived yet, so the
+    /// channel is still listed for its game.
+    /// </summary>
+    private static readonly TimeSpan DefaultEventAirDuration = TimeSpan.FromHours(3);
+
+    private static readonly Regex TeamarrSidesSeparatorRegex = new(@"\s+(?:vs\.?|v|versus|@|at)\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SidesSeparatorRegex = new(@"\s+(?:vs\.?|v|versus|contre|x|@|at|[-\u2013\u2014/\u00d7])\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex NonAlphanumericRegex = new("[^a-z0-9]+", RegexOptions.Compiled);
+
+    private readonly LeagueScheduleService _leagueSchedules;
+    private readonly IGameGuideSource _guideSource;
+    private readonly ITeamarrEventChannelSource? _teamarrSource;
+    private readonly ILogger<GameIndex>? _logger;
+    private readonly TimeProvider _timeProvider;
+    private readonly Func<SportsOptions> _optionsProvider;
+
+    private GameIndexSnapshot? _current;
+    private long _buildSequence;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GameIndex"/> class.
+    /// </summary>
+    /// <param name="leagueSchedules">The ESPN schedule service.</param>
+    /// <param name="guideSource">The channel and guide programme source.</param>
+    /// <param name="teamarrSource">Optional Teamarr event channel source.</param>
+    /// <param name="logger">Optional logger.</param>
+    /// <param name="timeProvider">Optional clock, for tests.</param>
+    /// <param name="optionsProvider">Optional options provider, for tests.</param>
+    public GameIndex(
+        LeagueScheduleService leagueSchedules,
+        IGameGuideSource guideSource,
+        ITeamarrEventChannelSource? teamarrSource = null,
+        ILogger<GameIndex>? logger = null,
+        TimeProvider? timeProvider = null,
+        Func<SportsOptions>? optionsProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(leagueSchedules);
+        ArgumentNullException.ThrowIfNull(guideSource);
+
+        _leagueSchedules = leagueSchedules;
+        _guideSource = guideSource;
+        _teamarrSource = teamarrSource;
+        _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _optionsProvider = optionsProvider ?? (() => new SportsOptions());
+    }
+
+    /// <summary>Gets the current snapshot without building or blocking.</summary>
+    public GameIndexSnapshot? Current => Volatile.Read(ref _current);
+
+    /// <inheritdoc />
+    public IReadOnlyList<ChannelGame> GetGames(DateTimeOffset from, DateTimeOffset to)
+    {
+        var snapshot = Current;
+        if (snapshot is null || to <= from)
+        {
+            return Array.Empty<ChannelGame>();
+        }
+
+        var games = new List<ChannelGame>(snapshot.Games.Count);
+        foreach (var game in snapshot.Games)
+        {
+            if (game.Channels is not { Count: > 0 } channels)
+            {
+                continue;
+            }
+
+            List<ChannelGameChannel>? activeChannels = null;
+            foreach (var channel in channels)
+            {
+                if (string.IsNullOrWhiteSpace(channel.ChannelId)
+                    || channel.AirStartUtc >= to
+                    || channel.AirEndUtc <= from)
+                {
+                    continue;
+                }
+
+                activeChannels ??= new List<ChannelGameChannel>(channels.Count);
+                activeChannels.Add(channel);
+            }
+
+            if (activeChannels is null)
+            {
+                continue;
+            }
+
+            games.Add(activeChannels.Count == channels.Count
+                ? game
+                : game with { Channels = activeChannels });
+        }
+
+        return games;
+    }
+
+    /// <summary>
+    /// Rebuilds the index: reads the guide and Teamarr snapshots, fetches the ESPN priority
+    /// window, and swaps in a new <see cref="Current"/>. Faults are logged, never thrown.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The new snapshot, the previous one when the build faulted, or <see langword="null"/> before the first build.</returns>
+    public async Task<GameIndexSnapshot?> RebuildAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var options = _optionsProvider();
+            var now = _timeProvider.GetUtcNow();
+            var windowStart = now - WindowBack;
+            var windowEnd = now + WindowAhead;
+
+            // The guide and Teamarr reads are in-memory snapshot reads, so they are taken before
+            // the ESPN fetch instead of racing it: no branch can then be left unobserved.
+            var channels = _guideSource.GetChannels();
+            var programmes = _guideSource.GetProgrammes(windowStart, windowEnd);
+            var teamarrEvents = _teamarrSource?.GetEventChannels() ?? Array.Empty<TeamarrEventChannel>();
+
+            var scheduleDays = Math.Clamp(
+                options.ScheduleDays,
+                SportsOptions.MinScheduleDays,
+                SportsOptions.MaxScheduleDays);
+            var espnWindow = await _leagueSchedules
+                .FetchPriorityWindowAsync(Leagues.All, scheduleDays, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+
+            var schedule = ExtractWindowGames(espnWindow, windowStart.UtcDateTime, windowEnd.UtcDateTime);
+            var sequence = Interlocked.Increment(ref _buildSequence);
+            var snapshot = Build(channels, programmes, teamarrEvents, schedule, now, sequence);
+
+            Volatile.Write(ref _current, snapshot);
+            _logger?.LogInformation(
+                "game index built: {GameCount} games in {ChannelCount} channels, {ProgrammeCount} programmes, {EspnGameCount} espn games, enrichment {EnrichmentStatus}",
+                snapshot.Games.Count,
+                snapshot.ChannelCount,
+                snapshot.ProgrammeCount,
+                schedule.Count,
+                espnWindow.Health.EnrichmentStatus);
+
+            return snapshot;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Failed to build the game index");
+            return Current;
+        }
+    }
+
+    /// <summary>
+    /// Builds a snapshot from already-loaded input. Pure: no clock, network or cache access,
+    /// so tests can run it on fixtures.
+    /// </summary>
+    /// <param name="channels">The channels, with their snapshot indexes and groups.</param>
+    /// <param name="programmes">Guide programmes (anything outside the window is ignored).</param>
+    /// <param name="teamarrEvents">Teamarr's event channels; empty when Teamarr is not configured.</param>
+    /// <param name="schedule">The ESPN games of the leagues.</param>
+    /// <param name="nowUtc">The time the index is built for.</param>
+    /// <param name="buildSequence">Optional monotonic build number, recorded on the snapshot.</param>
+    /// <returns>The immutable snapshot.</returns>
+    public static GameIndexSnapshot Build(
+        IReadOnlyList<GameGuideChannel> channels,
+        IReadOnlyList<GameGuideProgramme> programmes,
+        IReadOnlyList<TeamarrEventChannel> teamarrEvents,
+        IReadOnlyList<ScheduledGame> schedule,
+        DateTimeOffset nowUtc,
+        long buildSequence = 0)
+    {
+        ArgumentNullException.ThrowIfNull(channels);
+        ArgumentNullException.ThrowIfNull(programmes);
+        ArgumentNullException.ThrowIfNull(teamarrEvents);
+        ArgumentNullException.ThrowIfNull(schedule);
+
+        var now = nowUtc.UtcDateTime;
+        var windowStart = now - WindowBack;
+        var windowEnd = now + WindowAhead;
+        var filteredSchedule = schedule
+            .Where(g => g.StartUtc >= windowStart && g.StartUtc <= windowEnd)
+            .ToList();
+
+        var programmesByChannel = new Dictionary<string, List<GameGuideProgramme>>(StringComparer.Ordinal);
+        foreach (var programme in programmes)
+        {
+            if (string.IsNullOrWhiteSpace(programme.ChannelId)
+                || string.IsNullOrWhiteSpace(programme.Title)
+                || programme.StartUtc.UtcDateTime >= windowEnd
+                || programme.EndUtc.UtcDateTime < windowStart
+                || programme.EndUtc <= programme.StartUtc)
+            {
+                continue;
+            }
+
+            if (!programmesByChannel.TryGetValue(programme.ChannelId, out var list))
+            {
+                list = new List<GameGuideProgramme>(4);
+                programmesByChannel[programme.ChannelId] = list;
+            }
+
+            list.Add(programme);
+        }
+
+        foreach (var list in programmesByChannel.Values)
+        {
+            if (list.Count > 1)
+            {
+                list.Sort((a, b) => a.StartUtc.CompareTo(b.StartUtc));
+            }
+        }
+
+        var teamarrByChannel = new Dictionary<string, TeamarrEventChannel>(StringComparer.Ordinal);
+        foreach (var teamarrEvent in teamarrEvents)
+        {
+            if (!string.IsNullOrWhiteSpace(teamarrEvent.ChannelId))
+            {
+                teamarrByChannel[teamarrEvent.ChannelId] = teamarrEvent;
+            }
+        }
+
+        var accumulator = new GameAccumulator(
+            now,
+            windowStart,
+            windowEnd,
+            new GameMatcher(filteredSchedule),
+            filteredSchedule,
+            teamarrByChannel);
+
+        foreach (var channel in channels)
+        {
+            programmesByChannel.TryGetValue(channel.ChannelId, out var channelProgrammes);
+            if (IsTeamarr(channel, teamarrByChannel))
+            {
+                accumulator.AddTeamarr(channel, channelProgrammes ?? (IReadOnlyList<GameGuideProgramme>)Array.Empty<GameGuideProgramme>());
+            }
+            else if (channelProgrammes is not null)
+            {
+                accumulator.AddLinear(channel, channelProgrammes);
+            }
+        }
+
+        return new GameIndexSnapshot(nowUtc, accumulator.ToGames(), channels.Count, programmes.Count, buildSequence);
+    }
+
+    /// <summary>
+    /// Gets whether the channel carries a Teamarr event, from Teamarr's own metadata, the
+    /// <c>teamarr-event-</c> EPG id prefix, or the legacy group/number heuristics.
+    /// </summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="teamarrByChannel">Teamarr's event channels, keyed by channel id.</param>
+    /// <returns><see langword="true"/> when every remaining programme on the channel is an event.</returns>
+    internal static bool IsTeamarr(
+        GameGuideChannel channel,
+        IReadOnlyDictionary<string, TeamarrEventChannel> teamarrByChannel)
+    {
+        if (teamarrByChannel.ContainsKey(channel.ChannelId))
+        {
+            return true;
+        }
+
+        var tvgId = channel.TvgId?.Trim();
+        if (!string.IsNullOrEmpty(tvgId) && tvgId.StartsWith(TeamarrEventTvgIdPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var group = channel.Group?.Trim();
+        if (!string.IsNullOrEmpty(group) && group.StartsWith(LiveSportsGroupPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return int.TryParse(channel.Number, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
+            && number is >= TeamarrNumberMin and <= TeamarrNumberMax;
+    }
+
+    internal static string BuildUnmatchedGameId(
+        string league,
+        ParsedEvent? parsed,
+        string title,
+        DateTime startUtc,
+        string? firstChannelId)
+    {
+        var seed = parsed is not null
+            ? FormattableString.Invariant($"{league}|{parsed.Key}|{startUtc:yyyyMMddHHmm}")
+            : FormattableString.Invariant($"{league}|{title}|{startUtc:yyyyMMddHHmm}|{firstChannelId}");
+        return "t:" + Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(seed)), 0, 6).ToLowerInvariant();
+    }
+
+    internal static string FirstNonEmptyNotPlaceholder(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v) && !SportPlaceholders.IsPlaceholderChannel(v))?.Trim() ?? string.Empty;
+
+    internal static ParsedEvent? ParseLinearEvent(
+        GameGuideProgramme programme,
+        out string matchedTitle,
+        out string? competition)
+    {
+        var description = programme.Description;
+        var overviewHead = description is { Length: > 120 }
+            ? description[..120]
+            : description;
+
+        foreach (var text in new[] { programme.SubTitle, programme.Title })
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                continue;
+            }
+
+            var parsed = SportMatching.Parse(text);
+            if (!parsed.IsMatch)
+            {
+                continue;
+            }
+
+            competition = parsed.Competition
+                ?? SportMatching.CompetitionOf(programme.SubTitle)
+                ?? SportMatching.CompetitionOf(programme.Title)
+                ?? SportMatching.CompetitionOf(overviewHead);
+            if (competition is null)
+            {
+                continue;
+            }
+
+            matchedTitle = text;
+            return new ParsedEvent(competition, parsed.Key, true);
+        }
+
+        matchedTitle = string.Empty;
+        competition = null;
+        return null;
+    }
+
+    internal static ParsedEvent? ParsedFromTeams(ScheduledGame? game)
+    {
+        if (game?.Away is not { } away || game.Home is not { } home)
+        {
+            return null;
+        }
+
+        return ParsedFromSides(away.Name, home.Name, game.LeagueId);
+    }
+
+    internal static ParsedEvent? ParsedFromSides(string away, string home, string competition)
+    {
+        var a = SportMatching.CanonTeam(away);
+        var b = SportMatching.CanonTeam(home);
+        if (a.Length == 0 || b.Length == 0 || string.Equals(a, b, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var pair = string.CompareOrdinal(a, b) <= 0 ? $"{a}|{b}" : $"{b}|{a}";
+        return new ParsedEvent(competition, pair, true);
+    }
+
+    internal static string? GroupSuffix(string? group)
+    {
+        var cleaned = (group ?? string.Empty).Trim();
+        if (cleaned.Length == 0)
+        {
+            return null;
+        }
+
+        if (cleaned.StartsWith(LiveSportsGroupPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var bar = cleaned.IndexOf('|');
+            return bar >= 0 ? Clean(cleaned[(bar + 1)..]) : null;
+        }
+
+        return Clean(cleaned);
+    }
+
+    internal static string[]? SplitTeamarrSides(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        var s = name.Trim();
+        var bar = s.IndexOf('|');
+        if (bar >= 0)
+        {
+            s = s[(bar + 1)..].Trim();
+        }
+        else
+        {
+            var colon = s.IndexOf(':');
+            if (colon >= 0)
+            {
+                s = s[(colon + 1)..].Trim();
+            }
+        }
+
+        var parts = s.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length != 2)
+        {
+            parts = TeamarrSidesSeparatorRegex.Split(s).Where(p => p.Length > 0).Select(p => p.Trim()).ToArray();
+        }
+
+        if (parts.Length != 2)
+        {
+            return null;
+        }
+
+        return parts[0].Length is >= 2 and <= 40 && parts[1].Length is >= 2 and <= 40 ? parts : null;
+    }
+
+    internal static string[]? SplitSides(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var s = text.Trim();
+        var cut = s.LastIndexOfAny(new[] { ':', '|' });
+        if (cut > 0 && cut < s.Length - 1)
+        {
+            var head = s[..cut].Trim();
+            if (SportMatching.CompetitionOf(head) is not null || SportDetector.IsSportProgramme(head))
+            {
+                s = s[(cut + 1)..].Trim();
+            }
+        }
+
+        var parts = SidesSeparatorRegex.Split(s).Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
+        return parts.Length == 2 ? parts : null;
+    }
+
+    internal static string FirstNonEmpty(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim() ?? string.Empty;
+
+    internal static bool IsPlaceholderProgramme(GameGuideProgramme programme)
+    {
+        var titlePlaceholder = string.IsNullOrWhiteSpace(programme.Title)
+            || SportPlaceholders.IsPlaceholderChannel(programme.Title);
+        var subtitlePlaceholder = string.IsNullOrWhiteSpace(programme.SubTitle)
+            || SportPlaceholders.IsPlaceholderChannel(programme.SubTitle);
+        return titlePlaceholder && subtitlePlaceholder;
+    }
+
+    internal static string Slug(string text)
+        => NonAlphanumericRegex.Replace(text.Trim().ToLowerInvariant(), "-").Trim('-');
+
+    internal static decimal ParseChannelNumber(string? number)
+        => decimal.TryParse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : decimal.MaxValue;
+
+    /// <summary>
+    /// Gets whether the guide explicitly says the programme is not sport. A guide with no
+    /// categories (<see langword="null"/>) is unknown, not non-sport.
+    /// </summary>
+    /// <param name="programme">The programme.</param>
+    /// <returns><see langword="true"/> only when categories are present and none is a sport category.</returns>
+    internal static bool IsExplicitNonSport(GameGuideProgramme programme)
+    {
+        var categories = programme.Categories;
+        if (categories is null || categories.Count == 0)
+        {
+            return false;
+        }
+
+        return !categories.Any(category => SportDetector.IsSportChannel(null, category));
+    }
+
+    internal static bool HasSportTitle(GameGuideProgramme programme)
+        => SportDetector.IsSportProgramme(programme.SubTitle)
+            || SportDetector.IsSportProgramme(programme.Title, programme.Description);
+
+    private static IReadOnlyList<ScheduledGame> ExtractWindowGames(
+        EspnWindowResult window,
+        DateTime windowStart,
+        DateTime windowEnd)
+    {
+        if (window.Days.Count == 0)
+        {
+            return Array.Empty<ScheduledGame>();
+        }
+
+        var games = new List<ScheduledGame>();
+        var seenEventIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var day in window.Days)
+        {
+            if (day.Games is null || day.Games.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var game in day.Games)
+            {
+                if (game.StartUtc < windowStart || game.StartUtc > windowEnd)
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(game.EventId))
+                {
+                    if (seenEventIds.Add(game.EventId))
+                    {
+                        games.Add(game);
+                    }
+                }
+                else
+                {
+                    games.Add(game);
+                }
+            }
+        }
+
+        return games
+            .OrderBy(g => g.StartUtc)
+            .ThenBy(g => g.LeagueId, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static string? Clean(string? value)
+    {
+        var cleaned = (value ?? string.Empty).Trim();
+        return cleaned.Length == 0 ? null : cleaned;
+    }
+
+    /// <summary>
+    /// Accumulates channels into games, merging by ESPN event id when known and otherwise by
+    /// canonical teams + competition + start time.
+    /// </summary>
+    private sealed class GameAccumulator
+    {
+        private readonly DateTime _nowUtc;
+        private readonly DateTime _windowStart;
+        private readonly DateTime _windowEnd;
+        private readonly GameMatcher _matcher;
+        private readonly IReadOnlyList<ScheduledGame> _schedule;
+        private readonly IReadOnlyDictionary<string, TeamarrEventChannel> _teamarrByChannel;
+        private readonly Dictionary<string, GameBuilder> _byEventId = new(StringComparer.Ordinal);
+        private readonly List<GameBuilder> _unmatched = new();
+        private readonly List<GameBuilder> _unique = new();
+
+        public GameAccumulator(
+            DateTime nowUtc,
+            DateTime windowStart,
+            DateTime windowEnd,
+            GameMatcher matcher,
+            IReadOnlyList<ScheduledGame> schedule,
+            IReadOnlyDictionary<string, TeamarrEventChannel> teamarrByChannel)
+        {
+            _nowUtc = nowUtc;
+            _windowStart = windowStart;
+            _windowEnd = windowEnd;
+            _matcher = matcher;
+            _schedule = schedule;
+            _teamarrByChannel = teamarrByChannel;
+        }
+
+        public void AddTeamarr(GameGuideChannel channel, IReadOnlyList<GameGuideProgramme> programmes)
+        {
+            if (SportPlaceholders.IsPlaceholderChannel(channel.Name))
+            {
+                return;
+            }
+
+            _teamarrByChannel.TryGetValue(channel.ChannelId, out var teamarrEvent);
+            var programme = SelectTeamarrProgramme(programmes);
+
+            // Teamarr creates the channel before Dispatcharr's EPG arrives for it, so an event
+            // channel is still listed from Teamarr's own metadata when the guide has nothing.
+            if (programme is null && teamarrEvent?.EventStartUtc is null)
+            {
+                return;
+            }
+
+            var suffix = GroupSuffix(channel.Group);
+            var teamarrLeague = ResolveTeamarrLeague(teamarrEvent, suffix);
+            var title = FirstNonEmptyNotPlaceholder(
+                programme?.SubTitle,
+                teamarrEvent?.EventName,
+                programme?.Title,
+                channel.Name);
+            if (title.Length == 0)
+            {
+                return;
+            }
+
+            var airStart = programme?.StartUtc ?? teamarrEvent!.EventStartUtc!.Value;
+            var airEnd = programme?.EndUtc ?? airStart + DefaultEventAirDuration;
+            var espn = FindTeamarrSchedule(channel, teamarrEvent, title, teamarrLeague?.Id, airStart.UtcDateTime);
+            var sides = SplitTeamarrSides(channel.Name);
+            var leagueId = espn?.LeagueId
+                ?? teamarrLeague?.Id
+                ?? (suffix is not null ? Slug(suffix) : OtherLeagueId);
+            var leagueName = espn is not null
+                ? Leagues.DisplayName(espn.LeagueId)
+                : teamarrLeague?.Name ?? suffix ?? DefaultLeagueName;
+
+            var awayTeam = espn?.Away is { } away
+                ? away.Name
+                : teamarrEvent?.AwayTeam ?? sides?[0];
+            var homeTeam = espn?.Home is { } home
+                ? home.Name
+                : teamarrEvent?.HomeTeam ?? sides?[1];
+            var parsed = ParsedFromTeams(espn)
+                ?? ParsedFromEventTeams(teamarrEvent, leagueId)
+                ?? (sides is not null ? ParsedFromSides(sides[0], sides[1], leagueId) : null);
+
+            AddCandidate(
+                new GameBuilder
+                {
+                    EventId = espn?.EventId ?? TeamarrEventId(teamarrEvent),
+                    League = leagueId,
+                    LeagueName = leagueName,
+                    Title = title,
+                    Away = awayTeam,
+                    Home = homeTeam,
+                    StartUtc = espn?.StartUtc ?? airStart.UtcDateTime,
+                    EndUtc = airEnd.UtcDateTime,
+                    Parsed = parsed,
+                },
+                channel,
+                TeamarrSource,
+                title,
+                airStart,
+                airEnd);
+        }
+
+        public void AddLinear(GameGuideChannel channel, IReadOnlyList<GameGuideProgramme> programmes)
+        {
+            foreach (var programme in programmes)
+            {
+                if (programme.StartUtc.UtcDateTime > _windowEnd || programme.EndUtc.UtcDateTime < _windowStart)
+                {
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(programme.Title) && string.IsNullOrWhiteSpace(programme.SubTitle))
+                {
+                    continue;
+                }
+
+                if (IsPlaceholderProgramme(programme))
+                {
+                    continue;
+                }
+
+                var espn = FindLinearSchedule(programme);
+                if (espn is not null)
+                {
+                    var title = FirstNonEmpty(programme.SubTitle, programme.Title, channel.Name);
+                    AddCandidate(
+                        new GameBuilder
+                        {
+                            EventId = espn.EventId,
+                            League = espn.LeagueId,
+                            LeagueName = Leagues.DisplayName(espn.LeagueId),
+                            Title = title,
+                            Away = espn.Away?.Name,
+                            Home = espn.Home?.Name,
+                            StartUtc = espn.StartUtc,
+                            EndUtc = programme.EndUtc.UtcDateTime,
+                            Parsed = ParsedFromTeams(espn),
+                        },
+                        channel,
+                        LinearSource,
+                        title,
+                        programme.StartUtc,
+                        programme.EndUtc);
+                    continue;
+                }
+
+                if (IsExplicitNonSport(programme) && !HasSportTitle(programme))
+                {
+                    continue;
+                }
+
+                var parsed = ParseLinearEvent(programme, out var matchedTitle, out var competition);
+                if (parsed is null || competition is null)
+                {
+                    continue;
+                }
+
+                var sides = SplitSides(matchedTitle);
+                AddCandidate(
+                    new GameBuilder
+                    {
+                        EventId = null,
+                        League = competition,
+                        LeagueName = Leagues.DisplayName(competition),
+                        Title = matchedTitle,
+                        Away = sides?[0],
+                        Home = sides?[1],
+                        StartUtc = programme.StartUtc.UtcDateTime,
+                        EndUtc = programme.EndUtc.UtcDateTime,
+                        Parsed = parsed,
+                    },
+                    channel,
+                    LinearSource,
+                    matchedTitle,
+                    programme.StartUtc,
+                    programme.EndUtc);
+            }
+        }
+
+        public IReadOnlyList<ChannelGame> ToGames()
+        {
+            var builders = _byEventId.Values
+                .Concat(_unmatched)
+                .Concat(_unique)
+                .Where(b => b.EndUtc >= _windowStart && b.StartUtc <= _windowEnd)
+                .ToList();
+
+            return builders
+                .OrderBy(b => b.StartUtc)
+                .ThenBy(b => b.LeagueName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(b => b.Title, StringComparer.OrdinalIgnoreCase)
+                .Select(b => new ChannelGame(
+                    b.Id ?? BuildGameId(b),
+                    b.League,
+                    b.Title,
+                    new DateTimeOffset(b.StartUtc, TimeSpan.Zero),
+                    new DateTimeOffset(b.EndUtc, TimeSpan.Zero),
+                    b.Away,
+                    b.Home,
+                    b.Channels
+                        .OrderBy(c => string.Equals(c.Source, TeamarrSource, StringComparison.Ordinal) ? 0 : 1)
+                        .ThenBy(c => ParseChannelNumber(c.Number))
+                        .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+                        .ToList(),
+                    b.LeagueName))
+                .ToList();
+        }
+
+        private static string BuildGameId(GameBuilder builder)
+            => !string.IsNullOrEmpty(builder.EventId)
+                ? "espn:" + builder.EventId
+                : BuildUnmatchedGameId(builder.League, builder.Parsed, builder.Title, builder.StartUtc, builder.Channels.FirstOrDefault()?.ChannelId);
+
+        private static string? TeamarrEventId(TeamarrEventChannel? teamarrEvent)
+        {
+            var eventId = teamarrEvent?.EventId?.Trim();
+            return string.IsNullOrEmpty(eventId) ? null : eventId;
+        }
+
+        private static ParsedEvent? ParsedFromEventTeams(TeamarrEventChannel? teamarrEvent, string leagueId)
+            => teamarrEvent?.AwayTeam is { Length: > 0 } away && teamarrEvent?.HomeTeam is { Length: > 0 } home
+                ? ParsedFromSides(away, home, leagueId)
+                : null;
+
+        private static League? ResolveTeamarrLeague(TeamarrEventChannel? teamarrEvent, string? suffix)
+            => Leagues.FromLegacyGroupSuffix(teamarrEvent?.League)
+                ?? Leagues.FromGroupSuffix(teamarrEvent?.League)
+                ?? Leagues.FromLegacyGroupSuffix(suffix)
+                ?? Leagues.FromGroupSuffix(suffix);
+
+        private void AddCandidate(
+            GameBuilder candidate,
+            GameGuideChannel channel,
+            string source,
+            string title,
+            DateTimeOffset airStart,
+            DateTimeOffset airEnd)
+        {
+            GameBuilder? target = null;
+            if (!string.IsNullOrEmpty(candidate.EventId))
+            {
+                if (!_byEventId.TryGetValue(candidate.EventId, out target) && candidate.Parsed is not null)
+                {
+                    // A linear airing that could not be matched to ESPN may already describe this
+                    // game; promote it instead of emitting the same game twice.
+                    var promoted = _unmatched.FirstOrDefault(b => IsSameUnmatchedEvent(b, candidate));
+                    if (promoted is not null)
+                    {
+                        _unmatched.Remove(promoted);
+                        promoted.EventId = candidate.EventId;
+                        promoted.League = candidate.League;
+                        promoted.LeagueName = candidate.LeagueName;
+                        promoted.StartUtc = candidate.StartUtc;
+                        promoted.Away = candidate.Away ?? promoted.Away;
+                        promoted.Home = candidate.Home ?? promoted.Home;
+                        _byEventId[candidate.EventId] = promoted;
+                        target = promoted;
+                    }
+                }
+            }
+            else if (candidate.Parsed is not null)
+            {
+                target = _unmatched.FirstOrDefault(b => IsSameUnmatchedEvent(b, candidate))
+                    ?? _byEventId.Values.FirstOrDefault(b => IsSameUnmatchedEvent(b, candidate));
+            }
+
+            if (target is null)
+            {
+                candidate.Channels.Add(new ChannelGameChannel(
+                    channel.ChannelId,
+                    channel.Number,
+                    channel.Name,
+                    source,
+                    title,
+                    airStart,
+                    airEnd,
+                    channel.LogoUrl,
+                    channel.Group,
+                    channel.Index));
+
+                if (!string.IsNullOrEmpty(candidate.EventId))
+                {
+                    _byEventId[candidate.EventId] = candidate;
+                }
+                else if (candidate.Parsed is not null)
+                {
+                    _unmatched.Add(candidate);
+                }
+                else
+                {
+                    _unique.Add(candidate);
+                }
+
+                return;
+            }
+
+            target.Merge(candidate, channel, source, title, airStart, airEnd);
+        }
+
+        private static bool IsSameUnmatchedEvent(GameBuilder existing, GameBuilder candidate)
+            => existing.Parsed is not null
+                && candidate.Parsed is not null
+                && SportMatching.SameEvent(existing.Parsed, existing.StartUtc, candidate.Parsed, candidate.StartUtc);
+
+        private GameGuideProgramme? SelectTeamarrProgramme(IReadOnlyList<GameGuideProgramme> programmes)
+        {
+            var usable = programmes
+                .Where(p => p.StartUtc.UtcDateTime < _windowEnd && p.EndUtc.UtcDateTime > _windowStart)
+                .Where(p => !IsExplicitNonSport(p))
+                .Where(p => !IsPlaceholderProgramme(p))
+                .ToList();
+            if (usable.Count == 0)
+            {
+                return null;
+            }
+
+            return usable.FirstOrDefault(p => p.StartUtc.UtcDateTime <= _nowUtc && p.EndUtc.UtcDateTime > _nowUtc)
+                ?? usable.FirstOrDefault(p => p.StartUtc.UtcDateTime > _nowUtc)
+                ?? usable[0];
+        }
+
+        private ScheduledGame? FindLinearSchedule(GameGuideProgramme programme)
+        {
+            ScheduledGame? best = null;
+            var bestDelta = TimeSpan.MaxValue;
+            foreach (var text in new[] { programme.SubTitle, programme.Title })
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    continue;
+                }
+
+                foreach (var game in _matcher.FindGames(text))
+                {
+                    if (!GameMatcher.StartsNear(game, programme.StartUtc.UtcDateTime))
+                    {
+                        continue;
+                    }
+
+                    var delta = (game.StartUtc - programme.StartUtc.UtcDateTime).Duration();
+                    if (delta < bestDelta)
+                    {
+                        best = game;
+                        bestDelta = delta;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        private ScheduledGame? FindTeamarrSchedule(
+            GameGuideChannel channel,
+            TeamarrEventChannel? teamarrEvent,
+            string title,
+            string? leagueId,
+            DateTime startUtc)
+        {
+            // Teamarr's own event id is authoritative: trust it without a second lookup.
+            var eventId = TeamarrEventId(teamarrEvent);
+            if (eventId is not null)
+            {
+                var byId = _schedule.FirstOrDefault(g => string.Equals(g.EventId, eventId, StringComparison.Ordinal));
+                if (byId is not null)
+                {
+                    return byId;
+                }
+            }
+
+            var pool = leagueId is null
+                ? _schedule
+                : _schedule.Where(g => string.Equals(g.LeagueId, leagueId, StringComparison.Ordinal)).ToList();
+
+            ScheduledGame? best = null;
+            var bestDelta = TimeSpan.MaxValue;
+            foreach (var game in _matcher.FindGames(title).Concat(_matcher.FindGames(channel.Name)))
+            {
+                if (!pool.Contains(game) || !GameMatcher.StartsNear(game, startUtc))
+                {
+                    continue;
+                }
+
+                var delta = (game.StartUtc - startUtc).Duration();
+                if (delta < bestDelta)
+                {
+                    best = game;
+                    bestDelta = delta;
+                }
+            }
+
+            if (best is not null)
+            {
+                return best;
+            }
+
+            var sides = SplitTeamarrSides(channel.Name)
+                ?? SplitTeamarrSides(title)
+                ?? SplitTeamarrSides(teamarrEvent?.EventName);
+            if (sides is null)
+            {
+                return null;
+            }
+
+            var a = GameMatcher.Normalize(sides[0]);
+            var b = GameMatcher.Normalize(sides[1]);
+            if (a.Length == 0 || b.Length == 0 || string.Equals(a, b, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            foreach (var game in pool)
+            {
+                if (!GameMatcher.StartsNear(game, startUtc))
+                {
+                    continue;
+                }
+
+                var sameOrder = game.AwayNames.Contains(a) && game.HomeNames.Contains(b);
+                var reversed = game.AwayNames.Contains(b) && game.HomeNames.Contains(a);
+                if (!sameOrder && !reversed)
+                {
+                    continue;
+                }
+
+                var delta = (game.StartUtc - startUtc).Duration();
+                if (delta < bestDelta)
+                {
+                    best = game;
+                    bestDelta = delta;
+                }
+            }
+
+            return best;
+        }
+
+        private sealed class GameBuilder
+        {
+            public string? EventId { get; set; }
+
+            public string League { get; set; } = OtherLeagueId;
+
+            public string LeagueName { get; set; } = DefaultLeagueName;
+
+            public string Title { get; set; } = string.Empty;
+
+            public string? Away { get; set; }
+
+            public string? Home { get; set; }
+
+            public DateTime StartUtc { get; set; }
+
+            public DateTime EndUtc { get; set; }
+
+            public ParsedEvent? Parsed { get; init; }
+
+            public List<ChannelGameChannel> Channels { get; } = new();
+
+            public string? Id => string.IsNullOrEmpty(EventId) ? null : "espn:" + EventId;
+
+            public void Merge(
+                GameBuilder other,
+                GameGuideChannel channel,
+                string source,
+                string title,
+                DateTimeOffset airStart,
+                DateTimeOffset airEnd)
+            {
+                if (other.EndUtc > EndUtc)
+                {
+                    EndUtc = other.EndUtc;
+                }
+
+                if (string.IsNullOrWhiteSpace(Title) && !string.IsNullOrWhiteSpace(other.Title))
+                {
+                    Title = other.Title;
+                }
+
+                if (Away is null && other.Away is not null)
+                {
+                    Away = other.Away;
+                }
+
+                if (Home is null && other.Home is not null)
+                {
+                    Home = other.Home;
+                }
+
+                if (Channels.Any(c => string.Equals(c.ChannelId, channel.ChannelId, StringComparison.Ordinal)))
+                {
+                    return;
+                }
+
+                Channels.Add(new ChannelGameChannel(
+                    channel.ChannelId,
+                    channel.Number,
+                    channel.Name,
+                    source,
+                    title,
+                    airStart,
+                    airEnd,
+                    channel.LogoUrl,
+                    channel.Group,
+                    channel.Index));
+            }
+        }
+    }
+}

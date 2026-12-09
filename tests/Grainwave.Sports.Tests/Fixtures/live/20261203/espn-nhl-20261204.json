@@ -1,0 +1,365 @@
+{
+  "capturedUtc": "2026-12-03T01:31:56.9912203Z",
+  "league": "nhl",
+  "espnPath": "hockey/nhl",
+  "scoreboardDate": "20261204",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401892855",
+      "date": "2026-12-05T00:00Z",
+      "name": "San Jose Sharks at New York Islanders",
+      "shortName": "SJ @ NYI",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "12",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "12",
+                "location": "New York",
+                "name": "Islanders",
+                "displayName": "New York Islanders",
+                "shortDisplayName": "Islanders",
+                "abbreviation": "NYI",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nyi.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "13-9-5"
+                }
+              ]
+            },
+            {
+              "id": "18",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "18",
+                "location": "San Jose",
+                "name": "Sharks",
+                "displayName": "San Jose Sharks",
+                "shortDisplayName": "Sharks",
+                "abbreviation": "SJ",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/sj.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-16-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "NBC Sports BA"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "MSGSN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "UBS Arena",
+            "address": {
+              "city": "Elmont"
+            }
+          }
+        }
+      ],
+      "uid": "s:70~l:90~e:401892855",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892856",
+      "date": "2026-12-05T01:00Z",
+      "name": "Chicago Blackhawks at St. Louis Blues",
+      "shortName": "CHI @ STL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "19",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "19",
+                "location": "St. Louis",
+                "name": "Blues",
+                "displayName": "St. Louis Blues",
+                "shortDisplayName": "Blues",
+                "abbreviation": "STL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/stl.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "14-10-3"
+                }
+              ]
+            },
+            {
+              "id": "4",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "4",
+                "location": "Chicago",
+                "name": "Blackhawks",
+                "displayName": "Chicago Blackhawks",
+                "shortDisplayName": "Blackhawks",
+                "abbreviation": "CHI",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/chi.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-14-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "CHSN"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "Blues App",
+                "BN+"
+              ]
+            },
+            {
+              "market": "national",
+              "names": [
+                "NHL Net"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Enterprise Center",
+            "address": {
+              "city": "St. Louis"
+            }
+          }
+        }
+      ],
+      "uid": "s:70~l:90~e:401892856",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 8:00 PM EST",
+          "shortDetail": "12/4 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892857",
+      "date": "2026-12-05T02:00Z",
+      "name": "Buffalo Sabres at Vancouver Canucks",
+      "shortName": "BUF @ VAN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "22",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "22",
+                "location": "Vancouver",
+                "name": "Canucks",
+                "displayName": "Vancouver Canucks",
+                "shortDisplayName": "Canucks",
+                "abbreviation": "VAN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/van.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-22-2"
+                }
+              ]
+            },
+            {
+              "id": "2",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2",
+                "location": "Buffalo",
+                "name": "Sabres",
+                "displayName": "Buffalo Sabres",
+                "shortDisplayName": "Sabres",
+                "abbreviation": "BUF",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/buf.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-11-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "MSGB"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Rogers Arena",
+            "address": {
+              "city": "Vancouver"
+            }
+          }
+        }
+      ],
+      "uid": "s:70~l:90~e:401892857",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 9:00 PM EST",
+          "shortDetail": "12/4 - 9:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892858",
+      "date": "2026-12-05T03:00Z",
+      "name": "Seattle Kraken at Anaheim Ducks",
+      "shortName": "SEA @ ANA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "25",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "25",
+                "location": "Anaheim",
+                "name": "Ducks",
+                "displayName": "Anaheim Ducks",
+                "shortDisplayName": "Ducks",
+                "abbreviation": "ANA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/ana.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-15-2"
+                }
+              ]
+            },
+            {
+              "id": "124292",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "124292",
+                "location": "Seattle",
+                "name": "Kraken",
+                "displayName": "Seattle Kraken",
+                "shortDisplayName": "Kraken",
+                "abbreviation": "SEA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/sea.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-11-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "KONG"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "Prime Video (Local)"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Honda Center",
+            "address": {
+              "city": "Anaheim"
+            }
+          }
+        }
+      ],
+      "uid": "s:70~l:90~e:401892858",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 10:00 PM EST",
+          "shortDetail": "12/4 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    }
+  ]
+}

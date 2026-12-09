@@ -1,0 +1,38 @@
+{
+    "events":  [
+                   {
+                       "id":  "401875081",
+                       "date":  "2026-11-28T14:00Z",
+                       "name":  "Parma at Frosinone",
+                       "shortName":  "PAR @ FRO",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "4057",
+                                                                                     "location":  "Frosinone",
+                                                                                     "name":  "Frosinone",
+                                                                                     "displayName":  "Frosinone",
+                                                                                     "shortDisplayName":  "Frosinone",
+                                                                                     "abbreviation":  "FRO"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "115",
+                                                                                     "location":  "Parma",
+                                                                                     "name":  "Parma",
+                                                                                     "displayName":  "Parma",
+                                                                                     "shortDisplayName":  "Parma",
+                                                                                     "abbreviation":  "PAR"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

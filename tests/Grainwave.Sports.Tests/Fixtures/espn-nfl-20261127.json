@@ -1,0 +1,38 @@
+{
+    "events":  [
+                   {
+                       "id":  "401873083",
+                       "date":  "2026-11-27T20:00Z",
+                       "name":  "Denver Broncos at Pittsburgh Steelers",
+                       "shortName":  "DEN @ PIT",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "23",
+                                                                                     "location":  "Pittsburgh",
+                                                                                     "name":  "Steelers",
+                                                                                     "displayName":  "Pittsburgh Steelers",
+                                                                                     "shortDisplayName":  "Steelers",
+                                                                                     "abbreviation":  "PIT"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "7",
+                                                                                     "location":  "Denver",
+                                                                                     "name":  "Broncos",
+                                                                                     "displayName":  "Denver Broncos",
+                                                                                     "shortDisplayName":  "Broncos",
+                                                                                     "abbreviation":  "DEN"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

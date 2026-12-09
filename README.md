@@ -1,0 +1,228 @@
+# Grainwave Live TV gateway
+
+The gateway sits between the [Grainwave](https://github.com/ccoggle-ui/grainwave) apps and your servers. It checks each request against your Silo account, serves the guide and channels from Dispatcharr, relays streams and recordings, and runs the admin page. Clients never talk to Dispatcharr directly.
+
+This guide covers running it with Docker Compose. The gateway is ASP.NET Core on .NET 10 and needs no config file, only environment variables.
+
+## Before you start
+
+- A Silo server the gateway can reach. Use the listener that serves `/api/v2`, not a media-server port.
+- Dispatcharr 0.34 or newer, reachable from the Docker host.
+- Docker with Compose.
+- Optional: Teamarr, for sports event channels.
+
+## Quick start
+
+1. Create a Dispatcharr admin key for the gateway and save it to `/opt/grainwave-secrets/home-admin-api-key`. [Dispatcharr key](#dispatcharr-key) covers the user, the key and the file owner and mode.
+2. Create `/opt/grainwave-secrets/backends.json` with one backend. Its `adminApiKeyFile` is `/secrets/home-admin-api-key`, the path the key has inside the container. Set `baseUrl` to your Dispatcharr API address. Set the owner to root, the group to 10001 and the mode to 640, as for the key file. [Backends file](#backends-file) explains each field.
+
+   ```json
+   [
+     {
+       "id": "home",
+       "name": "Home",
+       "baseUrl": "http://dispatcharr.lan:9191",
+       "adminApiKeyFile": "/secrets/home-admin-api-key",
+       "channelProfileId": 1
+     }
+   ]
+   ```
+
+3. Copy the example compose file and edit the `CHANGEME` values. The example already mounts `/opt/grainwave-secrets` at `/secrets` and sets `GRAINWAVE_BACKENDS_FILE` to `/secrets/backends.json`:
+
+   ```sh
+   cp compose.example.yaml compose.yaml
+   ```
+
+4. Start it:
+
+   ```sh
+   docker compose up -d
+   ```
+
+5. Check health through the public port. The path base is `/livetv` by default:
+
+   ```sh
+   curl http://127.0.0.1:8996/livetv/healthz
+   ```
+
+6. Open the admin page on the Docker host at `http://127.0.0.1:8997/admin`. Paste a Silo admin token, then enable the users who should get Live TV and pick their backend.
+
+The compose example publishes the public API on port 8996 and the admin listener on `127.0.0.1:8997` only.
+
+## Environment reference
+
+Each variable is read from the environment at startup. A missing or invalid required value stops startup, and the error names the variable.
+
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `GRAINWAVE_SILO_BASE_URL` | Yes | none | Base URL of the Silo server's `/api/v2` listener. Each request's token is checked there. Must be an absolute `http(s)` URL. |
+| `GRAINWAVE_PATH_BASE` | No | `/livetv` | Prefix for the public API. Must start with `/`, must not be `/`, and cannot contain whitespace, a query or a fragment. |
+| `GRAINWAVE_PUBLIC_URLS` | No | `http://0.0.0.0:8996` | Comma-separated listener URLs for the public API, health, info, source, guide, streams and recordings. |
+| `GRAINWAVE_ADMIN_URLS` | No | `http://127.0.0.1:8997` | Comma-separated listener URLs for `/admin` and the admin API. Ports must differ from `GRAINWAVE_PUBLIC_URLS`. The default suits runs outside a container. The image sets `0.0.0.0`, and the host publish decides who can reach it. |
+| `GRAINWAVE_LAN_BASE_URL` | No | unset | Base URL advertised to clients on your LAN in the info response. |
+| `GRAINWAVE_STREAM_BASE_URL` | No | the request's base URL | Base URL written into the stream URLs that clients receive. Must be an absolute `http(s)` URL without a query. |
+| `GRAINWAVE_DATA_DIR` | No | `data` (image: `/data`) | Persistent directory for `grainwave.db`, the logo cache, sports state, and the default key files. Mount a volume here. |
+| `GRAINWAVE_DATA_KEY_FILE` | No | `$GRAINWAVE_DATA_DIR/data.key` | 32-byte AES-256-GCM key that encrypts stored Dispatcharr API keys and XC passwords. Created with mode 0600 on first run if missing. Losing it makes the stored secrets unreadable. Back it up. |
+| `GRAINWAVE_SIGNING_KEY_FILE` | No | `$GRAINWAVE_DATA_DIR/stream-signing.key` | Key that signs stream and recording tokens. Created with mode 0600 on first run if missing. |
+| `GRAINWAVE_BACKENDS_FILE` | No* | unset | Path to a JSON array of Dispatcharr backends. Without it the gateway starts with no backends, so it serves no channels. Format in [Backends file](#backends-file). |
+| `GRAINWAVE_TEAMARR_URL` | No | unset | Base URL of Teamarr. When set, Teamarr's event channels join the sports schedule. Must be an absolute `http(s)` URL. |
+| `GRAINWAVE_SOURCE_URL` | No | `https://github.com/ccoggle-ui/grainwave-gateway` | Where `/livetv/source` redirects, and the source URL the info response reports. Point it at the source for your build (see [Source offer](#source-offer-agpl-section-13)). |
+| `GRAINWAVE_MAX_STREAMS` | No | `6` | Global cap on concurrent streams, from 1 to 64. A value that is not an integer stops startup. |
+| `GRAINWAVE_SPORTS_PRIORITY_LEAGUES` | No | `nfl,nba,college-football,mens-college-basketball` | Comma-separated league ids. Games from these leagues sort first in the sports schedule, ahead of the user's followed teams. |
+
+\* Optional in the code, but the gateway serves no channels without it.
+
+`GRAINWAVE_SPORTS_FIXTURE_DIR` is a test-only switch that makes sports requests read recorded fixtures. Leave it unset in production.
+
+## Backends file
+
+`GRAINWAVE_BACKENDS_FILE` points to a JSON array. Each entry describes one Dispatcharr server:
+
+```json
+[
+  {
+    "id": "home",
+    "name": "Home",
+    "baseUrl": "http://dispatcharr.lan:9191",
+    "adminApiKeyFile": "/secrets/home-admin-api-key",
+    "channelProfileId": 1
+  }
+]
+```
+
+- `id` must be unique. It is stored with each user's assignment.
+- `baseUrl` must be an absolute `http(s)` URL. It is the Dispatcharr API address, usually port 9191.
+- `adminApiKeyFile` is a file that holds the Dispatcharr API key. The gateway reads it at startup. Keep it out of the image and out of the repository.
+- `channelProfileId` is the Dispatcharr channel profile (1 or higher) that the gateway's users see.
+
+Backends come only from this file. The admin page cannot add or change them.
+
+## Dispatcharr key
+
+The gateway talks to Dispatcharr with an admin-level API key.
+
+1. In Dispatcharr, create a user for the gateway, for example `grainwave-gateway`. Give it user level 10 (admin). Do not reuse a personal account.
+2. Generate an API key for that user from Dispatcharr's account settings.
+3. Save the key to a file on the Docker host, for example `/opt/grainwave-secrets/home-admin-api-key`. Set the owner to root, the group to 10001, and the mode to 640. The gateway runs as uid and gid 10001.
+4. Mount the secrets directory read-only at `/secrets`, as shown in the compose example, and point `adminApiKeyFile` at it.
+
+Do not print the key or paste it into logs or chat.
+
+## Compose file
+
+The example at [compose.example.yaml](compose.example.yaml) is the starting point. The parts you usually change:
+
+```yaml
+environment:
+  GRAINWAVE_SILO_BASE_URL: "http://silo.lan:8095"
+  GRAINWAVE_LAN_BASE_URL: "http://192.0.2.10:8996"
+  GRAINWAVE_BACKENDS_FILE: "/secrets/backends.json"
+  GRAINWAVE_TEAMARR_URL: "http://teamarr.lan:9195"   # optional
+volumes:
+  - grainwave-data:/data
+  - /opt/grainwave-secrets:/secrets:ro
+ports:
+  - "8996:8996"
+  - "127.0.0.1:8997:8997"
+```
+
+The container listens on all interfaces, and the host ports decide what is reachable. Keep the admin port published on `127.0.0.1` unless you have a reason to change it.
+
+## Per-user provisioning
+
+When an admin enables a Silo user on a backend, the gateway provisions that user in Dispatcharr:
+
+- It creates a Dispatcharr user named `grainwave_<siloUserId>` with a random password. The user gets level 1, the backend's channel profile, and the stream limit the admin sets.
+- It creates a random XC password and an API key for that user. It stores both encrypted with `GRAINWAVE_DATA_KEY_FILE`.
+- Re-running the enable step for an existing user does not create a second Dispatcharr user.
+
+When an admin disables the user, the gateway revokes the API key, clears the XC password, and bumps the user's revocation epoch. Active streams for that user end. Enabling the user again rotates both the XC password and the API key.
+
+The gateway only touches users whose names start with `grainwave_`. It never grants user level 10, and it never edits existing non-Grainwave accounts.
+
+## Teamarr (optional)
+
+Set `GRAINWAVE_TEAMARR_URL` to add Teamarr's event channels to the sports schedule. Without it, sports come from the Dispatcharr guide and ESPN's public scoreboard.
+
+## Public exposure
+
+Only the public API should reach the internet, and only through a reverse proxy or tunnel with a path rule. Send just the Live TV path to the gateway and everything else to Silo.
+
+Example `cloudflared` ingress. The gateway rule must come before the catch-all Silo rule:
+
+```yaml
+ingress:
+  - hostname: silo.example.com
+    path: ^/livetv(/.*)?$
+    service: http://grainwave-gateway:8996
+  - hostname: silo.example.com
+    service: http://silo-server:8095
+  - service: http_status:404
+```
+
+Set your proxy to bypass its cache for `/livetv/*`, so live and recorded responses are fetched fresh each time.
+
+### Keep these ports off the internet and off the LAN
+
+- **8997**, the gateway admin listener. It can enable users and read the audit log.
+- **9191**, Dispatcharr's API. Only the gateway needs to reach it.
+- **9195**, Teamarr's API.
+
+Never publish any of these to a public address or a VPN address. The admin page is for trusted operators on the Docker host.
+
+### Cloudflare and video
+
+Cloudflare's self-serve terms limit using its proxied network to serve video and other large media. Live channels and recordings are video, so read the current terms before you route streams through a proxied hostname.
+
+If that is a problem, use one of these:
+
+- A DNS-only record that points at a public address you control. Forward only the public port (8996) to the gateway.
+- A small VPS you run as the public entry point. It reverse-proxies `/livetv` to the gateway over a private link, such as WireGuard.
+
+## Source offer (AGPL section 13)
+
+The gateway is licensed `AGPL-3.0-or-later`. Clients can request its source at `/livetv/source`, which redirects to `GRAINWAVE_SOURCE_URL`. If you run a modified gateway for other people, set `GRAINWAVE_SOURCE_URL` to a public URL for your modified source.
+
+## Endpoints
+
+Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
+
+| Path | Purpose |
+|---|---|
+| `GET /healthz` | Health check. |
+| `GET /api/v1/info` | Version, feature list and advertised URLs. Public. |
+| `GET /source` | Redirect to the source URL. |
+| `GET /api/v1/me` | The caller's gateway status and stream limit. |
+| `GET /api/v1/channels`, `/guide`, `/now`, `/search` | Channels, guide window, current programmes, search. |
+| `POST /api/v1/streams/{channelId}`, `GET /stream/{token}.ts` | Issue a signed stream URL, then relay the stream. |
+| `GET /api/v1/logos/{backendId}/{logoId}` | Cached channel logos. |
+| `/api/v1/sports/*` | Schedule, live scores, calendar and game details. |
+| `/api/v1/me/favorites`, `channel-order`, `follows`, `reminders` | Per-user sync. |
+| `/api/v1/recordings`, `GET /rec/{token}` | Recording list, scheduling, deletion, playback and relay. |
+
+Admin listener (`GRAINWAVE_ADMIN_URLS`):
+
+| Path | Purpose |
+|---|---|
+| `GET /admin` | The admin page. |
+| `GET /admin/api/users`, `PUT /admin/api/users/{siloUserId}` | List users, enable or disable them, set backend and stream limit. |
+| `GET /admin/api/backends` | Backend status: catalog and guide age, stale flags, parse errors. |
+| `GET /admin/api/audit` | Recent admin actions. |
+
+Stream and recording URLs carry a signed token instead of a bearer token. Tokens expire after five minutes.
+
+## Recordings
+
+- The gateway needs Dispatcharr 0.34 or newer. The recording API was checked against 0.34.1. Details are in [src/Grainwave.LiveGateway/Dvr/README.md](src/Grainwave.LiveGateway/Dvr/README.md).
+- Each user can hold up to 50 scheduled or completed recordings. Overlapping recordings by the same user are refused with 409.
+- Users can delete only their own recordings.
+- Series rules are admin-only in Dispatcharr, so Grainwave does not expose them.
+
+## Tests
+
+From the repository root, with the .NET 10 SDK installed:
+
+```sh
+dotnet test Grainwave.LiveGateway.sln
+```

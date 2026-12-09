@@ -1,0 +1,38 @@
+{
+    "events":  [
+                   {
+                       "id":  "401875004",
+                       "date":  "2026-11-27T19:45Z",
+                       "name":  "Bologna at Venezia",
+                       "shortName":  "BOL @ VEN",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "17530",
+                                                                                     "location":  "Venezia",
+                                                                                     "name":  "Venezia",
+                                                                                     "displayName":  "Venezia",
+                                                                                     "shortDisplayName":  "Venezia",
+                                                                                     "abbreviation":  "VEN"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "107",
+                                                                                     "location":  "Bologna",
+                                                                                     "name":  "Bologna",
+                                                                                     "displayName":  "Bologna",
+                                                                                     "shortDisplayName":  "Bologna",
+                                                                                     "abbreviation":  "BOL"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

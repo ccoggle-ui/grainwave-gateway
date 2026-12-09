@@ -1,0 +1,1118 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Globalization;
+using System.IO.Compression;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Grainwave.LiveGateway.Auth;
+using Grainwave.LiveGateway.Backends;
+using Grainwave.LiveGateway.Catalog;
+using Grainwave.LiveGateway.Configuration;
+using Grainwave.LiveGateway.Dvr;
+using Grainwave.LiveGateway.Guide;
+using Grainwave.LiveGateway.Sports;
+using Grainwave.LiveGateway.Storage;
+using Grainwave.LiveGateway.Streams;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
+
+namespace Grainwave.LiveGateway.Endpoints;
+
+/// <summary>Health, the client-facing info document, the caller document and the AGPL source offer.</summary>
+public static class GatewayEndpoints
+{
+    private const int DefaultSearchLimit = 50;
+    private const int MaxSearchLimit = 200;
+
+    public static IEndpointRouteBuilder MapGatewayEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/healthz", GetHealthz);
+
+        endpoints.MapGet("/api/v1/info", (
+            HttpRequest request,
+            HttpContext context,
+            IOptions<GatewayOptions> options) =>
+        {
+            var gateway = options.Value;
+            var streamBaseUrl = gateway.StreamBaseUrl
+                ?? $"{request.Scheme}://{request.Host}{request.PathBase}";
+            // Resolved defensively: a host that composes part of the gateway has no fixture switch.
+            var fixtureMode = context.RequestServices.GetService<SportsFixtureMode>();
+
+            return Results.Ok(new GatewayInfoResponse(
+                GatewayVersion.Value,
+                fixtureMode is { Enabled: true } ? GatewayFeatures.AllWithFixtureMode : GatewayFeatures.All,
+                gateway.SourceUrl,
+                gateway.LanBaseUrl,
+                streamBaseUrl));
+        });
+
+        endpoints.MapGet("/api/v1/me", GetMeAsync)
+            .RequireAuthorization(GatewayPolicies.LiveTvUser);
+
+        endpoints.MapGet("/api/v1/channels", GetChannelsAsync)
+            .RequireAuthorization(GatewayPolicies.LiveTvUser);
+
+        endpoints.MapGet("/api/v1/guide", GetGuideAsync)
+            .RequireAuthorization(GatewayPolicies.LiveTvUser);
+
+        endpoints.MapGet("/api/v1/now", GetNowAsync)
+            .RequireAuthorization(GatewayPolicies.LiveTvUser);
+
+        endpoints.MapGet("/api/v1/search", SearchAsync)
+            .RequireAuthorization(GatewayPolicies.LiveTvUser);
+
+        endpoints.MapPost("/api/v1/streams/{channelId:int}", IssueStreamAsync)
+            .RequireAuthorization(GatewayPolicies.LiveTvUser);
+
+        endpoints.MapGet("/stream/{token}.ts", RelayStreamAsync)
+            .AllowAnonymous();
+
+        endpoints.MapUserSyncEndpoints();
+
+        endpoints.MapSportsEndpoints();
+
+        endpoints.MapDvrEndpoints();
+
+        endpoints.MapGet("/api/v1/logos/{backendId}/{logoId:int}", GetLogoAsync)
+            .AllowAnonymous();
+
+        // AGPL-3.0 section 13: network users are offered the corresponding source.
+        endpoints.MapGet("/source", (IOptions<GatewayOptions> options) =>
+            Results.Redirect(options.Value.SourceUrl));
+
+        return endpoints;
+    }
+
+    private static IResult GetHealthz(
+        [FromServices] IBackendRegistry backendRegistry,
+        [FromServices] IBackendStatusTracker statusTracker)
+    {
+        var guideParseErrors = 0;
+        foreach (var backend in backendRegistry.GetAll())
+        {
+            guideParseErrors += statusTracker
+                .GetStatus(backend.Id, backend.Name, backend.ChannelProfileId)
+                .GuideParseErrors;
+        }
+
+        return Results.Ok(new HealthResponse("ok", guideParseErrors));
+    }
+
+    private static async Task<IResult> GetGuideAsync(
+        string? start,
+        string? end,
+        string? channelIds,
+        HttpContext context,
+        [FromServices] IUserStore store,
+        [FromServices] IChannelCatalog catalog,
+        [FromServices] IGuideIndex guideIndex,
+        [FromServices] IOptions<GuideCacheOptions> guideOptions,
+        [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
+        if (user is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        var options = guideOptions.Value;
+        var now = clock.GetUtcNow();
+
+        DateTimeOffset effectiveStart;
+        if (string.IsNullOrWhiteSpace(start))
+        {
+            effectiveStart = now;
+        }
+        else if (!TryParseIsoUtc(start, out effectiveStart))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        DateTimeOffset effectiveEnd;
+        if (string.IsNullOrWhiteSpace(end))
+        {
+            effectiveEnd = effectiveStart + options.DefaultQueryWindow;
+        }
+        else if (!TryParseIsoUtc(end, out effectiveEnd))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        if (effectiveEnd <= effectiveStart || (effectiveEnd - effectiveStart) > options.MaxQuerySpan)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        if (!TryParseChannelIds(channelIds, options.MaxChannelIds, out var requestedChannelIds))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        var snapshot = await guideIndex.GetSnapshotAsync(user.BackendId, cancellationToken);
+        if (snapshot is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.GuideUnavailable);
+        }
+
+        var targetChannelIds = requestedChannelIds
+            ?? SelectChannelIdsByNumber(catalog.GetSnapshot(user.BackendId), snapshot, options.MaxChannelIds);
+        var useGzip = AcceptsGzip(context.Request.Headers.AcceptEncoding);
+        var representationETag = ComputeGuideRepresentationETag(
+            snapshot,
+            effectiveStart,
+            effectiveEnd,
+            targetChannelIds,
+            useGzip);
+
+        context.Response.Headers.ETag = $"\"{representationETag}\"";
+        context.Response.Headers.CacheControl = "private, no-cache";
+        context.Response.Headers.Vary = "Accept-Encoding";
+
+        if (MatchesIfNoneMatch(context.Request.Headers.IfNoneMatch, representationETag))
+        {
+            return Results.StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        var window = snapshot.QueryWindow(effectiveStart, effectiveEnd, targetChannelIds);
+        var programmesDto = new Dictionary<string, IReadOnlyList<GuideProgrammeDto>>(
+            targetChannelIds.Count,
+            StringComparer.Ordinal);
+
+        foreach (var channelId in targetChannelIds)
+        {
+            var items = window.TryGetValue(channelId, out var list) ? list : [];
+            if (items.Count == 0)
+            {
+                programmesDto[channelId.ToString(CultureInfo.InvariantCulture)] = [];
+                continue;
+            }
+
+            var dtoList = new GuideProgrammeDto[items.Count];
+            for (var i = 0; i < items.Count; i++)
+            {
+                dtoList[i] = ToGuideProgrammeDto(items[i]);
+            }
+
+            programmesDto[channelId.ToString(CultureInfo.InvariantCulture)] = dtoList;
+        }
+
+        var payload = new GuideResponse(programmesDto, snapshot.Stale);
+        await WriteJsonMaybeGzipAsync(context, payload, jsonOptions.Value.SerializerOptions, useGzip, cancellationToken);
+        return Results.Empty;
+    }
+
+    private static async Task<IResult> GetNowAsync(
+        string? channelIds,
+        HttpContext context,
+        [FromServices] IUserStore store,
+        [FromServices] IChannelCatalog catalog,
+        [FromServices] IGuideIndex guideIndex,
+        [FromServices] IOptions<GuideCacheOptions> guideOptions,
+        [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
+        if (user is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        if (!TryParseChannelIds(channelIds, guideOptions.Value.MaxChannelIds, out var requestedChannelIds))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        var snapshot = await guideIndex.GetSnapshotAsync(user.BackendId, cancellationToken);
+        if (snapshot is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.GuideUnavailable);
+        }
+
+        var targetChannelIds = requestedChannelIds
+            ?? SelectChannelIdsByNumber(catalog.GetSnapshot(user.BackendId), snapshot, maxCount: int.MaxValue);
+
+        var asOf = clock.GetUtcNow();
+        var channelsDto = new Dictionary<string, NowChannelDto>(targetChannelIds.Count, StringComparer.Ordinal);
+        foreach (var channelId in targetChannelIds)
+        {
+            var (current, next) = snapshot.GetCurrentAndNext(channelId, asOf);
+            channelsDto[channelId.ToString(CultureInfo.InvariantCulture)] = new NowChannelDto(
+                current is null ? null : ToGuideProgrammeDto(current),
+                next is null ? null : ToGuideProgrammeDto(next));
+        }
+
+        context.Response.Headers.CacheControl = "private, no-cache";
+        context.Response.Headers.Vary = "Accept-Encoding";
+
+        var payload = new NowResponse(asOf, channelsDto, snapshot.Stale);
+        await WriteJsonMaybeGzipAsync(
+            context,
+            payload,
+            jsonOptions.Value.SerializerOptions,
+            AcceptsGzip(context.Request.Headers.AcceptEncoding),
+            cancellationToken);
+        return Results.Empty;
+    }
+
+    private static async Task<IResult> SearchAsync(
+        string? q,
+        string? limit,
+        HttpContext context,
+        [FromServices] IUserStore store,
+        [FromServices] IChannelCatalog catalog,
+        [FromServices] IGuideIndex guideIndex,
+        [FromServices] IOptions<GuideCacheOptions> guideOptions,
+        [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
+        if (user is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        if (!TryParseSearchQuery(q, out var foldedQuery)
+            || !TryParseSearchLimit(limit, out var effectiveLimit))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        var catalogSnapshot = await catalog.GetSnapshotAsync(user.BackendId, cancellationToken);
+        var guideSnapshot = await guideIndex.GetSnapshotAsync(user.BackendId, cancellationToken);
+        if (catalogSnapshot is null && guideSnapshot is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.BackendUnavailable);
+        }
+
+        var channelHits = new List<ChannelDto>();
+        if (catalogSnapshot is not null)
+        {
+            foreach (var channel in catalogSnapshot.Channels)
+            {
+                if (!ContainsCaseAndDiacriticInsensitive(channel.Name, foldedQuery))
+                {
+                    continue;
+                }
+
+                channelHits.Add(new ChannelDto(
+                    channel.Id,
+                    channel.Number,
+                    channel.Name,
+                    channel.TvgId,
+                    channel.GroupId,
+                    channel.LogoUrl));
+
+                if (channelHits.Count >= effectiveLimit)
+                {
+                    break;
+                }
+            }
+        }
+
+        var remainingBudget = effectiveLimit - channelHits.Count;
+        List<SearchProgrammeHitDto> programmeHits = [];
+        if (remainingBudget > 0 && guideSnapshot is not null)
+        {
+            var now = clock.GetUtcNow();
+            var windowEnd = now + guideOptions.Value.Lookahead;
+            var matches = new List<(int ChannelId, double ChannelNumber, GuideProgramme Programme)>();
+
+            foreach (var channelProgrammes in guideSnapshot.EnumerateWindow(now, windowEnd))
+            {
+                CatalogChannel? catalogChannel = null;
+                if (catalogSnapshot is not null
+                    && !catalogSnapshot.TryGetChannel(channelProgrammes.ChannelId, out catalogChannel))
+                {
+                    continue;
+                }
+
+                var channelNumber = catalogChannel?.Number ?? double.MaxValue;
+                foreach (var programme in channelProgrammes.Programmes)
+                {
+                    if (ContainsCaseAndDiacriticInsensitive(programme.Title, foldedQuery)
+                        || ContainsCaseAndDiacriticInsensitive(programme.SubTitle, foldedQuery))
+                    {
+                        matches.Add((channelProgrammes.ChannelId, channelNumber, programme));
+                    }
+                }
+            }
+
+            if (matches.Count > 0)
+            {
+                matches.Sort(static (left, right) =>
+                {
+                    var startCompare = left.Programme.Start.CompareTo(right.Programme.Start);
+                    if (startCompare != 0)
+                    {
+                        return startCompare;
+                    }
+
+                    var numberCompare = left.ChannelNumber.CompareTo(right.ChannelNumber);
+                    if (numberCompare != 0)
+                    {
+                        return numberCompare;
+                    }
+
+                    var channelCompare = left.ChannelId.CompareTo(right.ChannelId);
+                    if (channelCompare != 0)
+                    {
+                        return channelCompare;
+                    }
+
+                    var titleCompare = StringComparer.Ordinal.Compare(left.Programme.Title, right.Programme.Title);
+                    return titleCompare != 0
+                        ? titleCompare
+                        : StringComparer.Ordinal.Compare(left.Programme.Id, right.Programme.Id);
+                });
+
+                var takeCount = Math.Min(remainingBudget, matches.Count);
+                programmeHits = new List<SearchProgrammeHitDto>(takeCount);
+                for (var i = 0; i < takeCount; i++)
+                {
+                    var match = matches[i];
+                    programmeHits.Add(new SearchProgrammeHitDto(
+                        match.ChannelId,
+                        ToGuideProgrammeDto(match.Programme)));
+                }
+            }
+        }
+
+        var stale = (catalogSnapshot?.Stale ?? false) || (guideSnapshot?.Stale ?? false);
+        context.Response.Headers.CacheControl = "private, no-cache";
+        context.Response.Headers.Vary = "Accept-Encoding";
+
+        var payload = new SearchResponse(channelHits, programmeHits, stale);
+        await WriteJsonMaybeGzipAsync(
+            context,
+            payload,
+            jsonOptions.Value.SerializerOptions,
+            AcceptsGzip(context.Request.Headers.AcceptEncoding),
+            cancellationToken);
+        return Results.Empty;
+    }
+
+    private static bool TryParseSearchQuery(string? raw, out string foldedQuery)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            foldedQuery = string.Empty;
+            return false;
+        }
+
+        var folded = FoldDiacritics(raw.Trim()).Trim();
+        if (new StringInfo(folded).LengthInTextElements < 2)
+        {
+            foldedQuery = string.Empty;
+            return false;
+        }
+
+        foldedQuery = folded;
+        return true;
+    }
+
+    private static bool TryParseSearchLimit(string? raw, out int limit)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            limit = DefaultSearchLimit;
+            return true;
+        }
+
+        if (!int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            || parsed < 1
+            || parsed > MaxSearchLimit)
+        {
+            limit = 0;
+            return false;
+        }
+
+        limit = parsed;
+        return true;
+    }
+
+    private static bool ContainsCaseAndDiacriticInsensitive(string? source, string foldedQuery)
+    {
+        if (string.IsNullOrEmpty(source))
+        {
+            return false;
+        }
+
+        if (Ascii.IsValid(source))
+        {
+            return source.Contains(foldedQuery, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return FoldDiacritics(source).Contains(foldedQuery, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FoldDiacritics(string value)
+    {
+        if (Ascii.IsValid(value))
+        {
+            return value;
+        }
+
+        var decomposed = value.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var ch in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(ch);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    private static GuideProgrammeDto ToGuideProgrammeDto(GuideProgramme programme) =>
+        new(
+            programme.Id,
+            programme.Start,
+            programme.End,
+            programme.Title,
+            programme.SubTitle,
+            programme.Description,
+            programme.Category,
+            programme.IsLive);
+
+    internal static bool TryParseIsoUtc(string value, out DateTimeOffset parsed) =>
+        DateTimeOffset.TryParse(
+            value.Trim(),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out parsed);
+
+    private static bool TryParseChannelIds(
+        string? raw,
+        int maxCount,
+        out IReadOnlyList<int>? channelIds)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            channelIds = null;
+            return true;
+        }
+
+        var parts = raw.Split(',', StringSplitOptions.None);
+        if (parts.Length > maxCount)
+        {
+            channelIds = null;
+            return false;
+        }
+
+        var seen = new HashSet<int>();
+        var list = new List<int>(parts.Length);
+        foreach (var part in parts)
+        {
+            var trimmed = part.Trim();
+            if (trimmed.Length == 0
+                || !int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)
+                || id <= 0)
+            {
+                channelIds = null;
+                return false;
+            }
+
+            if (seen.Add(id))
+            {
+                list.Add(id);
+            }
+        }
+
+        channelIds = list;
+        return true;
+    }
+
+    private static IReadOnlyList<int> SelectChannelIdsByNumber(
+        ChannelCatalogSnapshot? catalogSnapshot,
+        GuideBackendSnapshot guideSnapshot,
+        int maxCount)
+    {
+        if (catalogSnapshot is not null)
+        {
+            var count = Math.Min(maxCount, catalogSnapshot.Channels.Count);
+            var ids = new int[count];
+            for (var i = 0; i < count; i++)
+            {
+                ids[i] = catalogSnapshot.Channels[i].Id;
+            }
+
+            return ids;
+        }
+
+        var guideCount = Math.Min(maxCount, guideSnapshot.OrderedChannelIds.Length);
+        if (guideCount == guideSnapshot.OrderedChannelIds.Length)
+        {
+            return guideSnapshot.OrderedChannelIds;
+        }
+
+        var fallback = new int[guideCount];
+        for (var i = 0; i < guideCount; i++)
+        {
+            fallback[i] = guideSnapshot.OrderedChannelIds[i];
+        }
+
+        return fallback;
+    }
+
+    internal static bool AcceptsGzip(StringValues acceptEncoding)
+    {
+        foreach (var rawHeader in acceptEncoding)
+        {
+            if (string.IsNullOrWhiteSpace(rawHeader))
+            {
+                continue;
+            }
+
+            foreach (var item in rawHeader.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var segments = item.Split(';', StringSplitOptions.TrimEntries);
+                if (!string.Equals(segments[0], "gzip", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var allowed = true;
+                for (var i = 1; i < segments.Length; i++)
+                {
+                    if (!segments[i].StartsWith("q=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (double.TryParse(segments[i].AsSpan(2), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var q)
+                        && q <= 0.0)
+                    {
+                        allowed = false;
+                        break;
+                    }
+                }
+
+                if (allowed)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static string ComputeGuideRepresentationETag(
+        GuideBackendSnapshot snapshot,
+        DateTimeOffset effectiveStart,
+        DateTimeOffset effectiveEnd,
+        IReadOnlyList<int> targetChannelIds,
+        bool useGzip)
+    {
+        var snapshotETagByteCount = Encoding.UTF8.GetByteCount(snapshot.ETag);
+        var totalBytes = sizeof(int) + snapshotETagByteCount
+            + 1
+            + sizeof(long)
+            + sizeof(long)
+            + 1
+            + sizeof(int)
+            + (targetChannelIds.Count * sizeof(int));
+
+        byte[]? rented = null;
+        Span<byte> buffer = totalBytes <= 2048
+            ? stackalloc byte[totalBytes]
+            : (rented = ArrayPool<byte>.Shared.Rent(totalBytes)).AsSpan(0, totalBytes);
+
+        try
+        {
+            var offset = 0;
+            BinaryPrimitives.WriteInt32LittleEndian(buffer[offset..], snapshotETagByteCount);
+            offset += sizeof(int);
+
+            offset += Encoding.UTF8.GetBytes(snapshot.ETag, buffer[offset..]);
+
+            buffer[offset++] = snapshot.Stale ? (byte)1 : (byte)0;
+
+            BinaryPrimitives.WriteInt64LittleEndian(buffer[offset..], effectiveStart.UtcTicks);
+            offset += sizeof(long);
+
+            BinaryPrimitives.WriteInt64LittleEndian(buffer[offset..], effectiveEnd.UtcTicks);
+            offset += sizeof(long);
+
+            buffer[offset++] = useGzip ? (byte)1 : (byte)0;
+
+            BinaryPrimitives.WriteInt32LittleEndian(buffer[offset..], targetChannelIds.Count);
+            offset += sizeof(int);
+
+            for (var i = 0; i < targetChannelIds.Count; i++)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(buffer[offset..], targetChannelIds[i]);
+                offset += sizeof(int);
+            }
+
+            Span<byte> digest = stackalloc byte[SHA1.HashSizeInBytes];
+            SHA1.HashData(buffer[..offset], digest);
+            return Convert.ToHexStringLower(digest);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+    }
+
+    private static async Task WriteJsonMaybeGzipAsync<T>(
+        HttpContext context,
+        T payload,
+        JsonSerializerOptions serializerOptions,
+        bool useGzip,
+        CancellationToken cancellationToken)
+    {
+        context.Response.StatusCode = StatusCodes.Status200OK;
+        context.Response.ContentType = "application/json; charset=utf-8";
+
+        if (!useGzip)
+        {
+            await JsonSerializer.SerializeAsync(context.Response.Body, payload, serializerOptions, cancellationToken);
+            return;
+        }
+
+        context.Response.Headers.ContentEncoding = "gzip";
+        await using var gzip = new GZipStream(context.Response.Body, CompressionLevel.Fastest, leaveOpen: true);
+        await JsonSerializer.SerializeAsync(gzip, payload, serializerOptions, cancellationToken);
+    }
+
+    /// <summary>
+    /// Answers from the allowlist row the LiveTvUser policy already read, so a request
+    /// costs one store lookup.
+    /// </summary>
+    private static async Task<IResult> GetMeAsync(
+        HttpContext context,
+        IUserStore store,
+        CancellationToken cancellationToken)
+    {
+        var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
+        if (user is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        return await BackfillAndRespondAsync(context, store, user, cancellationToken);
+    }
+
+    private static async Task<IResult> GetChannelsAsync(
+        HttpContext context,
+        [FromServices] IUserStore store,
+        [FromServices] IChannelCatalog catalog,
+        CancellationToken cancellationToken)
+    {
+        var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
+        if (user is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        var snapshot = await catalog.GetSnapshotAsync(user.BackendId, cancellationToken);
+        if (snapshot is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.CatalogUnavailable);
+        }
+
+        var etagHeader = $"\"{snapshot.ETag}\"";
+        context.Response.Headers.ETag = etagHeader;
+        context.Response.Headers.CacheControl = "private, no-cache";
+
+        if (MatchesIfNoneMatch(context.Request.Headers.IfNoneMatch, snapshot.ETag))
+        {
+            return Results.StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        return Results.Ok(new ChannelsResponse(
+            snapshot.ETag,
+            snapshot.Groups.Select(static g => new ChannelGroupDto(g.Id, g.Name, g.Order)).ToList(),
+            snapshot.Channels.Select(static c => new ChannelDto(c.Id, c.Number, c.Name, c.TvgId, c.GroupId, c.LogoUrl)).ToList(),
+            snapshot.Stale));
+    }
+
+    private static async Task<IResult> IssueStreamAsync(
+        int channelId,
+        HttpContext context,
+        [FromServices] IUserStore store,
+        [FromServices] IStreamAccountDirectory accounts,
+        [FromServices] IChannelCatalog catalog,
+        [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] IOptions<GatewayOptions> options,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
+        if (user is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        if (channelId <= 0)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        var account = await accounts.FindAsync(user.SiloUserId, cancellationToken);
+        if (account is null || !account.Enabled)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        var snapshot = await catalog.GetSnapshotAsync(account.BackendId, cancellationToken);
+        if (snapshot is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.CatalogUnavailable);
+        }
+
+        if (!snapshot.TryGetChannel(channelId, out _))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status404NotFound,
+                GatewayProblemCodes.NotFound);
+        }
+
+        // Re-check account after catalog lookup so a concurrent backend switch or disable
+        // cannot mint a token whose channel was only validated against the old backend.
+        var confirmedAccount = await accounts.FindAsync(user.SiloUserId, cancellationToken);
+        if (confirmedAccount is null || !confirmedAccount.Enabled)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        if (!string.Equals(confirmedAccount.BackendId, account.BackendId, StringComparison.Ordinal))
+        {
+            var switchedSnapshot = await catalog.GetSnapshotAsync(confirmedAccount.BackendId, cancellationToken);
+            if (switchedSnapshot is null)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.CatalogUnavailable);
+            }
+
+            if (!switchedSnapshot.TryGetChannel(channelId, out _))
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status404NotFound,
+                    GatewayProblemCodes.NotFound);
+            }
+        }
+
+        var now = clock.GetUtcNow();
+        var expiresAt = now.AddSeconds(StreamTokenCodec.LifetimeSeconds);
+        var token = tokenCodec.Issue(new StreamToken(
+            confirmedAccount.SiloUserId,
+            confirmedAccount.BackendId,
+            channelId,
+            confirmedAccount.RevocationEpoch,
+            expiresAt.ToUnixTimeSeconds()));
+
+        var streamBase = options.Value.StreamBaseUrl?.TrimEnd('/')
+            ?? $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}";
+        var url = $"{streamBase}/stream/{token}.ts";
+
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new StreamIssuanceResponse(url, expiresAt));
+    }
+
+    private static async Task<IResult> RelayStreamAsync(
+        string token,
+        HttpContext context,
+        [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] IStreamAccountDirectory accounts,
+        [FromServices] ActiveStreamRegistry activeStreams,
+        [FromServices] StreamRelay relay,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var validation = tokenCodec.Validate(token, clock.GetUtcNow().ToUnixTimeSeconds());
+        if (!validation.IsValid || validation.Token is not { } claims)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status401Unauthorized,
+                SiloAuthFailureCodes.InvalidCredential);
+        }
+
+        var account = await accounts.FindAsync(claims.SiloUserId, cancellationToken);
+        if (!IsAccountAuthorizedForToken(account, claims))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status401Unauthorized,
+                SiloAuthFailureCodes.InvalidCredential);
+        }
+
+        var registrationResult = activeStreams.TryRegister(account!.SiloUserId, account.StreamLimit);
+        if (registrationResult.Status != StreamRegistrationStatus.Registered
+            || registrationResult.Registration is null)
+        {
+            var reason = registrationResult.Status == StreamRegistrationStatus.UserLimitReached
+                ? StreamRelayError.UserLimitReached
+                : StreamRelayError.GlobalLimitReached;
+            await StreamRelay.WriteJsonAsync(
+                context,
+                StatusCodes.Status429TooManyRequests,
+                new StreamRelayError(reason));
+            return Results.Empty;
+        }
+
+        await using (registrationResult.Registration)
+        {
+            // Post-registration validation closes the race between account read and
+            // TryRegister: if an admin disabled/switched/held the user before registration
+            // entered the registry, this read observes the committed state; if after,
+            // CancelUser already cancelled or will cancel this registration.
+            var confirmedAccount = await accounts.FindAsync(claims.SiloUserId, cancellationToken);
+            if (!IsAccountAuthorizedForToken(confirmedAccount, claims)
+                || registrationResult.Registration.IsCancellationRequested)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status401Unauthorized,
+                    SiloAuthFailureCodes.InvalidCredential);
+            }
+
+            await relay.RelayAsync(context, claims, confirmedAccount!, registrationResult.Registration);
+            return Results.Empty;
+        }
+    }
+
+    private static bool IsAccountAuthorizedForToken(StreamAccount? account, StreamToken claims) =>
+        account is not null
+        && account.Enabled
+        && string.Equals(account.BackendId, claims.BackendId, StringComparison.Ordinal)
+        && account.RevocationEpoch == claims.RevocationEpoch;
+
+    private static async Task<IResult> GetLogoAsync(
+        string backendId,
+        int logoId,
+        HttpContext context,
+        [FromServices] IBackendRegistry backendRegistry,
+        [FromServices] ILogoCache logoCache,
+        [FromServices] IOptions<ChannelCatalogOptions> catalogOptions,
+        CancellationToken cancellationToken)
+    {
+        if (logoId <= 0)
+        {
+            return Results.NotFound();
+        }
+
+        var backend = backendRegistry.Find(backendId);
+        if (backend is null)
+        {
+            return Results.NotFound();
+        }
+
+        var result = await logoCache.GetLogoAsync(backend, logoId, cancellationToken);
+        switch (result.Status)
+        {
+            case LogoFetchStatus.Found when result.Content is not null && result.ContentType is not null:
+                context.Response.Headers.CacheControl = $"public, max-age={catalogOptions.Value.LogoMaxAgeSeconds}";
+                context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                return Results.Bytes(result.Content, result.ContentType);
+
+            case LogoFetchStatus.NotFound:
+                context.Response.Headers.CacheControl = "no-store";
+                return Results.NotFound();
+
+            default:
+                context.Response.Headers.CacheControl = "no-store";
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.BackendUnavailable);
+        }
+    }
+
+    internal static async Task<LiveTvUser?> ResolveLiveTvUserAsync(
+        HttpContext context,
+        IUserStore store,
+        CancellationToken cancellationToken)
+    {
+        if (context.Items.TryGetValue(SiloAuthDefaults.LiveTvUserItemKey, out var cached)
+            && cached is LiveTvUser cachedUser)
+        {
+            return cachedUser;
+        }
+
+        var siloUserId = context.User.FindFirst(SiloClaims.UserId)?.Value;
+        var user = siloUserId is null
+            ? null
+            : await store.FindAsync(siloUserId, cancellationToken);
+
+        return user is { Enabled: true } ? user : null;
+    }
+
+    internal static bool MatchesIfNoneMatch(StringValues headerValues, string currentETag)
+    {
+        foreach (var rawHeader in headerValues)
+        {
+            if (string.IsNullOrWhiteSpace(rawHeader))
+            {
+                continue;
+            }
+
+            foreach (var rawTag in rawHeader.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (rawTag == "*")
+                {
+                    return true;
+                }
+
+                var tag = rawTag;
+                if (tag.StartsWith("W/", StringComparison.OrdinalIgnoreCase))
+                {
+                    tag = tag[2..].TrimStart();
+                }
+
+                if (tag.Length >= 2 && tag[0] == '"' && tag[^1] == '"')
+                {
+                    tag = tag[1..^1];
+                }
+
+                if (string.Equals(tag, currentETag, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static async Task<IResult> BackfillAndRespondAsync(
+        HttpContext context,
+        IUserStore store,
+        LiveTvUser user,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(user.Username) && store is IUserUsernameBackfill backfill)
+        {
+            var siloUsername = context.User.FindFirst(SiloClaims.Username)?.Value;
+            if (!string.IsNullOrWhiteSpace(siloUsername))
+            {
+                await backfill.BackfillUsernameAsync(user.SiloUserId, siloUsername, cancellationToken);
+                user = user with { Username = siloUsername.Trim() };
+                context.Items[SiloAuthDefaults.LiveTvUserItemKey] = user;
+            }
+        }
+
+        return Me(user);
+    }
+
+    private static IResult Me(LiveTvUser user) =>
+        Results.Ok(new MeResponse(user.Enabled, user.BackendId, user.StreamLimit, GatewayFeatures.All));
+}
+
+public sealed record HealthResponse(string Status, int GuideParseErrors = 0);
+
+public sealed record GatewayInfoResponse(
+    string Version,
+    IReadOnlyList<string> Features,
+    string SourceUrl,
+    string? LanBaseUrl,
+    string StreamBaseUrl);
+
+public sealed record MeResponse(
+    bool Enabled,
+    string BackendId,
+    int StreamLimit,
+    IReadOnlyList<string> Features);
+
+public sealed record SearchProgrammeHitDto(
+    int ChannelId,
+    GuideProgrammeDto Programme);
+
+public sealed record SearchResponse(
+    IReadOnlyList<ChannelDto> Channels,
+    IReadOnlyList<SearchProgrammeHitDto> Programmes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    bool Stale = false);
+
+public sealed record StreamIssuanceResponse(
+    string Url,
+    DateTimeOffset ExpiresAt);
+
+internal static class GatewayFeatures
+{
+    /// <summary>
+    /// Capabilities the gateway currently implements. Later task batches append to this
+    /// list as auth, channels, guide, sports, streams and DVR endpoints land.
+    /// </summary>
+    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", "dvr"];
+
+    /// <summary>
+    /// <see cref="All"/> plus the development-only fixture flag, so a client can tell a captured
+    /// dataset from live data.
+    /// </summary>
+    public static readonly string[] AllWithFixtureMode = [.. All, SportsFixtureMode.FeatureName];
+}
+
+internal static class GatewayVersion
+{
+    public static string Value { get; } = ReadVersion();
+
+    private static string ReadVersion()
+    {
+        var informational = typeof(GatewayVersion).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion;
+
+        if (string.IsNullOrWhiteSpace(informational))
+        {
+            return "0.0.0";
+        }
+
+        var metadataStart = informational.IndexOf('+', StringComparison.Ordinal);
+        return metadataStart < 0 ? informational : informational[..metadataStart];
+    }
+}

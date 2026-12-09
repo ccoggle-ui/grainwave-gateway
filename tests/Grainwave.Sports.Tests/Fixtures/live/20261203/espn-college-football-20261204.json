@@ -1,0 +1,1361 @@
+{
+  "capturedUtc": "2026-12-03T01:31:54.2206523Z",
+  "league": "college-football",
+  "espnPath": "football/college-football",
+  "scoreboardDate": "20261204",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401869535",
+      "date": "2026-12-04T23:00Z",
+      "name": "Jacksonville State Gamecocks at Liberty Flames",
+      "shortName": "JXST @ LIB",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2335",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2335",
+                "location": "Liberty",
+                "name": "Flames",
+                "displayName": "Liberty Flames",
+                "shortDisplayName": "Liberty",
+                "abbreviation": "LIB",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2335.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-1"
+                }
+              ]
+            },
+            {
+              "id": "55",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "55",
+                "location": "Jacksonville State",
+                "name": "Gamecocks",
+                "displayName": "Jacksonville State Gamecocks",
+                "shortDisplayName": "Jax State",
+                "abbreviation": "JXST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/55.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "CBSSN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Williams Stadium (VA)",
+            "address": {
+              "city": "Lynchburg"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ],
+                "displayName": "Draft Kings"
+              },
+              "details": "LIB -13.5",
+              "overUnder": 50.5,
+              "spread": -13.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-13.5",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35071528%3Foutcomes%3D0HC87376359N1350_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869535,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:LIB-13.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-12.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+13.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35071528%3Foutcomes%3D0HC87376359P1350_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869535,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:JXST+13.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+12.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-550",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35071528%3Foutcomes%3D0ML87376359_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869535,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-485"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+410",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35071528%3Foutcomes%3D0ML87376359_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869535,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+370"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "55",
+                  "uid": "s:20~l:23~t:55",
+                  "abbreviation": "JXST",
+                  "name": "Gamecocks",
+                  "displayName": "Jacksonville State Gamecocks",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/55.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2335",
+                  "uid": "s:20~l:23~t:2335",
+                  "abbreviation": "LIB",
+                  "name": "Flames",
+                  "displayName": "Liberty Flames",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2335.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:20~l:23~e:401869535",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 6:00 PM EST",
+          "shortDetail": "12/4 - 6:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401869546",
+      "date": "2026-12-05T00:00Z",
+      "name": "Louisiana Tech Bulldogs at Georgia Southern Eagles",
+      "shortName": "LT @ GASO",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "290",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "290",
+                "location": "Georgia Southern",
+                "name": "Eagles",
+                "displayName": "Georgia Southern Eagles",
+                "shortDisplayName": "GA Southern",
+                "abbreviation": "GASO",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/290.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-4"
+                }
+              ]
+            },
+            {
+              "id": "2348",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2348",
+                "location": "Louisiana Tech",
+                "name": "Bulldogs",
+                "displayName": "Louisiana Tech Bulldogs",
+                "shortDisplayName": "Louisiana Tech",
+                "abbreviation": "LT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2348.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Allen E. Paulson Stadium",
+            "address": {
+              "city": "Statesboro"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "GASO -3",
+              "overUnder": 51.5,
+              "spread": -3.0,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-3",
+                    "odds": "-112",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35108058%3Foutcomes%3D0HC87468579N300_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869546,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:GASO-3"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-3.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+3",
+                    "odds": "-108",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35108058%3Foutcomes%3D0HC87468579P300_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869546,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:LT+3"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+3.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-162",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35108058%3Foutcomes%3D0ML87468579_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869546,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-166"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+136",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35108058%3Foutcomes%3D0ML87468579_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869546,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+140"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2348",
+                  "uid": "s:20~l:23~t:2348",
+                  "abbreviation": "LT",
+                  "name": "Bulldogs",
+                  "displayName": "Louisiana Tech Bulldogs",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2348.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "290",
+                  "uid": "s:20~l:23~t:290",
+                  "abbreviation": "GASO",
+                  "name": "Eagles",
+                  "displayName": "Georgia Southern Eagles",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/290.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:20~l:23~e:401869546",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401869533",
+      "date": "2026-12-05T01:00Z",
+      "name": "Texas Tech Red Raiders at Utah Utes",
+      "shortName": "TTU VS UTAH",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "254",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "254",
+                "location": "Utah",
+                "name": "Utes",
+                "displayName": "Utah Utes",
+                "shortDisplayName": "Utah",
+                "abbreviation": "UTAH",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/254.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-0"
+                }
+              ]
+            },
+            {
+              "id": "2641",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2641",
+                "location": "Texas Tech",
+                "name": "Red Raiders",
+                "displayName": "Texas Tech Red Raiders",
+                "shortDisplayName": "Texas Tech",
+                "abbreviation": "TTU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2641.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ABC"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "AT&T Stadium",
+            "address": {
+              "city": "Arlington"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UTAH -2.5",
+              "overUnder": 61.5,
+              "spread": -2.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-2.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35095929%3Foutcomes%3D0HC87438179N250_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869533,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UTAH-2.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-2.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+2.5",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35095929%3Foutcomes%3D0HC87438179P250_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869533,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:TTU+2.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+2.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-135",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35095929%3Foutcomes%3D0ML87438179_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869533,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-130"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+114",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35095929%3Foutcomes%3D0ML87438179_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869533,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+110"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2641",
+                  "uid": "s:20~l:23~t:2641",
+                  "abbreviation": "TTU",
+                  "name": "Red Raiders",
+                  "displayName": "Texas Tech Red Raiders",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2641.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "254",
+                  "uid": "s:20~l:23~t:254",
+                  "abbreviation": "UTAH",
+                  "name": "Utes",
+                  "displayName": "Utah Utes",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/254.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:20~l:23~e:401869533",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 8:00 PM EST",
+          "shortDetail": "12/4 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401869542",
+      "date": "2026-12-05T01:00Z",
+      "name": "San Diego State Aztecs at Boise State Broncos",
+      "shortName": "SDSU @ BOIS",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "68",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "68",
+                "location": "Boise State",
+                "name": "Broncos",
+                "displayName": "Boise State Broncos",
+                "shortDisplayName": "Boise St",
+                "abbreviation": "BOIS",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/68.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "10-2"
+                }
+              ]
+            },
+            {
+              "id": "21",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "21",
+                "location": "San Diego State",
+                "name": "Aztecs",
+                "displayName": "San Diego State Aztecs",
+                "shortDisplayName": "San Diego St",
+                "abbreviation": "SDSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/21.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "CBS"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Albertsons Stadium",
+            "address": {
+              "city": "Boise"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "BOIS -17.5",
+              "overUnder": 57.5,
+              "spread": -17.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-17.5",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35071527%3Foutcomes%3D0HC87376358N1750_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869542,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:BOIS-17.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-15.5",
+                    "odds": "-112"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+17.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35071527%3Foutcomes%3D0HC87376358P1750_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869542,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:SDSU+17.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+15.5",
+                    "odds": "-108"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-800",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35071527%3Foutcomes%3D0ML87376358_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869542,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-750"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+550",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35071527%3Foutcomes%3D0ML87376358_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401869542,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+525"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "21",
+                  "uid": "s:20~l:23~t:21",
+                  "abbreviation": "SDSU",
+                  "name": "Aztecs",
+                  "displayName": "San Diego State Aztecs",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/21.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "68",
+                  "uid": "s:20~l:23~t:68",
+                  "abbreviation": "BOIS",
+                  "name": "Broncos",
+                  "displayName": "Boise State Broncos",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/68.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:20~l:23~e:401869542",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 8:00 PM EST",
+          "shortDetail": "12/4 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401874049",
+      "date": "2026-12-05T02:00Z",
+      "name": "North Dakota State Bison at New Mexico Lobos",
+      "shortName": "NDSU @ UNM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "167",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "167",
+                "location": "New Mexico",
+                "name": "Lobos",
+                "displayName": "New Mexico Lobos",
+                "shortDisplayName": "New Mexico",
+                "abbreviation": "UNM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/167.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "10-2"
+                }
+              ]
+            },
+            {
+              "id": "2449",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2449",
+                "location": "North Dakota State",
+                "name": "Bison",
+                "displayName": "North Dakota State Bison",
+                "shortDisplayName": "N Dakota St",
+                "abbreviation": "NDSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2449.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "10-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "Fox"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "University Stadium (NM)",
+            "address": {
+              "city": "Albuquerque"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UNM -7",
+              "overUnder": 39.5,
+              "spread": -7.0,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-7",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35111488%3Foutcomes%3D0HC87477264N700_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401874049,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UNM-7"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-7.5",
+                    "odds": "-105"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+7",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35111488%3Foutcomes%3D0HC87477264P700_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401874049,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:NDSU+7"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+7.5",
+                    "odds": "-115"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-285",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35111488%3Foutcomes%3D0ML87477264_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401874049,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-245"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+230",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35111488%3Foutcomes%3D0ML87477264_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "college-football",
+                          "sport": "football",
+                          "gameId": 401874049,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+200"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2449",
+                  "uid": "s:20~l:23~t:2449",
+                  "abbreviation": "NDSU",
+                  "name": "Bison",
+                  "displayName": "North Dakota State Bison",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2449.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "167",
+                  "uid": "s:20~l:23~t:167",
+                  "abbreviation": "UNM",
+                  "name": "Lobos",
+                  "displayName": "New Mexico Lobos",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/167.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:20~l:23~e:401874049",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 9:00 PM EST",
+          "shortDetail": "12/4 - 9:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "capturedUtc": "2026-12-03T01:31:55.4461732Z",
+  "league": "eng.1",
+  "espnPath": "soccer/eng.1",
+  "scoreboardDate": "20261203",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401878749",
+      "date": "2026-12-03T20:00Z",
+      "name": "Fulham at Tottenham Hotspur",
+      "shortName": "FUL @ TOT",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "367",
+              "homeAway": "home",
+              "winner": false,
+              "score": "0",
+              "team": {
+                "id": "367",
+                "location": "Tottenham Hotspur",
+                "name": "Tottenham Hotspur",
+                "displayName": "Tottenham Hotspur",
+                "shortDisplayName": "Spurs",
+                "abbreviation": "TOT",
+                "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/367.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-3-4"
+                }
+              ]
+            },
+            {
+              "id": "370",
+              "homeAway": "away",
+              "winner": false,
+              "score": "0",
+              "team": {
+                "id": "370",
+                "location": "Fulham",
+                "name": "Fulham",
+                "displayName": "Fulham",
+                "shortDisplayName": "Fulham",
+                "abbreviation": "FUL",
+                "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-5-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "USA Net",
+                "Universo"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Tottenham Hotspur Stadium",
+            "address": {
+              "city": "London"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "DraftKings",
+                "priority": 1,
+                "displayName": "DraftKings",
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "TOT -130",
+              "overUnder": 2.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "open": {
+                    "line": "-0.5",
+                    "odds": "-135"
+                  },
+                  "close": {
+                    "line": "-0.5",
+                    "odds": "-145",
+                    "link": {
+                      "rel": [
+                        "homeSpread",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35076433%3Foutcomes%3D0HC87388505N50_1",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "eng.1",
+                          "sport": "soccer",
+                          "gameId": 401878749,
+                          "betSide": "home",
+                          "betType": "straight",
+                          "betDetails": "Spread:TOT-0.5"
+                        }
+                      }
+                    }
+                  }
+                },
+                "away": {
+                  "open": {
+                    "line": "+0.5",
+                    "odds": "-115"
+                  },
+                  "close": {
+                    "line": "+0.5",
+                    "odds": "+105",
+                    "link": {
+                      "rel": [
+                        "awaySpread",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35076433%3Foutcomes%3D0HC87388505P50_3",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "eng.1",
+                          "sport": "soccer",
+                          "gameId": 401878749,
+                          "betSide": "away",
+                          "betType": "straight",
+                          "betDetails": "Spread:FUL+0.5"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "open": {
+                    "odds": "-120"
+                  },
+                  "close": {
+                    "odds": "-130",
+                    "link": {
+                      "rel": [
+                        "home",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35076433%3Foutcomes%3D0ML87388377_1",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "eng.1",
+                          "sport": "soccer",
+                          "gameId": 401878749,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  }
+                },
+                "away": {
+                  "open": {
+                    "odds": "+290"
+                  },
+                  "close": {
+                    "odds": "+360",
+                    "link": {
+                      "rel": [
+                        "away",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35076433%3Foutcomes%3D0ML87388377_3",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "eng.1",
+                          "sport": "soccer",
+                          "gameId": 401878749,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  }
+                },
+                "draw": {
+                  "open": {
+                    "odds": "+270"
+                  },
+                  "close": {
+                    "odds": "+280",
+                    "link": {
+                      "rel": [
+                        "draw",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35076433%3Foutcomes%3D0ML87388377_2",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "eng.1",
+                          "sport": "soccer",
+                          "gameId": 401878749,
+                          "betSide": "draw",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:600~l:700~e:401878749",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 3:00 PM EST",
+          "shortDetail": "Scheduled"
+        },
+        "displayClock": "0'"
+      }
+    }
+  ]
+}

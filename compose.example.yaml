@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Example deployment. Copy to compose.yaml next to this file, replace the CHANGEME
+# values, then: docker compose up -d
+#
+# Exposure rules:
+#   - 8996 is the public API. The Cloudflare tunnel and LAN clients talk to it.
+#   - 8997 is the admin listener. It is published on 127.0.0.1 only; never change that
+#     to 0.0.0.0 or a LAN/VPN address.
+# Inside the container both listeners bind 0.0.0.0; the host publish is the boundary.
+name: grainwave
+
+services:
+  grainwave-gateway:
+    build:
+      context: .
+    image: grainwave-gateway:latest
+    container_name: grainwave-gateway
+    restart: unless-stopped
+    user: "10001:10001"
+    cpus: 1
+    mem_limit: 768m
+    environment:
+      # CHANGEME: your Silo server (the listener that serves /api/v2, not the Jellyfin port).
+      GRAINWAVE_SILO_BASE_URL: "http://192.0.2.10:8095"
+      GRAINWAVE_PATH_BASE: "/livetv"
+      GRAINWAVE_PUBLIC_URLS: "http://0.0.0.0:8996"
+      GRAINWAVE_ADMIN_URLS: "http://0.0.0.0:8997"
+      # CHANGEME: the address clients on your LAN should use for API and stream URLs.
+      GRAINWAVE_LAN_BASE_URL: "http://192.0.2.10:8996"
+      GRAINWAVE_DATA_DIR: "/data"
+      # Backends JSON, mounted from the host secrets directory (see gateway/README.md, Backends file).
+      GRAINWAVE_BACKENDS_FILE: "/secrets/backends.json"
+      GRAINWAVE_SOURCE_URL: "https://github.com/ccoggle-ui/grainwave-gateway"
+    ports:
+      - "8996:8996"
+      - "127.0.0.1:8997:8997"
+    volumes:
+      - grainwave-data:/data
+      # Host directory with backends.json and the Dispatcharr key file. Read-only. Change the host path if yours differs.
+      - /opt/grainwave-secrets:/secrets:ro
+
+volumes:
+  grainwave-data:

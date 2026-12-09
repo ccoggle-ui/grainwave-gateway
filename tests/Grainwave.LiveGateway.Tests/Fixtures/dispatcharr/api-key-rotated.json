@@ -1,0 +1,17 @@
+{
+  "key": "synthetic-rotated-api-key-2",
+  "user": {
+    "id": 101,
+    "username": "grainwave_42",
+    "api_key": "synthetic-rotated-api-key-2",
+    "user_level": 1,
+    "channel_profiles": [1],
+    "custom_properties": {
+      "xc_password": "synthetic-reenabled-xc",
+      "dvr_access": "none"
+    },
+    "stream_limit": 4,
+    "is_staff": false,
+    "is_superuser": false
+  }
+}

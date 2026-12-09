@@ -1,0 +1,38 @@
+{
+    "events":  [
+                   {
+                       "id":  "401882791",
+                       "date":  "2026-11-27T20:00Z",
+                       "name":  "Racing Santander at Levante",
+                       "shortName":  "RAC @ LEV",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "1538",
+                                                                                     "location":  "Levante",
+                                                                                     "name":  "Levante",
+                                                                                     "displayName":  "Levante",
+                                                                                     "shortDisplayName":  "Levante",
+                                                                                     "abbreviation":  "LEV"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "87",
+                                                                                     "location":  "Racing Santander",
+                                                                                     "name":  "Racing Santander",
+                                                                                     "displayName":  "Racing Santander",
+                                                                                     "shortDisplayName":  "Racing",
+                                                                                     "abbreviation":  "RAC"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

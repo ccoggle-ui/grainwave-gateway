@@ -1,0 +1,544 @@
+{
+  "events": [
+    {
+      "id": "401910061",
+      "date": "2026-12-01T00:00Z",
+      "name": "Washington Wizards at Charlotte Hornets",
+      "shortName": "WSH @ CHA",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "115",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-14"
+                }
+              ],
+              "team": {
+                "id": "30",
+                "location": "Charlotte",
+                "name": "Hornets",
+                "displayName": "Charlotte Hornets",
+                "shortDisplayName": "Hornets",
+                "abbreviation": "CHA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/cha.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "103",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-14"
+                }
+              ],
+              "team": {
+                "id": "27",
+                "location": "Washington",
+                "name": "Wizards",
+                "displayName": "Washington Wizards",
+                "shortDisplayName": "Wizards",
+                "abbreviation": "WSH",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/wsh.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "MNMT"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Spectrum Center",
+            "address": {
+              "city": "Charlotte"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401910062",
+      "date": "2026-12-01T00:00Z",
+      "name": "Denver Nuggets at Detroit Pistons",
+      "shortName": "DEN @ DET",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "112",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "13-7"
+                }
+              ],
+              "team": {
+                "id": "8",
+                "location": "Detroit",
+                "name": "Pistons",
+                "displayName": "Detroit Pistons",
+                "shortDisplayName": "Pistons",
+                "abbreviation": "DET",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/det.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "99",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-8"
+                }
+              ],
+              "team": {
+                "id": "7",
+                "location": "Denver",
+                "name": "Nuggets",
+                "displayName": "Denver Nuggets",
+                "shortDisplayName": "Nuggets",
+                "abbreviation": "DEN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/den.png"
+              }
+            }
+          ],
+          "venue": {
+            "fullName": "Little Caesars Arena",
+            "address": {
+              "city": "Detroit"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401910063",
+      "date": "2026-12-01T00:30Z",
+      "name": "Oklahoma City Thunder at Brooklyn Nets",
+      "shortName": "OKC @ BKN",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "101",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-15"
+                }
+              ],
+              "team": {
+                "id": "17",
+                "location": "Brooklyn",
+                "name": "Nets",
+                "displayName": "Brooklyn Nets",
+                "shortDisplayName": "Nets",
+                "abbreviation": "BKN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bkn.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "109",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-10"
+                }
+              ],
+              "team": {
+                "id": "25",
+                "location": "Oklahoma City",
+                "name": "Thunder",
+                "displayName": "Oklahoma City Thunder",
+                "shortDisplayName": "Thunder",
+                "abbreviation": "OKC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/okc.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "KSBI",
+                "Thunder App"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "DAZN (YES)"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Barclays Center",
+            "address": {
+              "city": "Brooklyn"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401910064",
+      "date": "2026-12-01T00:30Z",
+      "name": "Los Angeles Lakers at Houston Rockets",
+      "shortName": "LAL @ HOU",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "shortDetail": "20.7 - 4th"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "109",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "15-5"
+                }
+              ],
+              "team": {
+                "id": "10",
+                "location": "Houston",
+                "name": "Rockets",
+                "displayName": "Houston Rockets",
+                "shortDisplayName": "Rockets",
+                "abbreviation": "HOU",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/hou.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "102",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "16-4"
+                }
+              ],
+              "team": {
+                "id": "13",
+                "location": "Los Angeles",
+                "name": "Lakers",
+                "displayName": "Los Angeles Lakers",
+                "shortDisplayName": "Lakers",
+                "abbreviation": "LAL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lal.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NBCSN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Toyota Center (Houston)",
+            "address": {
+              "city": "Houston"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401910065",
+      "date": "2026-12-01T01:00Z",
+      "name": "Boston Celtics at Dallas Mavericks",
+      "shortName": "BOS @ DAL",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "shortDetail": "9:18 - 4th"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "71",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-7"
+                }
+              ],
+              "team": {
+                "id": "6",
+                "location": "Dallas",
+                "name": "Mavericks",
+                "displayName": "Dallas Mavericks",
+                "shortDisplayName": "Mavericks",
+                "abbreviation": "DAL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/dal.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "101",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-8"
+                }
+              ],
+              "team": {
+                "id": "2",
+                "location": "Boston",
+                "name": "Celtics",
+                "displayName": "Boston Celtics",
+                "shortDisplayName": "Celtics",
+                "abbreviation": "BOS",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "KFAA-TV",
+                "MavsTV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "American Airlines Center",
+            "address": {
+              "city": "Dallas"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401910066",
+      "date": "2026-12-01T01:00Z",
+      "name": "San Antonio Spurs at Milwaukee Bucks",
+      "shortName": "SA @ MIL",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "shortDetail": "1:43 - 4th"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "124",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-18"
+                }
+              ],
+              "team": {
+                "id": "15",
+                "location": "Milwaukee",
+                "name": "Bucks",
+                "displayName": "Milwaukee Bucks",
+                "shortDisplayName": "Bucks",
+                "abbreviation": "MIL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mil.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "118",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "17-4"
+                }
+              ],
+              "team": {
+                "id": "24",
+                "location": "San Antonio",
+                "name": "Spurs",
+                "displayName": "San Antonio Spurs",
+                "shortDisplayName": "Spurs",
+                "abbreviation": "SA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/sa.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "MyMi",
+                "Bucks App"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "DAZN SAS"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Fiserv Forum",
+            "address": {
+              "city": "Milwaukee"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401910067",
+      "date": "2026-12-01T03:00Z",
+      "name": "New Orleans Pelicans at Sacramento Kings",
+      "shortName": "NO @ SAC",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "shortDetail": "11/30 - 10:00 PM EST"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "0",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-17"
+                }
+              ],
+              "team": {
+                "id": "23",
+                "location": "Sacramento",
+                "name": "Kings",
+                "displayName": "Sacramento Kings",
+                "shortDisplayName": "Kings",
+                "abbreviation": "SAC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/sac.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-15"
+                }
+              ],
+              "team": {
+                "id": "3",
+                "location": "New Orleans",
+                "name": "Pelicans",
+                "displayName": "New Orleans Pelicans",
+                "shortDisplayName": "Pelicans",
+                "abbreviation": "NO",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/no.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "GCSEN",
+                "Pelicans.com"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Golden 1 Center",
+            "address": {
+              "city": "Sacramento"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "name": "Draft Kings"
+              },
+              "details": "NO -1.5",
+              "overUnder": 232.5,
+              "spread": 1.5,
+              "moneyline": {
+                "away": {
+                  "close": {
+                    "odds": "-125"
+                  }
+                },
+                "home": {
+                  "close": {
+                    "odds": "+105"
+                  }
+                }
+              },
+              "pointSpread": {
+                "home": {
+                  "close": {
+                    "line": "+1.5"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

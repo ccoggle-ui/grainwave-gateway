@@ -1,0 +1,38 @@
+{
+    "events":  [
+                   {
+                       "id":  "401915714",
+                       "date":  "2026-11-28T15:00Z",
+                       "name":  "TBD at TBD",
+                       "shortName":  "TBD @ TBD",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "-2",
+                                                                                     "location":  "TBD",
+                                                                                     "name":  "TBD",
+                                                                                     "displayName":  "TBD",
+                                                                                     "shortDisplayName":  "TBD",
+                                                                                     "abbreviation":  "TBD"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "-2",
+                                                                                     "location":  "TBD",
+                                                                                     "name":  "TBD",
+                                                                                     "displayName":  "TBD",
+                                                                                     "shortDisplayName":  "TBD",
+                                                                                     "abbreviation":  "TBD"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

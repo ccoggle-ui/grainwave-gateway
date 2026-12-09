@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore Grainwave.LiveGateway.sln
+
+      - name: Build
+        run: dotnet build Grainwave.LiveGateway.sln --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test Grainwave.LiveGateway.sln --no-build --configuration Release

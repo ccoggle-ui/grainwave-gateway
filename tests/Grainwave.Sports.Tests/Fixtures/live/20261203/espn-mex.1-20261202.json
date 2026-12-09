@@ -1,0 +1,234 @@
+{
+  "capturedUtc": "2026-12-03T01:31:56.1893438Z",
+  "league": "mex.1",
+  "espnPath": "soccer/mex.1",
+  "scoreboardDate": "20261202",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401931984",
+      "date": "2026-12-03T02:00Z",
+      "name": "Cruz Azul at Toluca",
+      "shortName": "CAZ @ TOL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "223",
+              "homeAway": "home",
+              "winner": false,
+              "score": "0",
+              "team": {
+                "id": "223",
+                "location": "Toluca",
+                "name": "Toluca",
+                "displayName": "Toluca",
+                "shortDisplayName": "Toluca",
+                "abbreviation": "TOL",
+                "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/223.png"
+              }
+            },
+            {
+              "id": "218",
+              "homeAway": "away",
+              "winner": false,
+              "score": "0",
+              "team": {
+                "id": "218",
+                "location": "Cruz Azul",
+                "name": "Cruz Azul",
+                "displayName": "Cruz Azul",
+                "shortDisplayName": "Cruz Azul",
+                "abbreviation": "CAZ",
+                "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/218.png"
+              }
+            }
+          ],
+          "venue": {
+            "fullName": "Estadio Nemesio Díez Riega",
+            "address": {
+              "city": "Toluca"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "DraftKings",
+                "priority": 1,
+                "displayName": "DraftKings",
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "TOL +125",
+              "overUnder": 2.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "open": {
+                    "line": "-0.5",
+                    "odds": "-110"
+                  },
+                  "close": {
+                    "line": "-0.5",
+                    "odds": "+115",
+                    "link": {
+                      "rel": [
+                        "homeSpread",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35118485%3Foutcomes%3D0HC87494456N50_1",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mex.1",
+                          "sport": "soccer",
+                          "gameId": 401931984,
+                          "betSide": "home",
+                          "betType": "straight",
+                          "betDetails": "Spread:TOL-0.5"
+                        }
+                      }
+                    }
+                  }
+                },
+                "away": {
+                  "open": {
+                    "line": "+0.5",
+                    "odds": "-135"
+                  },
+                  "close": {
+                    "line": "+0.5",
+                    "odds": "-160",
+                    "link": {
+                      "rel": [
+                        "awaySpread",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35118485%3Foutcomes%3D0HC87494456P50_3",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mex.1",
+                          "sport": "soccer",
+                          "gameId": 401931984,
+                          "betSide": "away",
+                          "betType": "straight",
+                          "betDetails": "Spread:CAZ+0.5"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "open": {
+                    "odds": "+100"
+                  },
+                  "close": {
+                    "odds": "+125",
+                    "link": {
+                      "rel": [
+                        "home",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35118485%3Foutcomes%3D0ML87494432_1",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mex.1",
+                          "sport": "soccer",
+                          "gameId": 401931984,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  }
+                },
+                "away": {
+                  "open": {
+                    "odds": "+230"
+                  },
+                  "close": {
+                    "odds": "+200",
+                    "link": {
+                      "rel": [
+                        "away",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35118485%3Foutcomes%3D0ML87494432_3",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mex.1",
+                          "sport": "soccer",
+                          "gameId": 401931984,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  }
+                },
+                "draw": {
+                  "open": {
+                    "odds": "+270"
+                  },
+                  "close": {
+                    "odds": "+260",
+                    "link": {
+                      "rel": [
+                        "draw",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35118485%3Foutcomes%3D0ML87494432_2",
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mex.1",
+                          "sport": "soccer",
+                          "gameId": 401931984,
+                          "betSide": "draw",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:600~l:760~e:401931984",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 9:00 PM EST",
+          "shortDetail": "Scheduled"
+        },
+        "displayClock": "0'"
+      }
+    }
+  ]
+}

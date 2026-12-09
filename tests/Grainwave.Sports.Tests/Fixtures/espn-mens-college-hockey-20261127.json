@@ -1,0 +1,718 @@
+{
+    "events":  [
+                   {
+                       "id":  "401904828",
+                       "date":  "2026-11-27T14:00Z",
+                       "name":  "Minnesota Duluth Bulldogs at Providence Friars",
+                       "shortName":  "UMD @ PROV",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2507",
+                                                                                     "location":  "Providence",
+                                                                                     "name":  "Friars",
+                                                                                     "displayName":  "Providence Friars",
+                                                                                     "shortDisplayName":  "Providence",
+                                                                                     "abbreviation":  "PROV"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "134",
+                                                                                     "location":  "Minnesota Duluth",
+                                                                                     "name":  "Bulldogs",
+                                                                                     "displayName":  "Minnesota Duluth Bulldogs",
+                                                                                     "shortDisplayName":  "Minnesota Duluth",
+                                                                                     "abbreviation":  "UMD"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401905162",
+                       "date":  "2026-11-27T19:00Z",
+                       "name":  "UConn Huskies at Colgate Raiders ",
+                       "shortName":  "CONN @ COLG",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2142",
+                                                                                     "location":  "Colgate",
+                                                                                     "name":  "Raiders ",
+                                                                                     "displayName":  "Colgate Raiders",
+                                                                                     "shortDisplayName":  "Colgate",
+                                                                                     "abbreviation":  "COLG"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "41",
+                                                                                     "location":  "UConn",
+                                                                                     "name":  "Huskies",
+                                                                                     "displayName":  "UConn Huskies",
+                                                                                     "shortDisplayName":  "UConn",
+                                                                                     "abbreviation":  "CONN"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401912388",
+                       "date":  "2026-11-27T20:00Z",
+                       "name":  "Boston College Eagles at Notre Dame Fighting Irish",
+                       "shortName":  "BC @ ND",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "87",
+                                                                                     "location":  "Notre Dame",
+                                                                                     "name":  "Fighting Irish",
+                                                                                     "displayName":  "Notre Dame Fighting Irish",
+                                                                                     "shortDisplayName":  "Notre Dame",
+                                                                                     "abbreviation":  "ND"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "103",
+                                                                                     "location":  "Boston College",
+                                                                                     "name":  "Eagles",
+                                                                                     "displayName":  "Boston College Eagles",
+                                                                                     "shortDisplayName":  "Boston College",
+                                                                                     "abbreviation":  "BC"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401912412",
+                       "date":  "2026-11-27T21:00Z",
+                       "name":  "Merrimack Warriors at St. Lawrence Saints",
+                       "shortName":  "MRMK @ USL",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2779",
+                                                                                     "location":  "St. Lawrence",
+                                                                                     "name":  "Saints",
+                                                                                     "displayName":  "St. Lawrence Saints",
+                                                                                     "shortDisplayName":  "St. Lawrence",
+                                                                                     "abbreviation":  "USL"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2771",
+                                                                                     "location":  "Merrimack",
+                                                                                     "name":  "Warriors",
+                                                                                     "displayName":  "Merrimack Warriors",
+                                                                                     "shortDisplayName":  "Merrimack",
+                                                                                     "abbreviation":  "MRMK"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904663",
+                       "date":  "2026-11-27T22:00Z",
+                       "name":  "Minnesota State Mavericks at Minnesota Golden Gophers",
+                       "shortName":  "MNST @ MINN",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "135",
+                                                                                     "location":  "Minnesota",
+                                                                                     "name":  "Golden Gophers",
+                                                                                     "displayName":  "Minnesota Golden Gophers",
+                                                                                     "shortDisplayName":  "Minnesota",
+                                                                                     "abbreviation":  "MINN"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2364",
+                                                                                     "location":  "Minnesota State",
+                                                                                     "name":  "Mavericks",
+                                                                                     "displayName":  "Minnesota State Mavericks",
+                                                                                     "shortDisplayName":  "Minnesota State",
+                                                                                     "abbreviation":  "MNST"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401912438",
+                       "date":  "2026-11-27T22:00Z",
+                       "name":  "Princeton Tigers at Penn State Nittany Lions",
+                       "shortName":  "PRIN @ PSU",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "213",
+                                                                                     "location":  "Penn State",
+                                                                                     "name":  "Nittany Lions",
+                                                                                     "displayName":  "Penn State Nittany Lions",
+                                                                                     "shortDisplayName":  "Penn State",
+                                                                                     "abbreviation":  "PSU"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "163",
+                                                                                     "location":  "Princeton",
+                                                                                     "name":  "Tigers",
+                                                                                     "displayName":  "Princeton Tigers",
+                                                                                     "shortDisplayName":  "Princeton",
+                                                                                     "abbreviation":  "PRIN"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904716",
+                       "date":  "2026-11-27T23:00Z",
+                       "name":  "Denver Pioneers at Boston University Terriers",
+                       "shortName":  "DEN @ BU",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "104",
+                                                                                     "location":  "Boston University",
+                                                                                     "name":  "Terriers",
+                                                                                     "displayName":  "Boston University Terriers",
+                                                                                     "shortDisplayName":  "Boston University",
+                                                                                     "abbreviation":  "BU"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2172",
+                                                                                     "location":  "Denver",
+                                                                                     "name":  "Pioneers",
+                                                                                     "displayName":  "Denver Pioneers",
+                                                                                     "shortDisplayName":  "Denver",
+                                                                                     "abbreviation":  "DEN"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904466",
+                       "date":  "2026-11-28T00:00Z",
+                       "name":  "Niagara Purple Eagles at Robert Morris Colonials",
+                       "shortName":  "NIA @ RMU",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2523",
+                                                                                     "location":  "Robert Morris",
+                                                                                     "name":  "Colonials",
+                                                                                     "displayName":  "Robert Morris Colonials",
+                                                                                     "shortDisplayName":  "Robert Morris",
+                                                                                     "abbreviation":  "RMU"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "315",
+                                                                                     "location":  "Niagara",
+                                                                                     "name":  "Purple Eagles",
+                                                                                     "displayName":  "Niagara Purple Eagles",
+                                                                                     "shortDisplayName":  "Niagara",
+                                                                                     "abbreviation":  "NIA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904611",
+                       "date":  "2026-11-28T00:00Z",
+                       "name":  "Ferris State Bulldogs at Michigan Wolverines",
+                       "shortName":  "FRST @ MICH",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "130",
+                                                                                     "location":  "Michigan",
+                                                                                     "name":  "Wolverines",
+                                                                                     "displayName":  "Michigan Wolverines",
+                                                                                     "shortDisplayName":  "Michigan",
+                                                                                     "abbreviation":  "MICH"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2222",
+                                                                                     "location":  "Ferris State",
+                                                                                     "name":  "Bulldogs",
+                                                                                     "displayName":  "Ferris State Bulldogs",
+                                                                                     "shortDisplayName":  "Ferris State",
+                                                                                     "abbreviation":  "FRST"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904944",
+                       "date":  "2026-11-28T00:00Z",
+                       "name":  "Miami (OH) RedHawks at Stonehill Stonehill",
+                       "shortName":  "M-OH @ STONEHILL",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "284",
+                                                                                     "location":  "Stonehill",
+                                                                                     "name":  "Stonehill",
+                                                                                     "displayName":  "Stonehill Stonehill",
+                                                                                     "shortDisplayName":  "Stonehill",
+                                                                                     "abbreviation":  "STONEHILL"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "193",
+                                                                                     "location":  "Miami (OH)",
+                                                                                     "name":  "RedHawks",
+                                                                                     "displayName":  "Miami (OH) RedHawks",
+                                                                                     "shortDisplayName":  "Miami (OH)",
+                                                                                     "abbreviation":  "M-OH"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401905051",
+                       "date":  "2026-11-28T00:00Z",
+                       "name":  "Yale Bulldogs at Omaha Mavericks",
+                       "shortName":  "YALE @ OMA",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2437",
+                                                                                     "location":  "Omaha",
+                                                                                     "name":  "Mavericks",
+                                                                                     "displayName":  "Omaha Mavericks",
+                                                                                     "shortDisplayName":  "Omaha",
+                                                                                     "abbreviation":  "OMA"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "43",
+                                                                                     "location":  "Yale",
+                                                                                     "name":  "Bulldogs",
+                                                                                     "displayName":  "Yale Bulldogs",
+                                                                                     "shortDisplayName":  "Yale",
+                                                                                     "abbreviation":  "YALE"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401905061",
+                       "date":  "2026-11-28T00:00Z",
+                       "name":  "St. Cloud State Huskies at Vermont Catamounts ",
+                       "shortName":  "SCSU @ UVM",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "261",
+                                                                                     "location":  "Vermont",
+                                                                                     "name":  "Catamounts ",
+                                                                                     "displayName":  "Vermont Catamounts",
+                                                                                     "shortDisplayName":  "Vermont",
+                                                                                     "abbreviation":  "UVM"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2594",
+                                                                                     "location":  "St. Cloud State",
+                                                                                     "name":  "Huskies",
+                                                                                     "displayName":  "St. Cloud State Huskies",
+                                                                                     "shortDisplayName":  "St. Cloud State",
+                                                                                     "abbreviation":  "SCSU"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401912360",
+                       "date":  "2026-11-28T00:00Z",
+                       "name":  "Army Black Knights at Rensselaer Engineers",
+                       "shortName":  "ARMY @ RPI",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2528",
+                                                                                     "location":  "Rensselaer",
+                                                                                     "name":  "Engineers",
+                                                                                     "displayName":  "Rensselaer Engineers",
+                                                                                     "shortDisplayName":  "Rensselaer",
+                                                                                     "abbreviation":  "RPI"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "349",
+                                                                                     "location":  "Army",
+                                                                                     "name":  "Black Knights",
+                                                                                     "displayName":  "Army Black Knights",
+                                                                                     "shortDisplayName":  "Army",
+                                                                                     "abbreviation":  "ARMY"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401912399",
+                       "date":  "2026-11-28T00:00Z",
+                       "name":  "Ohio State Buckeyes at Union Dutchmen",
+                       "shortName":  "OSU @ UNNY",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2785",
+                                                                                     "location":  "Union",
+                                                                                     "name":  "Dutchmen",
+                                                                                     "displayName":  "Union Dutchmen",
+                                                                                     "shortDisplayName":  "Union",
+                                                                                     "abbreviation":  "UNNY"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "194",
+                                                                                     "location":  "Ohio State",
+                                                                                     "name":  "Buckeyes",
+                                                                                     "displayName":  "Ohio State Buckeyes",
+                                                                                     "shortDisplayName":  "Ohio State",
+                                                                                     "abbreviation":  "OSU"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904351",
+                       "date":  "2026-11-28T00:05Z",
+                       "name":  "Air Force Falcons at Holy Cross Crusaders",
+                       "shortName":  "AFA @ HC",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "107",
+                                                                                     "location":  "Holy Cross",
+                                                                                     "name":  "Crusaders",
+                                                                                     "displayName":  "Holy Cross Crusaders",
+                                                                                     "shortDisplayName":  "Holy Cross",
+                                                                                     "abbreviation":  "HC"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2005",
+                                                                                     "location":  "Air Force",
+                                                                                     "name":  "Falcons",
+                                                                                     "displayName":  "Air Force Falcons",
+                                                                                     "shortDisplayName":  "Air Force",
+                                                                                     "abbreviation":  "AFA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401912453",
+                       "date":  "2026-11-28T00:07Z",
+                       "name":  "Maryville (Mo) Saints at Bowling Green Falcons",
+                       "shortName":  "MAR @ BGSU",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "189",
+                                                                                     "location":  "Bowling Green",
+                                                                                     "name":  "Falcons",
+                                                                                     "displayName":  "Bowling Green Falcons",
+                                                                                     "shortDisplayName":  "Bowling Green",
+                                                                                     "abbreviation":  "BGSU"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "132633",
+                                                                                     "location":  "Maryville (Mo)",
+                                                                                     "name":  "Saints",
+                                                                                     "displayName":  "Maryville (Mo) Saints",
+                                                                                     "shortDisplayName":  "Maryville (Mo)",
+                                                                                     "abbreviation":  "MAR"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904483",
+                       "date":  "2026-11-28T00:30Z",
+                       "name":  "Clarkson Golden Knights at RIT Tigers",
+                       "shortName":  "CLAR @ RIT",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "178",
+                                                                                     "location":  "RIT",
+                                                                                     "name":  "Tigers",
+                                                                                     "displayName":  "RIT Tigers",
+                                                                                     "shortDisplayName":  "RIT",
+                                                                                     "abbreviation":  "RIT"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2137",
+                                                                                     "location":  "Clarkson",
+                                                                                     "name":  "Golden Knights",
+                                                                                     "displayName":  "Clarkson Golden Knights",
+                                                                                     "shortDisplayName":  "Clarkson",
+                                                                                     "abbreviation":  "CLAR"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401905095",
+                       "date":  "2026-11-28T00:30Z",
+                       "name":  "Dartmouth Big Green at Harvard Crimson",
+                       "shortName":  "DART @ HARV",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "108",
+                                                                                     "location":  "Harvard",
+                                                                                     "name":  "Crimson",
+                                                                                     "displayName":  "Harvard Crimson",
+                                                                                     "shortDisplayName":  "Harvard",
+                                                                                     "abbreviation":  "HARV"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "159",
+                                                                                     "location":  "Dartmouth",
+                                                                                     "name":  "Big Green",
+                                                                                     "displayName":  "Dartmouth Big Green",
+                                                                                     "shortDisplayName":  "Dartmouth",
+                                                                                     "abbreviation":  "DART"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401905015",
+                       "date":  "2026-11-28T01:07Z",
+                       "name":  "Lindenwood Lions at North Dakota Fighting Hawks",
+                       "shortName":  "LIN @ UND",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "155",
+                                                                                     "location":  "North Dakota",
+                                                                                     "name":  "Fighting Hawks",
+                                                                                     "displayName":  "North Dakota Fighting Hawks",
+                                                                                     "shortDisplayName":  "North Dakota",
+                                                                                     "abbreviation":  "UND"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "2815",
+                                                                                     "location":  "Lindenwood",
+                                                                                     "name":  "Lions",
+                                                                                     "displayName":  "Lindenwood Lions",
+                                                                                     "shortDisplayName":  "Lindenwood",
+                                                                                     "abbreviation":  "LIN"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904900",
+                       "date":  "2026-11-28T02:00Z",
+                       "name":  "Alaska Bulldogs at Colorado College Tigers",
+                       "shortName":  "AKFB @ COLC",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2144",
+                                                                                     "location":  "Colorado College",
+                                                                                     "name":  "Tigers",
+                                                                                     "displayName":  "Colorado College Tigers",
+                                                                                     "shortDisplayName":  "Colorado College",
+                                                                                     "abbreviation":  "COLC"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "298",
+                                                                                     "location":  "Alaska",
+                                                                                     "name":  "Bulldogs",
+                                                                                     "displayName":  "Alaska Bulldogs",
+                                                                                     "shortDisplayName":  "Alaska",
+                                                                                     "abbreviation":  "AKFB"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401904922",
+                       "date":  "2026-11-28T02:00Z",
+                       "name":  "Alaska Anchorage Seawolves at Arizona State Sun Devils",
+                       "shortName":  "UAA @ ASU",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "9",
+                                                                                     "location":  "Arizona State",
+                                                                                     "name":  "Sun Devils",
+                                                                                     "displayName":  "Arizona State Sun Devils",
+                                                                                     "shortDisplayName":  "Arizona State",
+                                                                                     "abbreviation":  "ASU"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "1",
+                                                                                     "location":  "Alaska Anchorage",
+                                                                                     "name":  "Seawolves",
+                                                                                     "displayName":  "Alaska Anchorage Seawolves",
+                                                                                     "shortDisplayName":  "Alaska Anchorage",
+                                                                                     "abbreviation":  "UAA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

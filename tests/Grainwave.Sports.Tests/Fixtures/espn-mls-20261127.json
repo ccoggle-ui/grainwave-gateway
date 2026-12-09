@@ -1,0 +1,72 @@
+{
+    "events":  [
+                   {
+                       "id":  "401933727",
+                       "date":  "2026-11-28T01:00Z",
+                       "name":  "Inter Miami CF at Columbus Crew",
+                       "shortName":  "MIA @ CLB",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "183",
+                                                                                     "location":  "Columbus Crew",
+                                                                                     "name":  "Columbus Crew",
+                                                                                     "displayName":  "Columbus Crew",
+                                                                                     "shortDisplayName":  "Columbus",
+                                                                                     "abbreviation":  "CLB"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "20232",
+                                                                                     "location":  "Inter Miami CF",
+                                                                                     "name":  "Inter Miami CF",
+                                                                                     "displayName":  "Inter Miami CF",
+                                                                                     "shortDisplayName":  "Miami",
+                                                                                     "abbreviation":  "MIA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401933725",
+                       "date":  "2026-11-28T03:00Z",
+                       "name":  "Vancouver Whitecaps at Real Salt Lake",
+                       "shortName":  "VAN @ RSL",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "4771",
+                                                                                     "location":  "Real Salt Lake",
+                                                                                     "name":  "Real Salt Lake",
+                                                                                     "displayName":  "Real Salt Lake",
+                                                                                     "shortDisplayName":  "Salt Lake",
+                                                                                     "abbreviation":  "RSL"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "9727",
+                                                                                     "location":  "Vancouver Whitecaps",
+                                                                                     "name":  "Vancouver Whitecaps",
+                                                                                     "displayName":  "Vancouver Whitecaps",
+                                                                                     "shortDisplayName":  "Vancouver",
+                                                                                     "abbreviation":  "VAN"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

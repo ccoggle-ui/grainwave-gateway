@@ -1,0 +1,952 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
+using System.Security.Cryptography;
+using Grainwave.LiveGateway.Auth;
+using Grainwave.LiveGateway.Backends;
+using Grainwave.LiveGateway.Catalog;
+using Grainwave.LiveGateway.Configuration;
+using Grainwave.LiveGateway.Provisioning;
+using Grainwave.LiveGateway.Storage;
+using Grainwave.LiveGateway.Streams;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+
+namespace Grainwave.LiveGateway.Endpoints;
+
+/// <summary>
+/// LAN-only admin page and admin API mapped under <c>/admin</c> and <c>/admin/api</c>.
+/// </summary>
+public static class AdminEndpoints
+{
+    public const string AdminCsrfHeaderName = "X-Grainwave-Admin";
+    public const string AdminCsrfHeaderValue = "1";
+
+    private const int DefaultAuditLimit = 100;
+    private const int MaxAuditLimit = 1000;
+    private const int MaxUserIdLength = 128;
+
+    public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet(GatewayPaths.AdminPrefix, GetAdminPageAsync).AllowAnonymous();
+        endpoints.MapGet($"{GatewayPaths.AdminPrefix}/index.html", GetAdminPageAsync).AllowAnonymous();
+
+        var adminApi = endpoints.MapGroup($"{GatewayPaths.AdminPrefix}/api")
+            .RequireAuthorization(GatewayPolicies.SiloAdmin)
+            .AddEndpointFilter(ValidateAdminCsrfAsync)
+            .AddEndpointFilter(CatchCryptographicFailuresAsync);
+
+        adminApi.MapGet("/users", GetUsersAsync);
+        adminApi.MapPut("/users/{siloUserId}", PutUserAsync);
+        adminApi.MapGet("/backends", GetBackendsAsync);
+        adminApi.MapPost("/backends/{backendId}/refresh", RefreshBackendCatalogAsync);
+        adminApi.MapGet("/audit", GetAuditAsync);
+
+        return endpoints;
+    }
+
+    private static IResult GetAdminPageAsync(
+        HttpContext httpContext,
+        IOptions<GatewayOptions> options,
+        IWebHostEnvironment environment)
+    {
+        if (!options.Value.IsAdminPort(httpContext.Connection.LocalPort))
+        {
+            return Results.NotFound();
+        }
+
+        var pagePath = ResolveAdminPagePath(environment);
+        if (pagePath is null)
+        {
+            return Results.NotFound();
+        }
+
+        httpContext.Response.Headers.CacheControl = "no-store";
+        httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        httpContext.Response.Headers["Referrer-Policy"] = "no-referrer";
+        return Results.File(pagePath, "text/html; charset=utf-8");
+    }
+
+    private static string? ResolveAdminPagePath(IWebHostEnvironment environment)
+    {
+        string?[] candidates =
+        [
+            string.IsNullOrWhiteSpace(environment.WebRootPath)
+                ? null
+                : Path.Combine(environment.WebRootPath, "admin", "index.html"),
+            Path.Combine(environment.ContentRootPath, "wwwroot", "admin", "index.html"),
+            Path.Combine(AppContext.BaseDirectory, "wwwroot", "admin", "index.html"),
+        ];
+
+        foreach (var candidate in candidates)
+        {
+            if (candidate is null)
+            {
+                continue;
+            }
+
+            var fullPath = Path.GetFullPath(candidate);
+            if (File.Exists(fullPath))
+            {
+                return fullPath;
+            }
+        }
+
+        return null;
+    }
+
+    private static ValueTask<object?> ValidateAdminCsrfAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var request = context.HttpContext.Request;
+        if (!request.Headers.TryGetValue(AdminCsrfHeaderName, out var csrfValues)
+            || csrfValues.Count != 1
+            || !string.Equals(csrfValues[0]?.Trim(), AdminCsrfHeaderValue, StringComparison.Ordinal))
+        {
+            return ValueTask.FromResult<object?>(
+                GatewayProblem.Result(StatusCodes.Status403Forbidden, GatewayProblemCodes.CsrfRejected));
+        }
+
+        if (request.Headers.TryGetValue("Origin", out var originValues)
+            && (originValues.Count != 1 || !IsSameOrigin(originValues[0], request)))
+        {
+            return ValueTask.FromResult<object?>(
+                GatewayProblem.Result(StatusCodes.Status403Forbidden, GatewayProblemCodes.CsrfRejected));
+        }
+
+        return next(context);
+    }
+
+    private static bool IsSameOrigin(string? rawOrigin, HttpRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(rawOrigin)
+            || !Uri.TryCreate(rawOrigin.Trim(), UriKind.Absolute, out var originUri))
+        {
+            return false;
+        }
+
+        if ((originUri.Scheme != Uri.UriSchemeHttp && originUri.Scheme != Uri.UriSchemeHttps)
+            || !string.IsNullOrEmpty(originUri.UserInfo)
+            || string.IsNullOrEmpty(originUri.Host)
+            || originUri.AbsolutePath != "/"
+            || originUri.Query.Length > 0
+            || originUri.Fragment.Length > 0)
+        {
+            return false;
+        }
+
+        if (!request.Host.HasValue || string.IsNullOrEmpty(request.Host.Host))
+        {
+            return false;
+        }
+
+        if (!string.Equals(originUri.Scheme, request.Scheme, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(originUri.Host, request.Host.Host, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var requestPort = request.Host.Port
+            ?? (string.Equals(request.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ? 443 : 80);
+        return originUri.Port == requestPort;
+    }
+
+    private static async ValueTask<object?> CatchCryptographicFailuresAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        try
+        {
+            return await next(context);
+        }
+        catch (CryptographicException exception)
+        {
+            var logger = context.HttpContext.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Grainwave.LiveGateway.AdminEndpoints");
+            logger.LogError(
+                exception,
+                "Failed to decrypt or authenticate a stored credential on {Path}",
+                context.HttpContext.Request.Path.Value);
+
+            return GatewayProblem.Result(
+                StatusCodes.Status500InternalServerError,
+                GatewayProblemCodes.SecretUnreadable);
+        }
+    }
+
+    private static async Task<IResult> GetUsersAsync(
+        IGatewayStore store,
+        CancellationToken cancellationToken)
+    {
+        var users = await store.ListUsersAsync(cancellationToken);
+        return Results.Ok(new AdminUsersResponse(users.Select(ToResponse).ToList()));
+    }
+
+    private static async Task<IResult> PutUserAsync(
+        string siloUserId,
+        UpsertAdminUserRequest request,
+        HttpContext httpContext,
+        IGatewayStore store,
+        IBackendRegistry backendRegistry,
+        IDispatcharrProvisioner provisioner,
+        UserAdminLockProvider userLocks,
+        CancellationToken cancellationToken)
+    {
+        var normalizedId = siloUserId?.Trim() ?? string.Empty;
+        if (!IsValidSiloUserId(normalizedId))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        if (request.StreamLimit is < 1 or > GatewayOptionsValidator.MaxAllowedStreams)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        await using var userLock = await userLocks.AcquireAsync(normalizedId, cancellationToken);
+
+        var actor = httpContext.User.FindFirst(SiloClaims.Username)?.Value
+            ?? httpContext.User.FindFirst(SiloClaims.UserId)?.Value
+            ?? "admin";
+
+        var logger = httpContext.RequestServices
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Grainwave.LiveGateway.AdminEndpoints");
+        var activeStreams = httpContext.RequestServices.GetService<ActiveStreamRegistry>();
+
+        var existing = await store.FindUserAsync(normalizedId, cancellationToken);
+
+        if (request.Enabled)
+        {
+            var backendId = !string.IsNullOrWhiteSpace(request.BackendId)
+                ? request.BackendId.Trim()
+                : existing?.BackendId ?? string.Empty;
+
+            var backend = backendRegistry.Find(backendId);
+            if (backend is null)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status400BadRequest,
+                    GatewayProblemCodes.UnknownBackend);
+            }
+
+            var isBackendSwitch = existing is not null
+                && !string.IsNullOrWhiteSpace(existing.BackendId)
+                && !string.Equals(existing.BackendId, backend.Id, StringComparison.Ordinal);
+
+            var hasExistingCredentials = false;
+            int? existingDispatcharrUserId = null;
+            string? existingDispatcharrUsername = null;
+            if (existing is not null)
+            {
+                // Verify stored ciphertext is intact and decryptable before deciding whether
+                // existing Dispatcharr credentials can be kept or need provisioning.
+                var secrets = await store.GetUserSecretsAsync(normalizedId, cancellationToken);
+                if (!isBackendSwitch)
+                {
+                    hasExistingCredentials = secrets?.ApiKey is not null && secrets.XcPassword is not null;
+                    existingDispatcharrUserId = existing.DispatcharrUserId;
+                    existingDispatcharrUsername = existing.DispatcharrUsername;
+                }
+            }
+
+            if (!isBackendSwitch)
+            {
+                // Drain any pending revocations left on other backends before touching the current backend.
+                var preRevokeFailure = await RevokePendingBackendsAsync(
+                    normalizedId,
+                    excludeBackendId: backend.Id,
+                    store,
+                    backendRegistry,
+                    provisioner,
+                    logger,
+                    cancellationToken);
+                if (preRevokeFailure is not null)
+                {
+                    return preRevokeFailure;
+                }
+            }
+
+            var effectiveStreamLimit = request.StreamLimit ?? existing?.StreamLimit ?? 1;
+            var effectiveUsername = !string.IsNullOrWhiteSpace(request.Username)
+                ? request.Username.Trim()
+                : existing?.Username ?? string.Empty;
+
+            var canRecordPreCallIntent = DispatcharrProvisioner.TryBuildGrainwaveUsername(
+                normalizedId,
+                out var deterministicUsername)
+                && (existingDispatcharrUsername is null
+                    || string.Equals(existingDispatcharrUsername, deterministicUsername, StringComparison.Ordinal));
+
+            var hadPriorPendingForTarget = false;
+            if (canRecordPreCallIntent)
+            {
+                var priorPending = await store.ListPendingBackendRevocationsAsync(normalizedId, cancellationToken);
+                hadPriorPendingForTarget = priorPending.Any(p => string.Equals(p.BackendId, backend.Id, StringComparison.Ordinal));
+
+                // Persist durable pre-call intent before any remote provisioning side effect
+                // so client cancellation or process crash can still discover and revoke credentials.
+                await store.RecordPendingBackendRevocationAsync(
+                    normalizedId,
+                    backend.Id,
+                    existingDispatcharrUserId,
+                    deterministicUsername,
+                    cancellationToken);
+            }
+
+            var shouldRecordPendingAuth = existing is not null && (existing.Enabled || existing.HasCredentials);
+            var hadPriorPendingAuth = false;
+            if (shouldRecordPendingAuth)
+            {
+                hadPriorPendingAuth = await store.HasPendingAuthRevocationAsync(normalizedId, cancellationToken);
+                // Persist durable fail-closed authorization intent before any remote mutation
+                // so a subsequent users-table write failure or switch rollback failure cannot
+                // leave a locally authorized user across requests or restarts.
+                await store.RecordPendingAuthRevocationAsync(
+                    normalizedId,
+                    isBackendSwitch ? "backend_switch" : "user_update",
+                    cancellationToken);
+            }
+
+            if (canRecordPreCallIntent || shouldRecordPendingAuth)
+            {
+                activeStreams?.CancelUser(normalizedId);
+            }
+
+            DispatcharrProvisionedAccount provisioned;
+            try
+            {
+                provisioned = await provisioner.EnsureUserAsync(
+                    new DispatcharrEnsureUserRequest(
+                        normalizedId,
+                        effectiveUsername,
+                        effectiveStreamLimit,
+                        existingDispatcharrUserId,
+                        existingDispatcharrUsername,
+                        hasExistingCredentials),
+                    backend,
+                    cancellationToken);
+            }
+            catch (ProvisionerNotConfiguredException)
+            {
+                if (canRecordPreCallIntent && !hadPriorPendingForTarget)
+                {
+                    await store.ClearPendingBackendRevocationAsync(
+                        normalizedId,
+                        backend.Id,
+                        CancellationToken.None);
+                }
+
+                if (shouldRecordPendingAuth && !hadPriorPendingAuth)
+                {
+                    await store.ClearPendingAuthRevocationAsync(
+                        normalizedId,
+                        CancellationToken.None);
+                }
+
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.ProvisionerNotConfigured);
+            }
+            catch (ProvisionerUnavailableException ex)
+            {
+                if (!ex.RemoteWriteAttempted)
+                {
+                    if (canRecordPreCallIntent && !hadPriorPendingForTarget)
+                    {
+                        await store.ClearPendingBackendRevocationAsync(
+                            normalizedId,
+                            backend.Id,
+                            CancellationToken.None);
+                    }
+
+                    if (shouldRecordPendingAuth && !hadPriorPendingAuth)
+                    {
+                        await store.ClearPendingAuthRevocationAsync(
+                            normalizedId,
+                            CancellationToken.None);
+                    }
+                }
+                else if (ex.PartialDispatcharrUserId is int partialDispatcharrUserId)
+                {
+                    await store.RecordPendingBackendRevocationAsync(
+                        normalizedId,
+                        backend.Id,
+                        partialDispatcharrUserId,
+                        ex.PartialDispatcharrUsername ?? deterministicUsername,
+                        CancellationToken.None);
+                    activeStreams?.CancelUser(normalizedId);
+                }
+
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.ProvisionerUnavailable);
+            }
+
+            var newlyProvisionedOrRotated = isBackendSwitch
+                || !hasExistingCredentials
+                || provisioned.ApiKey is not null
+                || provisioned.XcPassword is not null;
+
+            try
+            {
+                if (newlyProvisionedOrRotated)
+                {
+                    // Record target credentials write-ahead so a crash or double failure cannot orphan them.
+                    await store.RecordPendingBackendRevocationAsync(
+                        normalizedId,
+                        backend.Id,
+                        provisioned.DispatcharrUserId,
+                        provisioned.DispatcharrUsername,
+                        CancellationToken.None);
+                }
+
+                if (isBackendSwitch)
+                {
+                    var previousDispatcharrUsername = existing!.DispatcharrUsername
+                        ?? (canRecordPreCallIntent ? deterministicUsername : null);
+                    if (!string.IsNullOrWhiteSpace(existing.BackendId)
+                        && (existing.DispatcharrUserId is not null || previousDispatcharrUsername is not null))
+                    {
+                        await store.RecordPendingBackendRevocationAsync(
+                            normalizedId,
+                            existing.BackendId,
+                            existing.DispatcharrUserId,
+                            previousDispatcharrUsername,
+                            CancellationToken.None);
+                    }
+
+                    var switchRevokeFailure = await RevokePendingBackendsAsync(
+                        normalizedId,
+                        excludeBackendId: backend.Id,
+                        store,
+                        backendRegistry,
+                        provisioner,
+                        logger,
+                        cancellationToken);
+
+                    if (switchRevokeFailure is not null)
+                    {
+                        Exception? pendingReadError = null;
+                        var shouldFailClosedLocally = false;
+
+                        if (existing.Enabled || existing.HasCredentials)
+                        {
+                            try
+                            {
+                                var remainingPending = await store.ListPendingBackendRevocationsAsync(
+                                    normalizedId,
+                                    CancellationToken.None);
+                                shouldFailClosedLocally = !remainingPending.Any(
+                                    p => string.Equals(p.BackendId, existing.BackendId, StringComparison.Ordinal));
+                            }
+                            catch (Exception ex)
+                            {
+                                pendingReadError = ex;
+                                logger.LogError(
+                                    ex,
+                                    "Failed to read pending backend revocations for user {SiloUserId} after switch revocation failure",
+                                    normalizedId);
+                                shouldFailClosedLocally = true;
+                            }
+                        }
+
+                        Exception? failClosedError = null;
+                        if (shouldFailClosedLocally)
+                        {
+                            failClosedError = await TryFailClosedLocallyAsync(
+                                store,
+                                activeStreams,
+                                logger,
+                                normalizedId,
+                                request.Username,
+                                existing,
+                                actor,
+                                skipPendingRevocation: true);
+                        }
+
+                        await TryRollbackProvisionedUserAsync(
+                            store,
+                            provisioner,
+                            logger,
+                            normalizedId,
+                            provisioned,
+                            backend);
+
+                        if (pendingReadError is not null)
+                        {
+                            ExceptionDispatchInfo.Throw(pendingReadError);
+                        }
+
+                        if (failClosedError is not null)
+                        {
+                            ExceptionDispatchInfo.Throw(failClosedError);
+                        }
+
+                        return switchRevokeFailure;
+                    }
+                }
+            }
+            catch
+            {
+                if (existing is not null
+                    && (existing.Enabled || existing.HasCredentials)
+                    && (isBackendSwitch || newlyProvisionedOrRotated))
+                {
+                    await TryFailClosedLocallyAsync(
+                        store,
+                        activeStreams,
+                        logger,
+                        normalizedId,
+                        request.Username,
+                        existing,
+                        actor,
+                        skipPendingRevocation: isBackendSwitch);
+                }
+
+                if (newlyProvisionedOrRotated)
+                {
+                    await TryRollbackProvisionedUserAsync(
+                        store,
+                        provisioner,
+                        logger,
+                        normalizedId,
+                        provisioned,
+                        backend);
+                }
+
+                throw;
+            }
+
+            StoredUserSummary updated;
+            try
+            {
+                updated = await store.UpsertEnabledUserAsync(
+                    new UpsertEnabledUserCommand(
+                        normalizedId,
+                        request.Username,
+                        backend.Id,
+                        effectiveStreamLimit,
+                        provisioned.DispatcharrUserId,
+                        provisioned.DispatcharrUsername,
+                        provisioned.ApiKey,
+                        provisioned.XcPassword,
+                        actor),
+                    cancellationToken);
+            }
+            catch
+            {
+                if (existing is not null
+                    && (existing.Enabled || existing.HasCredentials)
+                    && (isBackendSwitch || newlyProvisionedOrRotated))
+                {
+                    await TryFailClosedLocallyAsync(
+                        store,
+                        activeStreams,
+                        logger,
+                        normalizedId,
+                        request.Username,
+                        existing,
+                        actor,
+                        skipPendingRevocation: isBackendSwitch);
+                }
+
+                if (newlyProvisionedOrRotated)
+                {
+                    await TryRollbackProvisionedUserAsync(
+                        store,
+                        provisioner,
+                        logger,
+                        normalizedId,
+                        provisioned,
+                        backend);
+                }
+
+                throw;
+            }
+
+            if (isBackendSwitch)
+            {
+                activeStreams?.CancelUser(normalizedId);
+            }
+
+            return Results.Ok(ToResponse(updated));
+        }
+
+        var disableResult = await store.DisableUserAsync(
+            new DisableUserCommand(
+                normalizedId,
+                request.Username,
+                request.BackendId,
+                request.StreamLimit,
+                actor),
+            cancellationToken);
+
+        activeStreams?.CancelUser(normalizedId);
+
+        var disableFailure = await RevokePendingBackendsAsync(
+            normalizedId,
+            excludeBackendId: null,
+            store,
+            backendRegistry,
+            provisioner,
+            logger,
+            cancellationToken);
+        if (disableFailure is not null)
+        {
+            return disableFailure;
+        }
+
+        return Results.Ok(ToResponse(disableResult.User));
+    }
+
+    private static async Task<IResult?> RevokePendingBackendsAsync(
+        string siloUserId,
+        string? excludeBackendId,
+        IGatewayStore store,
+        IBackendRegistry backendRegistry,
+        IDispatcharrProvisioner provisioner,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var pendingRevocations = await store.ListPendingBackendRevocationsAsync(siloUserId, cancellationToken);
+        Exception? firstFailure = null;
+
+        foreach (var pending in pendingRevocations)
+        {
+            if (excludeBackendId is not null
+                && string.Equals(pending.BackendId, excludeBackendId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var backend = backendRegistry.Find(pending.BackendId);
+            if (backend is null)
+            {
+                logger.LogWarning(
+                    "Pending revocation backend {BackendId} for user {SiloUserId} is no longer configured; retaining record without remote revocation",
+                    pending.BackendId,
+                    siloUserId);
+                continue;
+            }
+
+            try
+            {
+                await provisioner.DisableUserAsync(
+                    new DispatcharrDisableUserRequest(
+                        siloUserId,
+                        pending.DispatcharrUserId,
+                        pending.DispatcharrUsername),
+                    backend,
+                    cancellationToken);
+
+                await store.ClearPendingBackendRevocationAsync(
+                    siloUserId,
+                    pending.BackendId,
+                    CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is ProvisionerNotConfiguredException or ProvisionerUnavailableException)
+            {
+                firstFailure ??= ex;
+            }
+        }
+
+        return firstFailure switch
+        {
+            ProvisionerNotConfiguredException => GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.ProvisionerNotConfigured),
+            ProvisionerUnavailableException => GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.ProvisionerUnavailable),
+            _ => null,
+        };
+    }
+
+    private static async Task<Exception?> TryFailClosedLocallyAsync(
+        IGatewayStore store,
+        ActiveStreamRegistry? activeStreams,
+        ILogger logger,
+        string siloUserId,
+        string? requestedUsername,
+        StoredUserSummary existing,
+        string actor,
+        bool skipPendingRevocation)
+    {
+        try
+        {
+            await store.DisableUserAsync(
+                new DisableUserCommand(
+                    siloUserId,
+                    requestedUsername,
+                    existing.BackendId,
+                    existing.StreamLimit,
+                    actor,
+                    SkipPendingRevocation: skipPendingRevocation),
+                CancellationToken.None);
+            activeStreams?.CancelUser(siloUserId);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Failed to fail closed local state for user {SiloUserId} after failed or canceled backend switch commit",
+                siloUserId);
+            return ex;
+        }
+    }
+
+    private static async Task TryRollbackProvisionedUserAsync(
+        IGatewayStore store,
+        IDispatcharrProvisioner provisioner,
+        ILogger logger,
+        string siloUserId,
+        DispatcharrProvisionedAccount provisioned,
+        DispatcharrBackendConfig backend)
+    {
+        try
+        {
+            await provisioner.DisableUserAsync(
+                new DispatcharrDisableUserRequest(
+                    siloUserId,
+                    provisioned.DispatcharrUserId,
+                    provisioned.DispatcharrUsername),
+                backend,
+                CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is ProvisionerUnavailableException or ProvisionerNotConfiguredException or OperationCanceledException)
+        {
+            logger.LogWarning(
+                "Failed to roll back newly provisioned Dispatcharr user {DispatcharrUserId} on backend {BackendId} for user {SiloUserId}: {ErrorType}; keeping pending revocation record",
+                provisioned.DispatcharrUserId,
+                backend.Id,
+                siloUserId,
+                ex.GetType().Name);
+            return;
+        }
+
+        try
+        {
+            await store.ClearPendingBackendRevocationAsync(
+                siloUserId,
+                backend.Id,
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Rolled back Dispatcharr user {DispatcharrUserId} on backend {BackendId} for user {SiloUserId}, but failed to clear pending revocation record",
+                provisioned.DispatcharrUserId,
+                backend.Id,
+                siloUserId);
+        }
+    }
+
+    private static IResult GetBackendsAsync(
+        IBackendRegistry registry,
+        IBackendStatusTracker tracker)
+    {
+        var backends = registry.GetAll()
+            .Select(backend => tracker.GetStatus(backend.Id, backend.Name, backend.ChannelProfileId))
+            .ToList();
+
+        return Results.Ok(new AdminBackendsResponse(backends));
+    }
+
+    private static async Task<IResult> RefreshBackendCatalogAsync(
+        string backendId,
+        HttpContext httpContext,
+        [FromServices] IGatewayStore store,
+        [FromServices] IBackendRegistry registry,
+        [FromServices] IBackendStatusTracker tracker,
+        [FromServices] IChannelCatalog catalog,
+        CancellationToken cancellationToken)
+    {
+        var backend = registry.Find(backendId);
+        if (backend is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status404NotFound,
+                GatewayProblemCodes.UnknownBackend);
+        }
+
+        var result = await catalog.RefreshBackendAsync(backend.Id, cancellationToken);
+        var actor = httpContext.User.FindFirst(SiloClaims.Username)?.Value
+            ?? httpContext.User.FindFirst(SiloClaims.UserId)?.Value
+            ?? "admin";
+
+        await store.RecordAuditAsync(actor, "backend.catalog_refresh", backend.Id, cancellationToken);
+
+        if (!result.Succeeded || result.Snapshot is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.BackendUnavailable);
+        }
+
+        var status = tracker.GetStatus(backend.Id, backend.Name, backend.ChannelProfileId);
+        return Results.Ok(new AdminBackendRefreshResponse(
+            backend.Id,
+            result.Snapshot.ETag,
+            result.Snapshot.Groups.Count,
+            result.Snapshot.Channels.Count,
+            result.Snapshot.Stale,
+            status));
+    }
+
+    private static async Task<IResult> GetAuditAsync(
+        int? limit,
+        IGatewayStore store,
+        CancellationToken cancellationToken)
+    {
+        var effectiveLimit = limit ?? DefaultAuditLimit;
+        if (effectiveLimit is < 1 or > MaxAuditLimit)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        var entries = await store.ListAuditAsync(effectiveLimit, cancellationToken);
+        return Results.Ok(new AdminAuditResponse(entries));
+    }
+
+    private static bool IsValidSiloUserId(string siloUserId) =>
+        siloUserId.Length is > 0 and <= MaxUserIdLength
+        && !siloUserId.Any(static ch => char.IsWhiteSpace(ch) || char.IsControl(ch));
+
+    private static AdminUserResponse ToResponse(StoredUserSummary user) =>
+        new(
+            user.SiloUserId,
+            user.Username,
+            user.Enabled,
+            user.BackendId,
+            user.DispatcharrUserId,
+            user.DispatcharrUsername,
+            user.HasCredentials,
+            user.StreamLimit,
+            user.RevocationEpoch,
+            user.CreatedAt,
+            user.UpdatedAt);
+}
+
+public sealed record UpsertAdminUserRequest(
+    string? Username,
+    bool Enabled,
+    string? BackendId,
+    int? StreamLimit);
+
+public sealed record AdminUserResponse(
+    string SiloUserId,
+    string Username,
+    bool Enabled,
+    string BackendId,
+    int? DispatcharrUserId,
+    string? DispatcharrUsername,
+    bool HasCredentials,
+    int StreamLimit,
+    int RevocationEpoch,
+    string CreatedAt,
+    string UpdatedAt);
+
+public sealed record AdminUsersResponse(IReadOnlyList<AdminUserResponse> Users);
+
+public sealed record AdminBackendsResponse(IReadOnlyList<BackendHealthStatus> Backends);
+
+public sealed record AdminBackendRefreshResponse(
+    string BackendId,
+    string Etag,
+    int GroupCount,
+    int ChannelCount,
+    bool Stale,
+    BackendHealthStatus Status);
+
+public sealed record AdminAuditResponse(IReadOnlyList<AuditEntry> Entries);
+
+/// <summary>
+/// Ref-counted per-user async lock serializing admin mutations for the same
+/// <c>siloUserId</c> without blocking independent users.
+/// </summary>
+public sealed class UserAdminLockProvider
+{
+    private readonly ConcurrentDictionary<string, LockEntry> _locks = new(StringComparer.Ordinal);
+
+    public async ValueTask<IAsyncDisposable> AcquireAsync(
+        string siloUserId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
+
+        LockEntry entry;
+        lock (_locks)
+        {
+            if (!_locks.TryGetValue(siloUserId, out entry!))
+            {
+                entry = new LockEntry();
+                _locks[siloUserId] = entry;
+            }
+
+            entry.RefCount++;
+        }
+
+        try
+        {
+            await entry.Semaphore.WaitAsync(cancellationToken);
+            return new Releaser(this, siloUserId, entry);
+        }
+        catch
+        {
+            ReleaseRef(siloUserId, entry, releaseSemaphore: false);
+            throw;
+        }
+    }
+
+    private void ReleaseRef(string key, LockEntry entry, bool releaseSemaphore)
+    {
+        if (releaseSemaphore)
+        {
+            entry.Semaphore.Release();
+        }
+
+        lock (_locks)
+        {
+            entry.RefCount--;
+            if (entry.RefCount == 0
+                && _locks.TryGetValue(key, out var current)
+                && ReferenceEquals(current, entry))
+            {
+                _locks.Remove(key, out _);
+                entry.Semaphore.Dispose();
+            }
+        }
+    }
+
+    private sealed class LockEntry
+    {
+        public SemaphoreSlim Semaphore { get; } = new(1, 1);
+        public int RefCount { get; set; }
+    }
+
+    private sealed class Releaser(UserAdminLockProvider owner, string key, LockEntry entry) : IAsyncDisposable
+    {
+        private int _disposed;
+
+        public ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                owner.ReleaseRef(key, entry, releaseSemaphore: true);
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+}

@@ -1,0 +1,1630 @@
+{
+  "capturedUtc": "2026-12-03T01:31:55.1007595Z",
+  "league": "mens-college-basketball",
+  "espnPath": "basketball/mens-college-basketball",
+  "scoreboardDate": "20261204",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401926079",
+      "date": "2026-12-04T21:00Z",
+      "name": "Jarvis Christian Bulldogs at Prairie View A&M Panthers",
+      "shortName": "JVCU @ PV",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2504",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2504",
+                "location": "Prairie View A&M",
+                "name": "Panthers",
+                "displayName": "Prairie View A&M Panthers",
+                "shortDisplayName": "Prairie View",
+                "abbreviation": "PV",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2504.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            },
+            {
+              "id": "2299",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2299",
+                "location": "Jarvis Christian",
+                "name": "Bulldogs",
+                "displayName": "Jarvis Christian Bulldogs",
+                "shortDisplayName": "Jarvis Chrstn",
+                "abbreviation": "JVCU"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "SWAC TV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "William J. Nicks Building",
+            "address": {
+              "city": "Prairie View"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401926079",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 4:00 PM EST",
+          "shortDetail": "12/4 - 4:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401911708",
+      "date": "2026-12-04T22:00Z",
+      "name": "Grambling Tigers at Tennessee State Tigers",
+      "shortName": "GRAM VS TNST",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2634",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2634",
+                "location": "Tennessee State",
+                "name": "Tigers",
+                "displayName": "Tennessee State Tigers",
+                "shortDisplayName": "Tennessee St",
+                "abbreviation": "TNST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2634.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-4"
+                }
+              ]
+            },
+            {
+              "id": "2755",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2755",
+                "location": "Grambling",
+                "name": "Tigers",
+                "displayName": "Grambling Tigers",
+                "shortDisplayName": "Grambling",
+                "abbreviation": "GRAM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2755.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPNU"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "CareFirst Arena",
+            "address": {
+              "city": "Washington"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401911708",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 5:00 PM EST",
+          "shortDetail": "12/4 - 5:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401924706",
+      "date": "2026-12-04T23:00Z",
+      "name": "Columbia Lions at New Haven Chargers",
+      "shortName": "COLU @ NHVN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2441",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2441",
+                "location": "New Haven",
+                "name": "Chargers",
+                "displayName": "New Haven Chargers",
+                "shortDisplayName": "New Haven",
+                "abbreviation": "NHVN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2441.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "171",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "171",
+                "location": "Columbia",
+                "name": "Lions",
+                "displayName": "Columbia Lions",
+                "shortDisplayName": "Columbia",
+                "abbreviation": "COLU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/171.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "NEC Front Row"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Jeffery P. Hazell Athletics Center",
+            "address": {
+              "city": "West Haven"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401924706",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 6:00 PM EST",
+          "shortDetail": "12/4 - 6:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401911314",
+      "date": "2026-12-04T23:00Z",
+      "name": "Brown Bears at Bryant Bulldogs",
+      "shortName": "BRWN @ BRY",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2803",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2803",
+                "location": "Bryant",
+                "name": "Bulldogs",
+                "displayName": "Bryant Bulldogs",
+                "shortDisplayName": "Bryant",
+                "abbreviation": "BRY",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2803.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            },
+            {
+              "id": "225",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "225",
+                "location": "Brown",
+                "name": "Bears",
+                "displayName": "Brown Bears",
+                "shortDisplayName": "Brown",
+                "abbreviation": "BRWN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/225.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Chace Athletic Center",
+            "address": {
+              "city": "Smithfield"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401911314",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 6:00 PM EST",
+          "shortDetail": "12/4 - 6:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401920925",
+      "date": "2026-12-04T23:30Z",
+      "name": "Mount St. Mary's Mountaineers at Niagara Purple Eagles",
+      "shortName": "MSM @ NIA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "315",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "315",
+                "location": "Niagara",
+                "name": "Purple Eagles",
+                "displayName": "Niagara Purple Eagles",
+                "shortDisplayName": "Niagara",
+                "abbreviation": "NIA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/315.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            },
+            {
+              "id": "116",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "116",
+                "location": "Mount St. Mary's",
+                "name": "Mountaineers",
+                "displayName": "Mount St. Mary's Mountaineers",
+                "shortDisplayName": "Mount St Marys",
+                "abbreviation": "MSM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/116.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Gallagher Center",
+            "address": {
+              "city": "Niagara Falls"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401920925",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 6:30 PM EST",
+          "shortDetail": "12/4 - 6:30 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401913532",
+      "date": "2026-12-05T00:00Z",
+      "name": "UConn Huskies at Illinois Fighting Illini",
+      "shortName": "CONN VS ILL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "356",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "356",
+                "location": "Illinois",
+                "name": "Fighting Illini",
+                "displayName": "Illinois Fighting Illini",
+                "shortDisplayName": "Illinois",
+                "abbreviation": "ILL",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/356.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-1"
+                }
+              ]
+            },
+            {
+              "id": "41",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "41",
+                "location": "UConn",
+                "name": "Huskies",
+                "displayName": "UConn Huskies",
+                "shortDisplayName": "UConn",
+                "abbreviation": "CONN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/41.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "Fox"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "United Center",
+            "address": {
+              "city": "Chicago"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401913532",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401909569",
+      "date": "2026-12-05T00:00Z",
+      "name": "Harvard Crimson at Duke Blue Devils",
+      "shortName": "HARV @ DUKE",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "150",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "150",
+                "location": "Duke",
+                "name": "Blue Devils",
+                "displayName": "Duke Blue Devils",
+                "shortDisplayName": "Duke",
+                "abbreviation": "DUKE",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/150.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            },
+            {
+              "id": "108",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "108",
+                "location": "Harvard",
+                "name": "Crimson",
+                "displayName": "Harvard Crimson",
+                "shortDisplayName": "Harvard",
+                "abbreviation": "HARV",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/108.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN2"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Cameron Indoor Stadium",
+            "address": {
+              "city": "Durham"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401909569",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401924812",
+      "date": "2026-12-05T00:00Z",
+      "name": "Merrimack Warriors at Siena Saints",
+      "shortName": "MRMK @ SIE",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2561",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2561",
+                "location": "Siena",
+                "name": "Saints",
+                "displayName": "Siena Saints",
+                "shortDisplayName": "Siena",
+                "abbreviation": "SIE",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2561.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-3"
+                }
+              ]
+            },
+            {
+              "id": "2771",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2771",
+                "location": "Merrimack",
+                "name": "Warriors",
+                "displayName": "Merrimack Warriors",
+                "shortDisplayName": "Merrimack",
+                "abbreviation": "MRMK",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2771.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "MVP Arena",
+            "address": {
+              "city": "Albany"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401924812",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401924797",
+      "date": "2026-12-05T00:00Z",
+      "name": "Sacred Heart Pioneers at Marist Red Foxes",
+      "shortName": "SHU @ MRST",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2368",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2368",
+                "location": "Marist",
+                "name": "Red Foxes",
+                "displayName": "Marist Red Foxes",
+                "shortDisplayName": "Marist",
+                "abbreviation": "MRST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2368.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-4"
+                }
+              ]
+            },
+            {
+              "id": "2529",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2529",
+                "location": "Sacred Heart",
+                "name": "Pioneers",
+                "displayName": "Sacred Heart Pioneers",
+                "shortDisplayName": "Sacred Heart",
+                "abbreviation": "SHU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2529.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "McCann Arena",
+            "address": {
+              "city": "Poughkeepsie"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401924797",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401924765",
+      "date": "2026-12-05T00:00Z",
+      "name": "Manhattan Jaspers at Fairfield Stags",
+      "shortName": "MAN @ FAIR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2217",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2217",
+                "location": "Fairfield",
+                "name": "Stags",
+                "displayName": "Fairfield Stags",
+                "shortDisplayName": "Fairfield",
+                "abbreviation": "FAIR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2217.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            },
+            {
+              "id": "2363",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2363",
+                "location": "Manhattan",
+                "name": "Jaspers",
+                "displayName": "Manhattan Jaspers",
+                "shortDisplayName": "Manhattan",
+                "abbreviation": "MAN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2363.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Leo D. Mahoney Arena",
+            "address": {
+              "city": "Fairfield"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401924765",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401921193",
+      "date": "2026-12-05T00:00Z",
+      "name": "Quinnipiac Bobcats at Iona Gaels",
+      "shortName": "QUIN @ IONA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "314",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "314",
+                "location": "Iona",
+                "name": "Gaels",
+                "displayName": "Iona Gaels",
+                "shortDisplayName": "Iona",
+                "abbreviation": "IONA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/314.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ]
+            },
+            {
+              "id": "2514",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2514",
+                "location": "Quinnipiac",
+                "name": "Bobcats",
+                "displayName": "Quinnipiac Bobcats",
+                "shortDisplayName": "Quinnipiac",
+                "abbreviation": "QUIN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2514.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Hynes Athletics Center",
+            "address": {
+              "city": "New Rochelle"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401921193",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401920416",
+      "date": "2026-12-05T00:00Z",
+      "name": "Wagner Seahawks at High Point Panthers",
+      "shortName": "WAG @ HPU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2272",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2272",
+                "location": "High Point",
+                "name": "Panthers",
+                "displayName": "High Point Panthers",
+                "shortDisplayName": "High Point",
+                "abbreviation": "HPU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2272.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-0"
+                }
+              ]
+            },
+            {
+              "id": "2681",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2681",
+                "location": "Wagner",
+                "name": "Seahawks",
+                "displayName": "Wagner Seahawks",
+                "shortDisplayName": "Wagner",
+                "abbreviation": "WAG",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2681.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Qubein Center",
+            "address": {
+              "city": "High Point"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401920416",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401920281",
+      "date": "2026-12-05T00:00Z",
+      "name": "Rider Broncs at Canisius Golden Griffins",
+      "shortName": "RID @ CAN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2099",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2099",
+                "location": "Canisius",
+                "name": "Golden Griffins",
+                "displayName": "Canisius Golden Griffins",
+                "shortDisplayName": "Canisius",
+                "abbreviation": "CAN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2099.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "2520",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2520",
+                "location": "Rider",
+                "name": "Broncs",
+                "displayName": "Rider Broncs",
+                "shortDisplayName": "Rider",
+                "abbreviation": "RID",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2520.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-8"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Koessler Athletic Center",
+            "address": {
+              "city": "Buffalo"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401920281",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401919763",
+      "date": "2026-12-05T00:00Z",
+      "name": "Lafayette Leopards at Fairleigh Dickinson Knights",
+      "shortName": "LAF @ FDU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "161",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "161",
+                "location": "Fairleigh Dickinson",
+                "name": "Knights",
+                "displayName": "Fairleigh Dickinson Knights",
+                "shortDisplayName": "FDU",
+                "abbreviation": "FDU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/161.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            },
+            {
+              "id": "322",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "322",
+                "location": "Lafayette",
+                "name": "Leopards",
+                "displayName": "Lafayette Leopards",
+                "shortDisplayName": "Lafayette",
+                "abbreviation": "LAF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/322.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "YES",
+                "NEC Front Row"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Bogota Savings Bank Center",
+            "address": {
+              "city": "Hackensack"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401919763",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401909801",
+      "date": "2026-12-05T00:00Z",
+      "name": "Kansas State Wildcats at Seton Hall Pirates",
+      "shortName": "KSU @ HALL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2550",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2550",
+                "location": "Seton Hall",
+                "name": "Pirates",
+                "displayName": "Seton Hall Pirates",
+                "shortDisplayName": "Seton Hall",
+                "abbreviation": "HALL",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2550.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-1"
+                }
+              ]
+            },
+            {
+              "id": "2306",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2306",
+                "location": "Kansas State",
+                "name": "Wildcats",
+                "displayName": "Kansas State Wildcats",
+                "shortDisplayName": "Kansas St",
+                "abbreviation": "KSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2306.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "truTV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Prudential Center",
+            "address": {
+              "city": "Newark"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401909801",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 7:00 PM EST",
+          "shortDetail": "12/4 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401927393",
+      "date": "2026-12-05T01:00Z",
+      "name": "Augustana (IL) Vikings at Loyola Chicago Ramblers",
+      "shortName": "AUGC @ LUC",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2350",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2350",
+                "location": "Loyola Chicago",
+                "name": "Ramblers",
+                "displayName": "Loyola Chicago Ramblers",
+                "shortDisplayName": "Loyola Chicago",
+                "abbreviation": "LUC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2350.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            },
+            {
+              "id": "2042",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2042",
+                "location": "Augustana (IL)",
+                "name": "Vikings",
+                "displayName": "Augustana (IL) Vikings",
+                "shortDisplayName": "Augustana (IL)",
+                "abbreviation": "AUGC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2042.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Gentile Arena",
+            "address": {
+              "city": "Chicago"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401927393",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 8:00 PM EST",
+          "shortDetail": "12/4 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401927390",
+      "date": "2026-12-05T01:00Z",
+      "name": "Wartburg Knights at Northern Iowa Panthers",
+      "shortName": "WTBG @ UNI",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2460",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2460",
+                "location": "Northern Iowa",
+                "name": "Panthers",
+                "displayName": "Northern Iowa Panthers",
+                "shortDisplayName": "Northern Iowa",
+                "abbreviation": "UNI",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2460.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-6"
+                }
+              ]
+            },
+            {
+              "id": "2685",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2685",
+                "location": "Wartburg",
+                "name": "Knights",
+                "displayName": "Wartburg Knights",
+                "shortDisplayName": "Wartburg",
+                "abbreviation": "WTBG",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2685.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "McLeod Center",
+            "address": {
+              "city": "Cedar Falls"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401927390",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 8:00 PM EST",
+          "shortDetail": "12/4 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401925832",
+      "date": "2026-12-05T01:00Z",
+      "name": "Bradley Braves at North Texas Mean Green",
+      "shortName": "BRAD @ UNT",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "249",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "249",
+                "location": "North Texas",
+                "name": "Mean Green",
+                "displayName": "North Texas Mean Green",
+                "shortDisplayName": "North Texas",
+                "abbreviation": "UNT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/249.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-3"
+                }
+              ]
+            },
+            {
+              "id": "71",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "71",
+                "location": "Bradley",
+                "name": "Braves",
+                "displayName": "Bradley Braves",
+                "shortDisplayName": "Bradley",
+                "abbreviation": "BRAD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/71.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The Super Pit",
+            "address": {
+              "city": "Denton"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401925832",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 8:00 PM EST",
+          "shortDetail": "12/4 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401921099",
+      "date": "2026-12-05T01:00Z",
+      "name": "Sam Houston Bearkats at Rice Owls",
+      "shortName": "SHSU @ RICE",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "242",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "242",
+                "location": "Rice",
+                "name": "Owls",
+                "displayName": "Rice Owls",
+                "shortDisplayName": "Rice",
+                "abbreviation": "RICE",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/242.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            },
+            {
+              "id": "2534",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2534",
+                "location": "Sam Houston",
+                "name": "Bearkats",
+                "displayName": "Sam Houston Bearkats",
+                "shortDisplayName": "Sam Houston",
+                "abbreviation": "SHSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2534.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Tudor Fieldhouse",
+            "address": {
+              "city": "Houston"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401921099",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 8:00 PM EST",
+          "shortDetail": "12/4 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401925899",
+      "date": "2026-12-05T01:30Z",
+      "name": "Florida A&M Rattlers at Norfolk State Spartans",
+      "shortName": "FAMU VS NORF",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2450",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2450",
+                "location": "Norfolk State",
+                "name": "Spartans",
+                "displayName": "Norfolk State Spartans",
+                "shortDisplayName": "Norfolk St",
+                "abbreviation": "NORF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2450.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-8"
+                }
+              ]
+            },
+            {
+              "id": "50",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "50",
+                "location": "Florida A&M",
+                "name": "Rattlers",
+                "displayName": "Florida A&M Rattlers",
+                "shortDisplayName": "Florida A&M",
+                "abbreviation": "FAMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/50.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "0-8"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPNU"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "CareFirst Arena",
+            "address": {
+              "city": "Washington"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401925899",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 8:30 PM EST",
+          "shortDetail": "12/4 - 8:30 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917557",
+      "date": "2026-12-05T03:00Z",
+      "name": "Hawai'i Rainbow Warriors at Loyola Marymount Lions",
+      "shortName": "HAW @ LMU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2351",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2351",
+                "location": "Loyola Marymount",
+                "name": "Lions",
+                "displayName": "Loyola Marymount Lions",
+                "shortDisplayName": "LMU",
+                "abbreviation": "LMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2351.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "62",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "62",
+                "location": "Hawai'i",
+                "name": "Rainbow Warriors",
+                "displayName": "Hawai'i Rainbow Warriors",
+                "shortDisplayName": "Hawai'i",
+                "abbreviation": "HAW",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/62.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Gersten Pavilion",
+            "address": {
+              "city": "Los Angeles"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401917557",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Fri, December 4th at 10:00 PM EST",
+          "shortDetail": "12/4 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    }
+  ]
+}

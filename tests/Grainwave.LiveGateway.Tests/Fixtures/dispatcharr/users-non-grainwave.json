@@ -1,0 +1,18 @@
+[
+  {
+    "id": 7,
+    "username": "alice",
+    "api_key": "synthetic-alice-api-key",
+    "email": "",
+    "user_level": 1,
+    "channel_profiles": [1],
+    "custom_properties": {
+      "xc_password": "synthetic-alice-xc",
+      "dvr_access": "none"
+    },
+    "avatar_config": {},
+    "stream_limit": 4,
+    "is_staff": false,
+    "is_superuser": false
+  }
+]

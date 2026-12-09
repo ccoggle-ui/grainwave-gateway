@@ -1,0 +1,18 @@
+[
+  {
+    "id": 101,
+    "username": "grainwave_42",
+    "api_key": "synthetic-existing-api-key",
+    "email": "",
+    "user_level": 1,
+    "channel_profiles": [1],
+    "custom_properties": {
+      "xc_password": "synthetic-existing-xc",
+      "dvr_access": "none"
+    },
+    "avatar_config": {},
+    "stream_limit": 3,
+    "is_staff": false,
+    "is_superuser": false
+  }
+]

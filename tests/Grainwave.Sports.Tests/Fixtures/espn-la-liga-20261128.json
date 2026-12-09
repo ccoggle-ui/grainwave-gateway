@@ -1,0 +1,72 @@
+{
+    "events":  [
+                   {
+                       "id":  "401882796",
+                       "date":  "2026-11-28T13:00Z",
+                       "name":  "Rayo Vallecano at Real Betis",
+                       "shortName":  "RAY @ BET",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "244",
+                                                                                     "location":  "Real Betis",
+                                                                                     "name":  "Real Betis",
+                                                                                     "displayName":  "Real Betis",
+                                                                                     "shortDisplayName":  "Betis",
+                                                                                     "abbreviation":  "BET"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "101",
+                                                                                     "location":  "Rayo Vallecano",
+                                                                                     "name":  "Rayo Vallecano",
+                                                                                     "displayName":  "Rayo Vallecano",
+                                                                                     "shortDisplayName":  "Rayo",
+                                                                                     "abbreviation":  "RAY"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401882790",
+                       "date":  "2026-11-28T15:15Z",
+                       "name":  "Athletic Club at Málaga",
+                       "shortName":  "ATH @ MCF",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "99",
+                                                                                     "location":  "Málaga",
+                                                                                     "name":  "Málaga",
+                                                                                     "displayName":  "Málaga",
+                                                                                     "shortDisplayName":  "Málaga",
+                                                                                     "abbreviation":  "MCF"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "93",
+                                                                                     "location":  "Athletic Club",
+                                                                                     "name":  "Athletic Club",
+                                                                                     "displayName":  "Athletic Club",
+                                                                                     "shortDisplayName":  "Athletic",
+                                                                                     "abbreviation":  "ATH"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

@@ -1,0 +1,165 @@
+{
+  "injuries": [
+    {
+      "team": {
+        "id": "30",
+        "displayName": "Charlotte Hornets",
+        "abbreviation": "CHA"
+      },
+      "injuries": [
+        {
+          "status": "Out",
+          "athlete": {
+            "displayName": "Dennis Schroder",
+            "position": {
+              "abbreviation": "G"
+            }
+          },
+          "type": {
+            "name": "INJURY_STATUS_OUT",
+            "description": "out"
+          },
+          "details": {
+            "type": "Hamstring",
+            "detail": "Strain",
+            "returnDate": "2026-12-12"
+          }
+        },
+        {
+          "status": "Out",
+          "athlete": {
+            "displayName": "Kon Knueppel",
+            "position": {
+              "abbreviation": "G"
+            }
+          },
+          "type": {
+            "name": "INJURY_STATUS_OUT",
+            "description": "out"
+          },
+          "details": {
+            "type": "Hamstring",
+            "detail": "Strain",
+            "returnDate": "2026-12-12"
+          }
+        }
+      ]
+    },
+    {
+      "team": {
+        "id": "27",
+        "displayName": "Washington Wizards",
+        "abbreviation": "WSH"
+      },
+      "injuries": [
+        {
+          "status": "Suspension",
+          "athlete": {
+            "displayName": "Felix Okpara",
+            "position": {
+              "abbreviation": "F"
+            }
+          },
+          "type": {
+            "name": "INJURY_STATUS_SUSPENSION",
+            "description": "Suspension"
+          },
+          "details": {
+            "type": "Suspension",
+            "returnDate": "2026-12-12"
+          }
+        },
+        {
+          "status": "Out",
+          "athlete": {
+            "displayName": "Tristan Vukcevic",
+            "position": {
+              "abbreviation": "F"
+            }
+          },
+          "type": {
+            "name": "INJURY_STATUS_OUT",
+            "description": "out"
+          },
+          "details": {
+            "type": "Hip",
+            "detail": "Pinched Nerve",
+            "returnDate": "2026-12-03"
+          }
+        },
+        {
+          "status": "Out",
+          "athlete": {
+            "displayName": "Justin Champagnie",
+            "position": {
+              "abbreviation": "F"
+            }
+          },
+          "type": {
+            "name": "INJURY_STATUS_OUT",
+            "description": "out"
+          },
+          "details": {
+            "type": "Foot",
+            "detail": "Not Specified",
+            "returnDate": "2027-02-25"
+          }
+        },
+        {
+          "status": "Out",
+          "athlete": {
+            "displayName": "Jamir Watkins",
+            "position": {
+              "abbreviation": "G"
+            }
+          },
+          "type": {
+            "name": "INJURY_STATUS_OUT",
+            "description": "out"
+          },
+          "details": {
+            "type": "Knee",
+            "detail": "Surgery",
+            "returnDate": "2027-04-02"
+          }
+        }
+      ]
+    }
+  ],
+  "pickcenter": [
+    {
+      "provider": {
+        "name": "Draft Kings"
+      },
+      "details": "CHA -3.5",
+      "overUnder": 213.5,
+      "spread": -3.5,
+      "awayTeamOdds": {
+        "moneyLine": 130
+      },
+      "homeTeamOdds": {
+        "moneyLine": -154
+      },
+      "moneyline": {
+        "away": {
+          "close": {
+            "odds": "+130"
+          }
+        },
+        "home": {
+          "close": {
+            "odds": "-154"
+          }
+        }
+      },
+      "pointSpread": {
+        "home": {
+          "close": {
+            "line": "-3.5"
+          }
+        }
+      }
+    }
+  ],
+  "odds": []
+}

@@ -1,0 +1,6128 @@
+{
+  "capturedUtc": "2026-12-03T01:31:57.4709184Z",
+  "league": "womens-college-basketball",
+  "espnPath": "basketball/womens-college-basketball",
+  "scoreboardDate": "20261202",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401906097",
+      "date": "2026-12-03T00:15Z",
+      "name": "LSU Tigers at North Carolina Tar Heels",
+      "shortName": "LSU @ UNC",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "153",
+              "homeAway": "home",
+              "score": "43",
+              "team": {
+                "id": "153",
+                "location": "North Carolina",
+                "name": "Tar Heels",
+                "displayName": "North Carolina Tar Heels",
+                "shortDisplayName": "North Carolina",
+                "abbreviation": "UNC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/153.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            },
+            {
+              "id": "99",
+              "homeAway": "away",
+              "score": "58",
+              "team": {
+                "id": "99",
+                "location": "LSU",
+                "name": "Tigers",
+                "displayName": "LSU Tigers",
+                "shortDisplayName": "LSU",
+                "abbreviation": "LSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/99.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-0"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN2"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Carmichael Arena",
+            "address": {
+              "city": "Chapel Hill"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401906097",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "4:15 - 3rd Quarter",
+          "shortDetail": "4:15 - 3rd"
+        },
+        "displayClock": "4:15",
+        "period": 3
+      }
+    },
+    {
+      "id": "401918730",
+      "date": "2026-12-03T01:00Z",
+      "name": "St. Thomas Tommies at Minnesota Golden Gophers",
+      "shortName": "STMN @ MINN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "135",
+              "homeAway": "home",
+              "score": "24",
+              "team": {
+                "id": "135",
+                "location": "Minnesota",
+                "name": "Golden Gophers",
+                "displayName": "Minnesota Golden Gophers",
+                "shortDisplayName": "Minnesota",
+                "abbreviation": "MINN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/135.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-0"
+                }
+              ]
+            },
+            {
+              "id": "2900",
+              "homeAway": "away",
+              "score": "13",
+              "team": {
+                "id": "2900",
+                "location": "St. Thomas",
+                "name": "Tommies",
+                "displayName": "St. Thomas Tommies",
+                "shortDisplayName": "St Thomas",
+                "abbreviation": "STMN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2900.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "B1G+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The Barn by Blue Cross and Blue Shield of Minnesota",
+            "address": {
+              "city": "Minneapolis"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918730",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "5:58 - 2nd Quarter",
+          "shortDetail": "5:58 - 2nd"
+        },
+        "displayClock": "5:58",
+        "period": 2
+      }
+    },
+    {
+      "id": "401913740",
+      "date": "2026-12-03T00:15Z",
+      "name": "NC State Wolfpack at Ole Miss Rebels",
+      "shortName": "NCSU @ MISS",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "145",
+              "homeAway": "home",
+              "score": "42",
+              "team": {
+                "id": "145",
+                "location": "Ole Miss",
+                "name": "Rebels",
+                "displayName": "Ole Miss Rebels",
+                "shortDisplayName": "Ole Miss",
+                "abbreviation": "MISS",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/145.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-1"
+                }
+              ]
+            },
+            {
+              "id": "152",
+              "homeAway": "away",
+              "score": "39",
+              "team": {
+                "id": "152",
+                "location": "NC State",
+                "name": "Wolfpack",
+                "displayName": "NC State Wolfpack",
+                "shortDisplayName": "NC State",
+                "abbreviation": "NCSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/152.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPNU"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The Sandy and John Black Pavilion at Ole Miss",
+            "address": {
+              "city": "Oxford"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913740",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "6:17 - 3rd Quarter",
+          "shortDetail": "6:17 - 3rd"
+        },
+        "displayClock": "6:17",
+        "period": 3
+      }
+    },
+    {
+      "id": "401918469",
+      "date": "2026-12-03T00:30Z",
+      "name": "Baylor Bears at North Texas Mean Green",
+      "shortName": "BAY @ UNT",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "249",
+              "homeAway": "home",
+              "score": "33",
+              "team": {
+                "id": "249",
+                "location": "North Texas",
+                "name": "Mean Green",
+                "displayName": "North Texas Mean Green",
+                "shortDisplayName": "North Texas",
+                "abbreviation": "UNT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/249.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-1"
+                }
+              ]
+            },
+            {
+              "id": "239",
+              "homeAway": "away",
+              "score": "37",
+              "team": {
+                "id": "239",
+                "location": "Baylor",
+                "name": "Bears",
+                "displayName": "Baylor Bears",
+                "shortDisplayName": "Baylor",
+                "abbreviation": "BAY",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/239.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The Super Pit",
+            "address": {
+              "city": "Denton"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918469",
+      "status": {
+        "type": {
+          "name": "STATUS_HALFTIME",
+          "state": "in",
+          "completed": false,
+          "detail": "Halftime",
+          "shortDetail": "Halftime"
+        },
+        "displayClock": "0:00",
+        "period": 2
+      }
+    },
+    {
+      "id": "401929016",
+      "date": "2026-12-02T23:00Z",
+      "name": "Western Kentucky Lady Toppers at Campbell Fighting Camels",
+      "shortName": "WKU @ CAM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2097",
+              "homeAway": "home",
+              "winner": true,
+              "score": "82",
+              "team": {
+                "id": "2097",
+                "location": "Campbell",
+                "name": "Fighting Camels",
+                "displayName": "Campbell Fighting Camels",
+                "shortDisplayName": "Campbell",
+                "abbreviation": "CAM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2097.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-8"
+                }
+              ]
+            },
+            {
+              "id": "98",
+              "homeAway": "away",
+              "winner": false,
+              "score": "79",
+              "team": {
+                "id": "98",
+                "location": "Western Kentucky",
+                "name": "Lady Toppers",
+                "displayName": "Western Kentucky Lady Toppers",
+                "shortDisplayName": "Western KY",
+                "abbreviation": "WKU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/98.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "FloSports"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "John W. Pope Jr. Convocation Center",
+            "address": {
+              "city": "Buies Creek"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401929016",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final/OT",
+          "shortDetail": "Final/OT"
+        },
+        "displayClock": "0:00",
+        "period": 5
+      }
+    },
+    {
+      "id": "401928871",
+      "date": "2026-12-02T23:30Z",
+      "name": "George Mason Patriots at La Salle Explorers",
+      "shortName": "GMU @ LAS",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2325",
+              "homeAway": "home",
+              "score": "50",
+              "team": {
+                "id": "2325",
+                "location": "La Salle",
+                "name": "Explorers",
+                "displayName": "La Salle Explorers",
+                "shortDisplayName": "La Salle",
+                "abbreviation": "LAS",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2325.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            },
+            {
+              "id": "2244",
+              "homeAway": "away",
+              "score": "56",
+              "team": {
+                "id": "2244",
+                "location": "George Mason",
+                "name": "Patriots",
+                "displayName": "George Mason Patriots",
+                "shortDisplayName": "George Mason",
+                "abbreviation": "GMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2244.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "John Glaser Arena",
+            "address": {
+              "city": "Philadelphia"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401928871",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "0:10 - 4th Quarter",
+          "shortDetail": "0:10 - 4th"
+        },
+        "displayClock": "0:10",
+        "period": 4
+      }
+    },
+    {
+      "id": "401920340",
+      "date": "2026-12-02T23:30Z",
+      "name": "High Point Panthers at Furman Paladins",
+      "shortName": "HPU @ FUR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "231",
+              "homeAway": "home",
+              "winner": true,
+              "score": "79",
+              "team": {
+                "id": "231",
+                "location": "Furman",
+                "name": "Paladins",
+                "displayName": "Furman Paladins",
+                "shortDisplayName": "Furman",
+                "abbreviation": "FUR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/231.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-4"
+                }
+              ]
+            },
+            {
+              "id": "2272",
+              "homeAway": "away",
+              "winner": false,
+              "score": "57",
+              "team": {
+                "id": "2272",
+                "location": "High Point",
+                "name": "Panthers",
+                "displayName": "High Point Panthers",
+                "shortDisplayName": "High Point",
+                "abbreviation": "HPU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2272.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Timmons Arena",
+            "address": {
+              "city": "Greenville"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401920340",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401919457",
+      "date": "2026-12-02T23:30Z",
+      "name": "Siena Saints at Dartmouth Big Green",
+      "shortName": "SIE @ DART",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "159",
+              "homeAway": "home",
+              "score": "65",
+              "team": {
+                "id": "159",
+                "location": "Dartmouth",
+                "name": "Big Green",
+                "displayName": "Dartmouth Big Green",
+                "shortDisplayName": "Dartmouth",
+                "abbreviation": "DART",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/159.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-1"
+                }
+              ]
+            },
+            {
+              "id": "2561",
+              "homeAway": "away",
+              "score": "75",
+              "team": {
+                "id": "2561",
+                "location": "Siena",
+                "name": "Saints",
+                "displayName": "Siena Saints",
+                "shortDisplayName": "Siena",
+                "abbreviation": "SIE",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2561.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Leede Arena",
+            "address": {
+              "city": "Hanover"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401919457",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "0:12 - 4th Quarter",
+          "shortDetail": "0:12 - 4th"
+        },
+        "displayClock": "0:12",
+        "period": 4
+      }
+    },
+    {
+      "id": "401916061",
+      "date": "2026-12-02T23:30Z",
+      "name": "Tulane Green Wave at UCF Knights",
+      "shortName": "TULN @ UCF",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2116",
+              "homeAway": "home",
+              "winner": false,
+              "score": "54",
+              "team": {
+                "id": "2116",
+                "location": "UCF",
+                "name": "Knights",
+                "displayName": "UCF Knights",
+                "shortDisplayName": "UCF",
+                "abbreviation": "UCF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2116.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-3"
+                }
+              ]
+            },
+            {
+              "id": "2655",
+              "homeAway": "away",
+              "winner": true,
+              "score": "63",
+              "team": {
+                "id": "2655",
+                "location": "Tulane",
+                "name": "Green Wave",
+                "displayName": "Tulane Green Wave",
+                "shortDisplayName": "Tulane",
+                "abbreviation": "TULN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2655.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Addition Financial Arena",
+            "address": {
+              "city": "Orlando"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401916061",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401928205",
+      "date": "2026-12-03T00:00Z",
+      "name": "Stillman Tigers at Samford Bulldogs",
+      "shortName": "STLM @ SAM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2535",
+              "homeAway": "home",
+              "score": "77",
+              "team": {
+                "id": "2535",
+                "location": "Samford",
+                "name": "Bulldogs",
+                "displayName": "Samford Bulldogs",
+                "shortDisplayName": "Samford",
+                "abbreviation": "SAM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2535.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "2948",
+              "homeAway": "away",
+              "score": "44",
+              "team": {
+                "id": "2948",
+                "location": "Stillman",
+                "name": "Tigers",
+                "displayName": "Stillman Tigers",
+                "shortDisplayName": "Stillman",
+                "abbreviation": "STLM"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Pete Hanna Center",
+            "address": {
+              "city": "Homewood"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401928205",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:12 - 4th Quarter",
+          "shortDetail": "8:12 - 4th"
+        },
+        "displayClock": "8:12",
+        "period": 4
+      }
+    },
+    {
+      "id": "401922329",
+      "date": "2026-12-03T00:00Z",
+      "name": "Longwood Lancers at UNC Greensboro Spartans",
+      "shortName": "LONG @ UNCG",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2430",
+              "homeAway": "home",
+              "score": "41",
+              "team": {
+                "id": "2430",
+                "location": "UNC Greensboro",
+                "name": "Spartans",
+                "displayName": "UNC Greensboro Spartans",
+                "shortDisplayName": "UNC Greensboro",
+                "abbreviation": "UNCG",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2430.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-3"
+                }
+              ]
+            },
+            {
+              "id": "2344",
+              "homeAway": "away",
+              "score": "39",
+              "team": {
+                "id": "2344",
+                "location": "Longwood",
+                "name": "Lancers",
+                "displayName": "Longwood Lancers",
+                "shortDisplayName": "Longwood",
+                "abbreviation": "LONG",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2344.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Bodford Arena",
+            "address": {
+              "city": "Greensboro"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401922329",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "2:23 - 3rd Quarter",
+          "shortDetail": "2:23 - 3rd"
+        },
+        "displayClock": "2:23",
+        "period": 3
+      }
+    },
+    {
+      "id": "401920019",
+      "date": "2026-12-03T00:00Z",
+      "name": "Western Illinois Leathernecks at Valparaiso Beacons",
+      "shortName": "WIU @ VAL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2674",
+              "homeAway": "home",
+              "score": "59",
+              "team": {
+                "id": "2674",
+                "location": "Valparaiso",
+                "name": "Beacons",
+                "displayName": "Valparaiso Beacons",
+                "shortDisplayName": "Valparaiso",
+                "abbreviation": "VAL",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2674.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-7"
+                }
+              ]
+            },
+            {
+              "id": "2710",
+              "homeAway": "away",
+              "score": "56",
+              "team": {
+                "id": "2710",
+                "location": "Western Illinois",
+                "name": "Leathernecks",
+                "displayName": "Western Illinois Leathernecks",
+                "shortDisplayName": "W Illinois",
+                "abbreviation": "WIU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2710.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Athletics-Recreation Center",
+            "address": {
+              "city": "Valparaiso"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401920019",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "6:55 - 4th Quarter",
+          "shortDetail": "6:55 - 4th"
+        },
+        "displayClock": "6:55",
+        "period": 4
+      }
+    },
+    {
+      "id": "401919071",
+      "date": "2026-12-03T00:00Z",
+      "name": "Morgan State Lady Bears at Georgetown Hoyas",
+      "shortName": "MORG @ GTWN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "46",
+              "homeAway": "home",
+              "score": "77",
+              "team": {
+                "id": "46",
+                "location": "Georgetown",
+                "name": "Hoyas",
+                "displayName": "Georgetown Hoyas",
+                "shortDisplayName": "Georgetown",
+                "abbreviation": "GTWN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/46.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "2415",
+              "homeAway": "away",
+              "score": "60",
+              "team": {
+                "id": "2415",
+                "location": "Morgan State",
+                "name": "Lady Bears",
+                "displayName": "Morgan State Lady Bears",
+                "shortDisplayName": "Morgan St",
+                "abbreviation": "MORG",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2415.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "McDonough Arena",
+            "address": {
+              "city": "Washington"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401919071",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:14 - 4th Quarter",
+          "shortDetail": "8:14 - 4th"
+        },
+        "displayClock": "8:14",
+        "period": 4
+      }
+    },
+    {
+      "id": "401918717",
+      "date": "2026-12-03T00:00Z",
+      "name": "App State Mountaineers at Elon Phoenix",
+      "shortName": "APP @ ELON",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2210",
+              "homeAway": "home",
+              "score": "58",
+              "team": {
+                "id": "2210",
+                "location": "Elon",
+                "name": "Phoenix",
+                "displayName": "Elon Phoenix",
+                "shortDisplayName": "Elon",
+                "abbreviation": "ELON",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2210.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            },
+            {
+              "id": "2026",
+              "homeAway": "away",
+              "score": "57",
+              "team": {
+                "id": "2026",
+                "location": "App State",
+                "name": "Mountaineers",
+                "displayName": "App State Mountaineers",
+                "shortDisplayName": "App State",
+                "abbreviation": "APP",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2026.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "FloSports"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Schar Center",
+            "address": {
+              "city": "Elon"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918717",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:49 - 4th Quarter",
+          "shortDetail": "8:49 - 4th"
+        },
+        "displayClock": "8:49",
+        "period": 4
+      }
+    },
+    {
+      "id": "401915671",
+      "date": "2026-12-03T00:00Z",
+      "name": "Iona Gaels at Wagner Seahawks",
+      "shortName": "IONA @ WAG",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2681",
+              "homeAway": "home",
+              "score": "36",
+              "team": {
+                "id": "2681",
+                "location": "Wagner",
+                "name": "Seahawks",
+                "displayName": "Wagner Seahawks",
+                "shortDisplayName": "Wagner",
+                "abbreviation": "WAG",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2681.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-5"
+                }
+              ]
+            },
+            {
+              "id": "314",
+              "homeAway": "away",
+              "score": "49",
+              "team": {
+                "id": "314",
+                "location": "Iona",
+                "name": "Gaels",
+                "displayName": "Iona Gaels",
+                "shortDisplayName": "Iona",
+                "abbreviation": "IONA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/314.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "NEC Front Row"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Spiro Sports Center",
+            "address": {
+              "city": "Staten Island"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401915671",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:26 - 4th Quarter",
+          "shortDetail": "8:26 - 4th"
+        },
+        "displayClock": "8:26",
+        "period": 4
+      }
+    },
+    {
+      "id": "401913879",
+      "date": "2026-12-03T00:00Z",
+      "name": "Haskell Jayhawks at Wichita State Shockers",
+      "shortName": "HSKL @ WICH",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2724",
+              "homeAway": "home",
+              "score": "89",
+              "team": {
+                "id": "2724",
+                "location": "Wichita State",
+                "name": "Shockers",
+                "displayName": "Wichita State Shockers",
+                "shortDisplayName": "Wichita St",
+                "abbreviation": "WICH",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2724.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            },
+            {
+              "id": "109466",
+              "homeAway": "away",
+              "score": "29",
+              "team": {
+                "id": "109466",
+                "location": "Haskell",
+                "name": "Jayhawks",
+                "displayName": "Haskell Jayhawks",
+                "shortDisplayName": "Haskell",
+                "abbreviation": "HSKL"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Charles Koch Arena",
+            "address": {
+              "city": "Wichita"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913879",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "5:49 - 4th Quarter",
+          "shortDetail": "5:49 - 4th"
+        },
+        "displayClock": "5:49",
+        "period": 4
+      }
+    },
+    {
+      "id": "401913031",
+      "date": "2026-12-03T00:00Z",
+      "name": "Princeton Tigers at Seton Hall Pirates",
+      "shortName": "PRIN @ HALL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2550",
+              "homeAway": "home",
+              "score": "43",
+              "team": {
+                "id": "2550",
+                "location": "Seton Hall",
+                "name": "Pirates",
+                "displayName": "Seton Hall Pirates",
+                "shortDisplayName": "Seton Hall",
+                "abbreviation": "HALL",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2550.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "163",
+              "homeAway": "away",
+              "score": "49",
+              "team": {
+                "id": "163",
+                "location": "Princeton",
+                "name": "Tigers",
+                "displayName": "Princeton Tigers",
+                "shortDisplayName": "Princeton",
+                "abbreviation": "PRIN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/163.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Walsh Gymnasium",
+            "address": {
+              "city": "South Orange"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913031",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "9:37 - 4th Quarter",
+          "shortDetail": "9:37 - 4th"
+        },
+        "displayClock": "9:37",
+        "period": 4
+      }
+    },
+    {
+      "id": "401913011",
+      "date": "2026-12-03T00:00Z",
+      "name": "Saint Peter's Peacocks at Rutgers Scarlet Knights",
+      "shortName": "SPU @ RUTG",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "164",
+              "homeAway": "home",
+              "score": "66",
+              "team": {
+                "id": "164",
+                "location": "Rutgers",
+                "name": "Scarlet Knights",
+                "displayName": "Rutgers Scarlet Knights",
+                "shortDisplayName": "Rutgers",
+                "abbreviation": "RUTG",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/164.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-1"
+                }
+              ]
+            },
+            {
+              "id": "2612",
+              "homeAway": "away",
+              "score": "22",
+              "team": {
+                "id": "2612",
+                "location": "Saint Peter's",
+                "name": "Peacocks",
+                "displayName": "Saint Peter's Peacocks",
+                "shortDisplayName": "Saint Peter's",
+                "abbreviation": "SPU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2612.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "B1G+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Jersey Mike’s Arena",
+            "address": {
+              "city": "Piscataway"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913011",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:43 - 4th Quarter",
+          "shortDetail": "8:43 - 4th"
+        },
+        "displayClock": "8:43",
+        "period": 4
+      }
+    },
+    {
+      "id": "401911511",
+      "date": "2026-12-03T00:00Z",
+      "name": "East Tennessee State Buccaneers at Radford Highlanders",
+      "shortName": "ETSU @ RAD",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2515",
+              "homeAway": "home",
+              "score": "40",
+              "team": {
+                "id": "2515",
+                "location": "Radford",
+                "name": "Highlanders",
+                "displayName": "Radford Highlanders",
+                "shortDisplayName": "Radford",
+                "abbreviation": "RAD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2515.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-3"
+                }
+              ]
+            },
+            {
+              "id": "2193",
+              "homeAway": "away",
+              "score": "36",
+              "team": {
+                "id": "2193",
+                "location": "East Tennessee State",
+                "name": "Buccaneers",
+                "displayName": "East Tennessee State Buccaneers",
+                "shortDisplayName": "ETSU",
+                "abbreviation": "ETSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2193.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The Dedmon Center",
+            "address": {
+              "city": "Radford"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401911511",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "9:40 - 4th Quarter",
+          "shortDetail": "9:40 - 4th"
+        },
+        "displayClock": "9:40",
+        "period": 4
+      }
+    },
+    {
+      "id": "401909689",
+      "date": "2026-12-03T00:00Z",
+      "name": "Marist Red Foxes at Brown Bears",
+      "shortName": "MRST @ BRWN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "225",
+              "homeAway": "home",
+              "score": "51",
+              "team": {
+                "id": "225",
+                "location": "Brown",
+                "name": "Bears",
+                "displayName": "Brown Bears",
+                "shortDisplayName": "Brown",
+                "abbreviation": "BRWN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/225.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "2368",
+              "homeAway": "away",
+              "score": "49",
+              "team": {
+                "id": "2368",
+                "location": "Marist",
+                "name": "Red Foxes",
+                "displayName": "Marist Red Foxes",
+                "shortDisplayName": "Marist",
+                "abbreviation": "MRST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2368.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Pizzitola Sports Center",
+            "address": {
+              "city": "Providence"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401909689",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "7:11 - 4th Quarter",
+          "shortDetail": "7:11 - 4th"
+        },
+        "displayClock": "7:11",
+        "period": 4
+      }
+    },
+    {
+      "id": "401906060",
+      "date": "2026-12-03T00:00Z",
+      "name": "Boston College Eagles at Indiana Hoosiers",
+      "shortName": "BC @ IU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "84",
+              "homeAway": "home",
+              "score": "63",
+              "team": {
+                "id": "84",
+                "location": "Indiana",
+                "name": "Hoosiers",
+                "displayName": "Indiana Hoosiers",
+                "shortDisplayName": "Indiana",
+                "abbreviation": "IU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/84.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-1"
+                }
+              ]
+            },
+            {
+              "id": "103",
+              "homeAway": "away",
+              "score": "47",
+              "team": {
+                "id": "103",
+                "location": "Boston College",
+                "name": "Eagles",
+                "displayName": "Boston College Eagles",
+                "shortDisplayName": "Boston College",
+                "abbreviation": "BC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/103.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "B1G+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Simon Skjodt Assembly Hall",
+            "address": {
+              "city": "Bloomington"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401906060",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "3:54 - 4th Quarter",
+          "shortDetail": "3:54 - 4th"
+        },
+        "displayClock": "3:54",
+        "period": 4
+      }
+    },
+    {
+      "id": "401915987",
+      "date": "2026-12-03T00:15Z",
+      "name": "Stanford Cardinal at Auburn Tigers",
+      "shortName": "STAN @ AUB",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2",
+              "homeAway": "home",
+              "score": "44",
+              "team": {
+                "id": "2",
+                "location": "Auburn",
+                "name": "Tigers",
+                "displayName": "Auburn Tigers",
+                "shortDisplayName": "Auburn",
+                "abbreviation": "AUB",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            },
+            {
+              "id": "24",
+              "homeAway": "away",
+              "score": "45",
+              "team": {
+                "id": "24",
+                "location": "Stanford",
+                "name": "Cardinal",
+                "displayName": "Stanford Cardinal",
+                "shortDisplayName": "Stanford",
+                "abbreviation": "STAN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/24.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "SEC Network"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Neville Arena",
+            "address": {
+              "city": "Auburn"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401915987",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "4:27 - 3rd Quarter",
+          "shortDetail": "4:27 - 3rd"
+        },
+        "displayClock": "4:27",
+        "period": 3
+      }
+    },
+    {
+      "id": "401922833",
+      "date": "2026-12-03T00:30Z",
+      "name": "Northwestern State Lady Demons at Stephen F. Austin Ladyjacks",
+      "shortName": "NWST @ SFA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2617",
+              "homeAway": "home",
+              "score": "47",
+              "team": {
+                "id": "2617",
+                "location": "Stephen F. Austin",
+                "name": "Ladyjacks",
+                "displayName": "Stephen F. Austin Ladyjacks",
+                "shortDisplayName": "SF Austin",
+                "abbreviation": "SFA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2617.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-3"
+                }
+              ]
+            },
+            {
+              "id": "2466",
+              "homeAway": "away",
+              "score": "17",
+              "team": {
+                "id": "2466",
+                "location": "Northwestern State",
+                "name": "Lady Demons",
+                "displayName": "Northwestern State Lady Demons",
+                "shortDisplayName": "N'Western St",
+                "abbreviation": "NWST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2466.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "William R. Johnson Coliseum",
+            "address": {
+              "city": "Nacogdoches"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401922833",
+      "status": {
+        "type": {
+          "name": "STATUS_HALFTIME",
+          "state": "in",
+          "completed": false,
+          "detail": "Halftime",
+          "shortDetail": "Halftime"
+        },
+        "displayClock": "0:00",
+        "period": 2
+      }
+    },
+    {
+      "id": "401918893",
+      "date": "2026-12-03T00:30Z",
+      "name": "Western Michigan Broncos at Wisconsin Badgers",
+      "shortName": "WMU @ WIS",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "275",
+              "homeAway": "home",
+              "score": "38",
+              "team": {
+                "id": "275",
+                "location": "Wisconsin",
+                "name": "Badgers",
+                "displayName": "Wisconsin Badgers",
+                "shortDisplayName": "Wisconsin",
+                "abbreviation": "WIS",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/275.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            },
+            {
+              "id": "2711",
+              "homeAway": "away",
+              "score": "26",
+              "team": {
+                "id": "2711",
+                "location": "Western Michigan",
+                "name": "Broncos",
+                "displayName": "Western Michigan Broncos",
+                "shortDisplayName": "W Michigan",
+                "abbreviation": "WMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2711.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "B1G+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Kohl Center",
+            "address": {
+              "city": "Madison"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918893",
+      "status": {
+        "type": {
+          "name": "STATUS_HALFTIME",
+          "state": "in",
+          "completed": false,
+          "detail": "Halftime",
+          "shortDetail": "Halftime"
+        },
+        "displayClock": "0:00",
+        "period": 2
+      }
+    },
+    {
+      "id": "401929331",
+      "date": "2026-12-03T01:00Z",
+      "name": "Dakota Wesleyan Tigers at South Dakota State Jackrabbits",
+      "shortName": "DWU @ SDST",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2571",
+              "homeAway": "home",
+              "score": "26",
+              "team": {
+                "id": "2571",
+                "location": "South Dakota State",
+                "name": "Jackrabbits",
+                "displayName": "South Dakota State Jackrabbits",
+                "shortDisplayName": "S Dakota St",
+                "abbreviation": "SDST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2571.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            },
+            {
+              "id": "513",
+              "homeAway": "away",
+              "score": "9",
+              "team": {
+                "id": "513",
+                "location": "Dakota Wesleyan",
+                "name": "Tigers",
+                "displayName": "Dakota Wesleyan Tigers",
+                "shortDisplayName": "Dkta Wesleyan",
+                "abbreviation": "DWU"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "Summit League Network",
+                "Midco Sports Plus"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "First Bank & Trust Arena",
+            "address": {
+              "city": "Brookings"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401929331",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:39 - 2nd Quarter",
+          "shortDetail": "8:39 - 2nd"
+        },
+        "displayClock": "8:39",
+        "period": 2
+      }
+    },
+    {
+      "id": "401928872",
+      "date": "2026-12-03T01:00Z",
+      "name": "Richmond Spiders at Loyola Chicago Ramblers",
+      "shortName": "RICH @ LUC",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2350",
+              "homeAway": "home",
+              "score": "19",
+              "team": {
+                "id": "2350",
+                "location": "Loyola Chicago",
+                "name": "Ramblers",
+                "displayName": "Loyola Chicago Ramblers",
+                "shortDisplayName": "Loyola Chicago",
+                "abbreviation": "LUC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2350.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            },
+            {
+              "id": "257",
+              "homeAway": "away",
+              "score": "11",
+              "team": {
+                "id": "257",
+                "location": "Richmond",
+                "name": "Spiders",
+                "displayName": "Richmond Spiders",
+                "shortDisplayName": "Richmond",
+                "abbreviation": "RICH",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/257.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Gentile Arena",
+            "address": {
+              "city": "Chicago"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401928872",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "6:13 - 2nd Quarter",
+          "shortDetail": "6:13 - 2nd"
+        },
+        "displayClock": "6:13",
+        "period": 2
+      }
+    },
+    {
+      "id": "401918810",
+      "date": "2026-12-03T01:00Z",
+      "name": "Texas State Bobcats at North Dakota Fighting Hawks",
+      "shortName": "TXST @ UND",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "155",
+              "homeAway": "home",
+              "score": "6",
+              "team": {
+                "id": "155",
+                "location": "North Dakota",
+                "name": "Fighting Hawks",
+                "displayName": "North Dakota Fighting Hawks",
+                "shortDisplayName": "North Dakota",
+                "abbreviation": "UND",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/155.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-4"
+                }
+              ]
+            },
+            {
+              "id": "326",
+              "homeAway": "away",
+              "score": "28",
+              "team": {
+                "id": "326",
+                "location": "Texas State",
+                "name": "Bobcats",
+                "displayName": "Texas State Bobcats",
+                "shortDisplayName": "Texas St",
+                "abbreviation": "TXST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/326.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-0"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "Summit League Network",
+                "Midco Sports Plus"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Betty Engelstad Sioux Center",
+            "address": {
+              "city": "Grand Forks"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918810",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:08 - 2nd Quarter",
+          "shortDetail": "8:08 - 2nd"
+        },
+        "displayClock": "8:08",
+        "period": 2
+      }
+    },
+    {
+      "id": "401918707",
+      "date": "2026-12-03T01:00Z",
+      "name": "Arkansas State Red Wolves at Little Rock Trojans",
+      "shortName": "ARST @ LR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2031",
+              "homeAway": "home",
+              "score": "13",
+              "team": {
+                "id": "2031",
+                "location": "Little Rock",
+                "name": "Trojans",
+                "displayName": "Little Rock Trojans",
+                "shortDisplayName": "Little Rock",
+                "abbreviation": "LR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2031.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            },
+            {
+              "id": "2032",
+              "homeAway": "away",
+              "score": "19",
+              "team": {
+                "id": "2032",
+                "location": "Arkansas State",
+                "name": "Red Wolves",
+                "displayName": "Arkansas State Red Wolves",
+                "shortDisplayName": "Arkansas St",
+                "abbreviation": "ARST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2032.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Jack Stephens Center",
+            "address": {
+              "city": "Little Rock"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918707",
+      "status": {
+        "type": {
+          "name": "STATUS_END_PERIOD",
+          "state": "in",
+          "completed": false,
+          "detail": "End of 1st Quarter",
+          "shortDetail": "End of 1st"
+        },
+        "displayClock": "0:00",
+        "period": 1
+      }
+    },
+    {
+      "id": "401917732",
+      "date": "2026-12-03T01:00Z",
+      "name": "Saint Mary's Gaels at New Mexico State Aggies",
+      "shortName": "SMC @ NMSU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "166",
+              "homeAway": "home",
+              "score": "11",
+              "team": {
+                "id": "166",
+                "location": "New Mexico State",
+                "name": "Aggies",
+                "displayName": "New Mexico State Aggies",
+                "shortDisplayName": "New Mexico St",
+                "abbreviation": "NMSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/166.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            },
+            {
+              "id": "2608",
+              "homeAway": "away",
+              "score": "8",
+              "team": {
+                "id": "2608",
+                "location": "Saint Mary's",
+                "name": "Gaels",
+                "displayName": "Saint Mary's Gaels",
+                "shortDisplayName": "Saint Mary's",
+                "abbreviation": "SMC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2608.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Pan American Center",
+            "address": {
+              "city": "Las Cruces"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401917732",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "9:20 - 2nd Quarter",
+          "shortDetail": "9:20 - 2nd"
+        },
+        "displayClock": "9:20",
+        "period": 2
+      }
+    },
+    {
+      "id": "401913837",
+      "date": "2026-12-03T01:00Z",
+      "name": "Grambling Lady Tigers at Rice Owls",
+      "shortName": "GRAM @ RICE",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "242",
+              "homeAway": "home",
+              "score": "17",
+              "team": {
+                "id": "242",
+                "location": "Rice",
+                "name": "Owls",
+                "displayName": "Rice Owls",
+                "shortDisplayName": "Rice",
+                "abbreviation": "RICE",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/242.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-0"
+                }
+              ]
+            },
+            {
+              "id": "2755",
+              "homeAway": "away",
+              "score": "16",
+              "team": {
+                "id": "2755",
+                "location": "Grambling",
+                "name": "Lady Tigers",
+                "displayName": "Grambling Lady Tigers",
+                "shortDisplayName": "Grambling",
+                "abbreviation": "GRAM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2755.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Tudor Fieldhouse",
+            "address": {
+              "city": "Houston"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913837",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:36 - 2nd Quarter",
+          "shortDetail": "8:36 - 2nd"
+        },
+        "displayClock": "8:36",
+        "period": 2
+      }
+    },
+    {
+      "id": "401911742",
+      "date": "2026-12-02T23:30Z",
+      "name": "UNLV Lady Rebels at UConn Huskies",
+      "shortName": "UNLV @ CONN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "41",
+              "homeAway": "home",
+              "winner": true,
+              "score": "91",
+              "team": {
+                "id": "41",
+                "location": "UConn",
+                "name": "Huskies",
+                "displayName": "UConn Huskies",
+                "shortDisplayName": "UConn",
+                "abbreviation": "CONN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/41.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            },
+            {
+              "id": "2439",
+              "homeAway": "away",
+              "winner": false,
+              "score": "57",
+              "team": {
+                "id": "2439",
+                "location": "UNLV",
+                "name": "Lady Rebels",
+                "displayName": "UNLV Lady Rebels",
+                "shortDisplayName": "UNLV",
+                "abbreviation": "UNLV",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2439.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "FS1"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "M&T Bank Center at Gampel Pavilion",
+            "address": {
+              "city": "Storrs"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401911742",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401927083",
+      "date": "2026-12-02T23:30Z",
+      "name": "Akron Zips at Ohio State Buckeyes",
+      "shortName": "AKR @ OSU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "194",
+              "homeAway": "home",
+              "winner": true,
+              "score": "94",
+              "team": {
+                "id": "194",
+                "location": "Ohio State",
+                "name": "Buckeyes",
+                "displayName": "Ohio State Buckeyes",
+                "shortDisplayName": "Ohio State",
+                "abbreviation": "OSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/194.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            },
+            {
+              "id": "2006",
+              "homeAway": "away",
+              "winner": false,
+              "score": "46",
+              "team": {
+                "id": "2006",
+                "location": "Akron",
+                "name": "Zips",
+                "displayName": "Akron Zips",
+                "shortDisplayName": "Akron",
+                "abbreviation": "AKR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2006.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "B1G+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Schottenstein Center",
+            "address": {
+              "city": "Columbus"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401927083",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401927991",
+      "date": "2026-12-02T16:00Z",
+      "name": "Jacksonville State Gamecocks at Mercer Bears",
+      "shortName": "JXST @ MER",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2382",
+              "homeAway": "home",
+              "winner": true,
+              "score": "54",
+              "team": {
+                "id": "2382",
+                "location": "Mercer",
+                "name": "Bears",
+                "displayName": "Mercer Bears",
+                "shortDisplayName": "Mercer",
+                "abbreviation": "MER",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2382.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            },
+            {
+              "id": "55",
+              "homeAway": "away",
+              "winner": false,
+              "score": "46",
+              "team": {
+                "id": "55",
+                "location": "Jacksonville State",
+                "name": "Gamecocks",
+                "displayName": "Jacksonville State Gamecocks",
+                "shortDisplayName": "Jax State",
+                "abbreviation": "JXST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/55.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Hawkins Arena",
+            "address": {
+              "city": "Macon"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401927991",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401927921",
+      "date": "2026-12-02T16:00Z",
+      "name": "LaGrange Panthers at Charleston Cougars",
+      "shortName": "LGC @ COFC",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "232",
+              "homeAway": "home",
+              "winner": true,
+              "score": "95",
+              "team": {
+                "id": "232",
+                "location": "Charleston",
+                "name": "Cougars",
+                "displayName": "Charleston Cougars",
+                "shortDisplayName": "Charleston",
+                "abbreviation": "COFC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/232.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            },
+            {
+              "id": "548",
+              "homeAway": "away",
+              "winner": false,
+              "score": "33",
+              "team": {
+                "id": "548",
+                "location": "LaGrange",
+                "name": "Panthers",
+                "displayName": "LaGrange Panthers",
+                "shortDisplayName": "LaGrange",
+                "abbreviation": "LGC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/548.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "FloSports"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "TD Arena",
+            "address": {
+              "city": "Charleston"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401927921",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401919704",
+      "date": "2026-12-02T16:00Z",
+      "name": "SIU Edwardsville Cougars at Indiana State Sycamores",
+      "shortName": "SIUE @ INST",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "282",
+              "homeAway": "home",
+              "winner": true,
+              "score": "80",
+              "team": {
+                "id": "282",
+                "location": "Indiana State",
+                "name": "Sycamores",
+                "displayName": "Indiana State Sycamores",
+                "shortDisplayName": "Indiana St",
+                "abbreviation": "INST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/282.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            },
+            {
+              "id": "2565",
+              "homeAway": "away",
+              "winner": false,
+              "score": "65",
+              "team": {
+                "id": "2565",
+                "location": "SIU Edwardsville",
+                "name": "Cougars",
+                "displayName": "SIU Edwardsville Cougars",
+                "shortDisplayName": "SIUE",
+                "abbreviation": "SIUE",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2565.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Hulman Center",
+            "address": {
+              "city": "Terre Haute"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401919704",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401918514",
+      "date": "2026-12-02T16:00Z",
+      "name": "Presbyterian Blue Hose at Eastern Kentucky Colonels",
+      "shortName": "PRES @ EKU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2198",
+              "homeAway": "home",
+              "winner": true,
+              "score": "63",
+              "team": {
+                "id": "2198",
+                "location": "Eastern Kentucky",
+                "name": "Colonels",
+                "displayName": "Eastern Kentucky Colonels",
+                "shortDisplayName": "E Kentucky",
+                "abbreviation": "EKU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2198.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-2"
+                }
+              ]
+            },
+            {
+              "id": "2506",
+              "homeAway": "away",
+              "winner": false,
+              "score": "51",
+              "team": {
+                "id": "2506",
+                "location": "Presbyterian",
+                "name": "Blue Hose",
+                "displayName": "Presbyterian Blue Hose",
+                "shortDisplayName": "Presbyterian",
+                "abbreviation": "PRES",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2506.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Baptist Health Arena",
+            "address": {
+              "city": "Richmond"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918514",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401916190",
+      "date": "2026-12-02T16:00Z",
+      "name": "Bellarmine Knights at Cincinnati Bearcats",
+      "shortName": "BELL @ CIN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2132",
+              "homeAway": "home",
+              "winner": true,
+              "score": "75",
+              "team": {
+                "id": "2132",
+                "location": "Cincinnati",
+                "name": "Bearcats",
+                "displayName": "Cincinnati Bearcats",
+                "shortDisplayName": "Cincinnati",
+                "abbreviation": "CIN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2132.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "91",
+              "homeAway": "away",
+              "winner": false,
+              "score": "42",
+              "team": {
+                "id": "91",
+                "location": "Bellarmine",
+                "name": "Knights",
+                "displayName": "Bellarmine Knights",
+                "shortDisplayName": "Bellarmine",
+                "abbreviation": "BELL",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/91.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Fifth Third Arena (OH)",
+            "address": {
+              "city": "Cincinnati"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401916190",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401915696",
+      "date": "2026-12-02T16:00Z",
+      "name": "Le Moyne Dolphins at Manhattan Jaspers",
+      "shortName": "LEM @ MAN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2363",
+              "homeAway": "home",
+              "winner": false,
+              "score": "54",
+              "team": {
+                "id": "2363",
+                "location": "Manhattan",
+                "name": "Jaspers",
+                "displayName": "Manhattan Jaspers",
+                "shortDisplayName": "Manhattan",
+                "abbreviation": "MAN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2363.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ]
+            },
+            {
+              "id": "2330",
+              "homeAway": "away",
+              "winner": true,
+              "score": "75",
+              "team": {
+                "id": "2330",
+                "location": "Le Moyne",
+                "name": "Dolphins",
+                "displayName": "Le Moyne Dolphins",
+                "shortDisplayName": "Le Moyne",
+                "abbreviation": "LEM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2330.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Draddy Gymnasium",
+            "address": {
+              "city": "Riverdale"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401915696",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401913906",
+      "date": "2026-12-02T16:00Z",
+      "name": "West Florida Argonauts at West Georgia Wolves",
+      "shortName": "UWF @ WGA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2698",
+              "homeAway": "home",
+              "winner": true,
+              "score": "79",
+              "team": {
+                "id": "2698",
+                "location": "West Georgia",
+                "name": "Wolves",
+                "displayName": "West Georgia Wolves",
+                "shortDisplayName": "West Georgia",
+                "abbreviation": "WGA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2698.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            },
+            {
+              "id": "2697",
+              "homeAway": "away",
+              "winner": false,
+              "score": "67",
+              "team": {
+                "id": "2697",
+                "location": "West Florida",
+                "name": "Argonauts",
+                "displayName": "West Florida Argonauts",
+                "shortDisplayName": "West Florida",
+                "abbreviation": "UWF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2697.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The Coliseum",
+            "address": {
+              "city": "Carrollton"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913906",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401927057",
+      "date": "2026-12-02T16:30Z",
+      "name": "Warren Wilson Owls at UNC Asheville Bulldogs",
+      "shortName": "WNWL @ UNCA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2427",
+              "homeAway": "home",
+              "winner": true,
+              "score": "86",
+              "team": {
+                "id": "2427",
+                "location": "UNC Asheville",
+                "name": "Bulldogs",
+                "displayName": "UNC Asheville Bulldogs",
+                "shortDisplayName": "UNC Asheville",
+                "abbreviation": "UNCA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2427.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ]
+            },
+            {
+              "id": "2684",
+              "homeAway": "away",
+              "winner": false,
+              "score": "6",
+              "team": {
+                "id": "2684",
+                "location": "Warren Wilson",
+                "name": "Owls",
+                "displayName": "Warren Wilson Owls",
+                "shortDisplayName": "Warren Wilson",
+                "abbreviation": "WNWL"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Kimmel Arena",
+            "address": {
+              "city": "Asheville"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401927057",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401911497",
+      "date": "2026-12-02T16:30Z",
+      "name": "Gardner-Webb Runnin' Bulldogs at Western Carolina Catamounts",
+      "shortName": "GWEB @ WCU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2717",
+              "homeAway": "home",
+              "winner": true,
+              "score": "76",
+              "team": {
+                "id": "2717",
+                "location": "Western Carolina",
+                "name": "Catamounts",
+                "displayName": "Western Carolina Catamounts",
+                "shortDisplayName": "W Carolina",
+                "abbreviation": "WCU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2717.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-2"
+                }
+              ]
+            },
+            {
+              "id": "2241",
+              "homeAway": "away",
+              "winner": false,
+              "score": "62",
+              "team": {
+                "id": "2241",
+                "location": "Gardner-Webb",
+                "name": "Runnin' Bulldogs",
+                "displayName": "Gardner-Webb Runnin' Bulldogs",
+                "shortDisplayName": "Gardner-Webb",
+                "abbreviation": "GWEB",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2241.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-8"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Ramsey Center",
+            "address": {
+              "city": "Cullowhee"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401911497",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401923738",
+      "date": "2026-12-02T17:00Z",
+      "name": "Oklahoma Baptist Bison at Tulsa Golden Hurricane",
+      "shortName": "OKBU @ TLSA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "202",
+              "homeAway": "home",
+              "winner": true,
+              "score": "90",
+              "team": {
+                "id": "202",
+                "location": "Tulsa",
+                "name": "Golden Hurricane",
+                "displayName": "Tulsa Golden Hurricane",
+                "shortDisplayName": "Tulsa",
+                "abbreviation": "TLSA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/202.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            },
+            {
+              "id": "319",
+              "homeAway": "away",
+              "winner": false,
+              "score": "46",
+              "team": {
+                "id": "319",
+                "location": "Oklahoma Baptist",
+                "name": "Bison",
+                "displayName": "Oklahoma Baptist Bison",
+                "shortDisplayName": "OK Baptist",
+                "abbreviation": "OKBU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/319.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Reynolds Center",
+            "address": {
+              "city": "Tulsa"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401923738",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401919670",
+      "date": "2026-12-02T17:00Z",
+      "name": "Kent State Golden Flashes at Bradley Braves",
+      "shortName": "KENT @ BRAD",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "71",
+              "homeAway": "home",
+              "winner": true,
+              "score": "63",
+              "team": {
+                "id": "71",
+                "location": "Bradley",
+                "name": "Braves",
+                "displayName": "Bradley Braves",
+                "shortDisplayName": "Bradley",
+                "abbreviation": "BRAD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/71.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "2309",
+              "homeAway": "away",
+              "winner": false,
+              "score": "57",
+              "team": {
+                "id": "2309",
+                "location": "Kent State",
+                "name": "Golden Flashes",
+                "displayName": "Kent State Golden Flashes",
+                "shortDisplayName": "Kent State",
+                "abbreviation": "KENT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2309.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Renaissance Coliseum",
+            "address": {
+              "city": "Peoria"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401919670",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401920502",
+      "date": "2026-12-02T18:00Z",
+      "name": "Regis University REGIS UNIVERSITY at Wyoming Cowgirls",
+      "shortName": "REGU @ WYO",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2751",
+              "homeAway": "home",
+              "winner": true,
+              "score": "73",
+              "team": {
+                "id": "2751",
+                "location": "Wyoming",
+                "name": "Cowgirls",
+                "displayName": "Wyoming Cowgirls",
+                "shortDisplayName": "Wyoming",
+                "abbreviation": "WYO",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2751.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "2518",
+              "homeAway": "away",
+              "winner": false,
+              "score": "34",
+              "team": {
+                "id": "2518",
+                "location": "Regis University",
+                "name": "REGIS UNIVERSITY",
+                "displayName": "Regis University REGIS UNIVERSITY",
+                "shortDisplayName": "Regis U",
+                "abbreviation": "REGU"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "MW+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Arena-Auditorium",
+            "address": {
+              "city": "Laramie"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401920502",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401917733",
+      "date": "2026-12-02T19:00Z",
+      "name": "UC Davis Aggies at Pacific Tigers",
+      "shortName": "UCD @ PAC",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "279",
+              "homeAway": "home",
+              "winner": true,
+              "score": "59",
+              "team": {
+                "id": "279",
+                "location": "Pacific",
+                "name": "Tigers",
+                "displayName": "Pacific Tigers",
+                "shortDisplayName": "Pacific",
+                "abbreviation": "PAC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/279.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "302",
+              "homeAway": "away",
+              "winner": false,
+              "score": "53",
+              "team": {
+                "id": "302",
+                "location": "UC Davis",
+                "name": "Aggies",
+                "displayName": "UC Davis Aggies",
+                "shortDisplayName": "UC Davis",
+                "abbreviation": "UCD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/302.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Alex G. Spanos Center",
+            "address": {
+              "city": "Stockton"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401917733",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401919495",
+      "date": "2026-12-02T20:00Z",
+      "name": "Binghamton Bearcats at Army Black Knights",
+      "shortName": "BING @ ARMY",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "349",
+              "homeAway": "home",
+              "winner": true,
+              "score": "62",
+              "team": {
+                "id": "349",
+                "location": "Army",
+                "name": "Black Knights",
+                "displayName": "Army Black Knights",
+                "shortDisplayName": "Army",
+                "abbreviation": "ARMY",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/349.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            },
+            {
+              "id": "2066",
+              "homeAway": "away",
+              "winner": false,
+              "score": "53",
+              "team": {
+                "id": "2066",
+                "location": "Binghamton",
+                "name": "Bearcats",
+                "displayName": "Binghamton Bearcats",
+                "shortDisplayName": "Binghamton",
+                "abbreviation": "BING",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2066.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "Patriot League TV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Christl Arena",
+            "address": {
+              "city": "West Point"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401919495",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401913890",
+      "date": "2026-12-02T21:00Z",
+      "name": "Queens University Royals at South Carolina Upstate Spartans",
+      "shortName": "QUC @ UPST",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2908",
+              "homeAway": "home",
+              "winner": true,
+              "score": "70",
+              "team": {
+                "id": "2908",
+                "location": "South Carolina Upstate",
+                "name": "Spartans",
+                "displayName": "South Carolina Upstate Spartans",
+                "shortDisplayName": "SC Upstate",
+                "abbreviation": "UPST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2908.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-3"
+                }
+              ]
+            },
+            {
+              "id": "2511",
+              "homeAway": "away",
+              "winner": false,
+              "score": "53",
+              "team": {
+                "id": "2511",
+                "location": "Queens University",
+                "name": "Royals",
+                "displayName": "Queens University Royals",
+                "shortDisplayName": "Queens",
+                "abbreviation": "QUC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2511.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "G.B. Hodge Center",
+            "address": {
+              "city": "Spartanburg"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913890",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401913792",
+      "date": "2026-12-02T21:30Z",
+      "name": "Monmouth Hawks at NJIT Highlanders",
+      "shortName": "MONM @ NJIT",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2885",
+              "homeAway": "home",
+              "winner": false,
+              "score": "47",
+              "team": {
+                "id": "2885",
+                "location": "NJIT",
+                "name": "Highlanders",
+                "displayName": "NJIT Highlanders",
+                "shortDisplayName": "NJIT",
+                "abbreviation": "NJIT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2885.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            },
+            {
+              "id": "2405",
+              "homeAway": "away",
+              "winner": true,
+              "score": "59",
+              "team": {
+                "id": "2405",
+                "location": "Monmouth",
+                "name": "Hawks",
+                "displayName": "Monmouth Hawks",
+                "shortDisplayName": "Monmouth",
+                "abbreviation": "MONM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2405.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Joel & Diane Bloom Wellness and Events Center",
+            "address": {
+              "city": "Newark"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913792",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401926027",
+      "date": "2026-12-02T22:00Z",
+      "name": "Kennesaw State Owls at Charlotte 49ers",
+      "shortName": "KENN @ CLT",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2429",
+              "homeAway": "home",
+              "winner": true,
+              "score": "59",
+              "team": {
+                "id": "2429",
+                "location": "Charlotte",
+                "name": "49ers",
+                "displayName": "Charlotte 49ers",
+                "shortDisplayName": "Charlotte",
+                "abbreviation": "CLT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2429.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            },
+            {
+              "id": "338",
+              "homeAway": "away",
+              "winner": false,
+              "score": "43",
+              "team": {
+                "id": "338",
+                "location": "Kennesaw State",
+                "name": "Owls",
+                "displayName": "Kennesaw State Owls",
+                "shortDisplayName": "Kennesaw St",
+                "abbreviation": "KENN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/338.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Halton Arena",
+            "address": {
+              "city": "Charlotte"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401926027",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401906896",
+      "date": "2026-12-02T22:00Z",
+      "name": "Miami Hurricanes at Florida Gators",
+      "shortName": "MIA @ FLA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "57",
+              "homeAway": "home",
+              "winner": false,
+              "score": "44",
+              "team": {
+                "id": "57",
+                "location": "Florida",
+                "name": "Gators",
+                "displayName": "Florida Gators",
+                "shortDisplayName": "Florida",
+                "abbreviation": "FLA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/57.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "2390",
+              "homeAway": "away",
+              "winner": true,
+              "score": "81",
+              "team": {
+                "id": "2390",
+                "location": "Miami",
+                "name": "Hurricanes",
+                "displayName": "Miami Hurricanes",
+                "shortDisplayName": "Miami",
+                "abbreviation": "MIA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2390.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPNU"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Tower Hill Arena",
+            "address": {
+              "city": "Gainesville"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401906896",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401918672",
+      "date": "2026-12-02T22:15Z",
+      "name": "Louisiana Ragin' Cajuns at Morehead State Eagles",
+      "shortName": "UL @ MORE",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2413",
+              "homeAway": "home",
+              "winner": false,
+              "score": "59",
+              "team": {
+                "id": "2413",
+                "location": "Morehead State",
+                "name": "Eagles",
+                "displayName": "Morehead State Eagles",
+                "shortDisplayName": "Morehead St",
+                "abbreviation": "MORE",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2413.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-9"
+                }
+              ]
+            },
+            {
+              "id": "309",
+              "homeAway": "away",
+              "winner": true,
+              "score": "66",
+              "team": {
+                "id": "309",
+                "location": "Louisiana",
+                "name": "Ragin' Cajuns",
+                "displayName": "Louisiana Ragin' Cajuns",
+                "shortDisplayName": "Louisiana",
+                "abbreviation": "UL",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/309.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Ellis T. Johnson Arena",
+            "address": {
+              "city": "Morehead"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918672",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401928873",
+      "date": "2026-12-02T23:00Z",
+      "name": "Saint Louis Billikens at St. Bonaventure Bonnies",
+      "shortName": "SLU @ SBU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "179",
+              "homeAway": "home",
+              "winner": false,
+              "score": "65",
+              "team": {
+                "id": "179",
+                "location": "St. Bonaventure",
+                "name": "Bonnies",
+                "displayName": "St. Bonaventure Bonnies",
+                "shortDisplayName": "St Bonaventure",
+                "abbreviation": "SBU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/179.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-3"
+                }
+              ]
+            },
+            {
+              "id": "139",
+              "homeAway": "away",
+              "winner": true,
+              "score": "72",
+              "team": {
+                "id": "139",
+                "location": "Saint Louis",
+                "name": "Billikens",
+                "displayName": "Saint Louis Billikens",
+                "shortDisplayName": "Saint Louis",
+                "abbreviation": "SLU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/139.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Reilly Center",
+            "address": {
+              "city": "Saint Bonaventure"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401928873",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401928870",
+      "date": "2026-12-02T23:00Z",
+      "name": "Duquesne Dukes at George Washington Revolutionaries",
+      "shortName": "DUQ @ GW",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "45",
+              "homeAway": "home",
+              "winner": false,
+              "score": "92",
+              "team": {
+                "id": "45",
+                "location": "George Washington",
+                "name": "Revolutionaries",
+                "displayName": "George Washington Revolutionaries",
+                "shortDisplayName": "G Washington",
+                "abbreviation": "GW",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/45.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "2184",
+              "homeAway": "away",
+              "winner": true,
+              "score": "95",
+              "team": {
+                "id": "2184",
+                "location": "Duquesne",
+                "name": "Dukes",
+                "displayName": "Duquesne Dukes",
+                "shortDisplayName": "Duquesne",
+                "abbreviation": "DUQ",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2184.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Charles E. Smith Center",
+            "address": {
+              "city": "Washington"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401928870",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final/OT",
+          "shortDetail": "Final/OT"
+        },
+        "displayClock": "0:00",
+        "period": 5
+      }
+    },
+    {
+      "id": "401928869",
+      "date": "2026-12-02T23:00Z",
+      "name": "Dayton Flyers at VCU Rams",
+      "shortName": "DAY @ VCU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2670",
+              "homeAway": "home",
+              "winner": true,
+              "score": "71",
+              "team": {
+                "id": "2670",
+                "location": "VCU",
+                "name": "Rams",
+                "displayName": "VCU Rams",
+                "shortDisplayName": "VCU",
+                "abbreviation": "VCU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2670.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "2168",
+              "homeAway": "away",
+              "winner": false,
+              "score": "65",
+              "team": {
+                "id": "2168",
+                "location": "Dayton",
+                "name": "Flyers",
+                "displayName": "Dayton Flyers",
+                "shortDisplayName": "Dayton",
+                "abbreviation": "DAY",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2168.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Siegel Center",
+            "address": {
+              "city": "Richmond"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401928869",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401928868",
+      "date": "2026-12-02T23:00Z",
+      "name": "Davidson Wildcats at Fordham Rams",
+      "shortName": "DAV @ FOR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2230",
+              "homeAway": "home",
+              "winner": false,
+              "score": "41",
+              "team": {
+                "id": "2230",
+                "location": "Fordham",
+                "name": "Rams",
+                "displayName": "Fordham Rams",
+                "shortDisplayName": "Fordham",
+                "abbreviation": "FOR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2230.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            },
+            {
+              "id": "2166",
+              "homeAway": "away",
+              "winner": true,
+              "score": "52",
+              "team": {
+                "id": "2166",
+                "location": "Davidson",
+                "name": "Wildcats",
+                "displayName": "Davidson Wildcats",
+                "shortDisplayName": "Davidson",
+                "abbreviation": "DAV",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2166.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Rose Hill Gym",
+            "address": {
+              "city": "Bronx"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401928868",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401927518",
+      "date": "2026-12-02T23:00Z",
+      "name": "West Alabama Tigers at Southern Miss Lady Eagles",
+      "shortName": "UWA @ USM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2572",
+              "homeAway": "home",
+              "winner": true,
+              "score": "92",
+              "team": {
+                "id": "2572",
+                "location": "Southern Miss",
+                "name": "Lady Eagles",
+                "displayName": "Southern Miss Lady Eagles",
+                "shortDisplayName": "Southern Miss",
+                "abbreviation": "USM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2572.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-2"
+                }
+              ]
+            },
+            {
+              "id": "2695",
+              "homeAway": "away",
+              "winner": false,
+              "score": "57",
+              "team": {
+                "id": "2695",
+                "location": "West Alabama",
+                "name": "Tigers",
+                "displayName": "West Alabama Tigers",
+                "shortDisplayName": "West Alabama",
+                "abbreviation": "UWA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2695.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Reed Green Coliseum",
+            "address": {
+              "city": "Hattiesburg"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401927518",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401927031",
+      "date": "2026-12-02T23:00Z",
+      "name": "Wofford Terriers at Charleston Southern Buccaneers",
+      "shortName": "WOF @ CHSO",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2127",
+              "homeAway": "home",
+              "winner": false,
+              "score": "50",
+              "team": {
+                "id": "2127",
+                "location": "Charleston Southern",
+                "name": "Buccaneers",
+                "displayName": "Charleston Southern Buccaneers",
+                "shortDisplayName": "Charleston So",
+                "abbreviation": "CHSO",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2127.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-9"
+                }
+              ]
+            },
+            {
+              "id": "2747",
+              "homeAway": "away",
+              "winner": true,
+              "score": "71",
+              "team": {
+                "id": "2747",
+                "location": "Wofford",
+                "name": "Terriers",
+                "displayName": "Wofford Terriers",
+                "shortDisplayName": "Wofford",
+                "abbreviation": "WOF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2747.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Buccaneer Fieldhouse",
+            "address": {
+              "city": "Charleston"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401927031",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401926002",
+      "date": "2026-12-02T23:00Z",
+      "name": "Stony Brook Seawolves at Vermont Catamounts",
+      "shortName": "STBK @ UVM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "261",
+              "homeAway": "home",
+              "winner": false,
+              "score": "56",
+              "team": {
+                "id": "261",
+                "location": "Vermont",
+                "name": "Catamounts",
+                "displayName": "Vermont Catamounts",
+                "shortDisplayName": "Vermont",
+                "abbreviation": "UVM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/261.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-4"
+                }
+              ]
+            },
+            {
+              "id": "2619",
+              "homeAway": "away",
+              "winner": true,
+              "score": "69",
+              "team": {
+                "id": "2619",
+                "location": "Stony Brook",
+                "name": "Seawolves",
+                "displayName": "Stony Brook Seawolves",
+                "shortDisplayName": "Stony Brook",
+                "abbreviation": "STBK",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2619.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Patrick Gymnasium",
+            "address": {
+              "city": "Burlington"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401926002",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401919900",
+      "date": "2026-12-02T23:00Z",
+      "name": "Fairleigh Dickinson Knights at Lafayette Leopards",
+      "shortName": "FDU @ LAF",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "322",
+              "homeAway": "home",
+              "winner": false,
+              "score": "50",
+              "team": {
+                "id": "322",
+                "location": "Lafayette",
+                "name": "Leopards",
+                "displayName": "Lafayette Leopards",
+                "shortDisplayName": "Lafayette",
+                "abbreviation": "LAF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/322.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-7"
+                }
+              ]
+            },
+            {
+              "id": "161",
+              "homeAway": "away",
+              "winner": true,
+              "score": "54",
+              "team": {
+                "id": "161",
+                "location": "Fairleigh Dickinson",
+                "name": "Knights",
+                "displayName": "Fairleigh Dickinson Knights",
+                "shortDisplayName": "FDU",
+                "abbreviation": "FDU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/161.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Kirby Sports Center",
+            "address": {
+              "city": "Easton"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401919900",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final/OT",
+          "shortDetail": "Final/OT"
+        },
+        "displayClock": "0:00",
+        "period": 5
+      }
+    },
+    {
+      "id": "401919556",
+      "date": "2026-12-02T23:00Z",
+      "name": "Mercyhurst Lakers at Colgate Raiders",
+      "shortName": "MERC @ COLG",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2142",
+              "homeAway": "home",
+              "winner": true,
+              "score": "68",
+              "team": {
+                "id": "2142",
+                "location": "Colgate",
+                "name": "Raiders",
+                "displayName": "Colgate Raiders",
+                "shortDisplayName": "Colgate",
+                "abbreviation": "COLG",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2142.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            },
+            {
+              "id": "2385",
+              "homeAway": "away",
+              "winner": false,
+              "score": "55",
+              "team": {
+                "id": "2385",
+                "location": "Mercyhurst",
+                "name": "Lakers",
+                "displayName": "Mercyhurst Lakers",
+                "shortDisplayName": "Mercyhurst",
+                "abbreviation": "MERC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2385.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Cotterell Court",
+            "address": {
+              "city": "Hamilton"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401919556",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401919411",
+      "date": "2026-12-02T23:00Z",
+      "name": "Long Island University Sharks at Rider Broncs",
+      "shortName": "LIU @ RID",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2520",
+              "homeAway": "home",
+              "winner": false,
+              "score": "53",
+              "team": {
+                "id": "2520",
+                "location": "Rider",
+                "name": "Broncs",
+                "displayName": "Rider Broncs",
+                "shortDisplayName": "Rider",
+                "abbreviation": "RID",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2520.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-5"
+                }
+              ]
+            },
+            {
+              "id": "112358",
+              "homeAway": "away",
+              "winner": true,
+              "score": "67",
+              "team": {
+                "id": "112358",
+                "location": "Long Island University",
+                "name": "Sharks",
+                "displayName": "Long Island University Sharks",
+                "shortDisplayName": "Long Island",
+                "abbreviation": "LIU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/112358.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Canastra Hammer Arena",
+            "address": {
+              "city": "Lawrenceville"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401919411",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401918679",
+      "date": "2026-12-02T23:00Z",
+      "name": "James Madison Dukes at Penn State Lady Lions",
+      "shortName": "JMU @ PSU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "213",
+              "homeAway": "home",
+              "winner": false,
+              "score": "58",
+              "team": {
+                "id": "213",
+                "location": "Penn State",
+                "name": "Lady Lions",
+                "displayName": "Penn State Lady Lions",
+                "shortDisplayName": "Penn State",
+                "abbreviation": "PSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/213.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-8"
+                }
+              ]
+            },
+            {
+              "id": "256",
+              "homeAway": "away",
+              "winner": true,
+              "score": "80",
+              "team": {
+                "id": "256",
+                "location": "James Madison",
+                "name": "Dukes",
+                "displayName": "James Madison Dukes",
+                "shortDisplayName": "James Madison",
+                "abbreviation": "JMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/256.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "B1G+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Rec Hall",
+            "address": {
+              "city": "University Park"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918679",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401915598",
+      "date": "2026-12-02T23:00Z",
+      "name": "Buffalo Bulls at Canisius Golden Griffins",
+      "shortName": "BUF @ CAN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2099",
+              "homeAway": "home",
+              "winner": true,
+              "score": "76",
+              "team": {
+                "id": "2099",
+                "location": "Canisius",
+                "name": "Golden Griffins",
+                "displayName": "Canisius Golden Griffins",
+                "shortDisplayName": "Canisius",
+                "abbreviation": "CAN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2099.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "2084",
+              "homeAway": "away",
+              "winner": false,
+              "score": "65",
+              "team": {
+                "id": "2084",
+                "location": "Buffalo",
+                "name": "Bulls",
+                "displayName": "Buffalo Bulls",
+                "shortDisplayName": "Buffalo",
+                "abbreviation": "BUF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2084.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Koessler Athletic Center",
+            "address": {
+              "city": "Buffalo"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401915598",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401914496",
+      "date": "2026-12-02T23:00Z",
+      "name": "Cornell Big Red at Niagara Purple Eagles",
+      "shortName": "COR @ NIA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "315",
+              "homeAway": "home",
+              "winner": false,
+              "score": "48",
+              "team": {
+                "id": "315",
+                "location": "Niagara",
+                "name": "Purple Eagles",
+                "displayName": "Niagara Purple Eagles",
+                "shortDisplayName": "Niagara",
+                "abbreviation": "NIA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/315.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-8"
+                }
+              ]
+            },
+            {
+              "id": "172",
+              "homeAway": "away",
+              "winner": true,
+              "score": "54",
+              "team": {
+                "id": "172",
+                "location": "Cornell",
+                "name": "Big Red",
+                "displayName": "Cornell Big Red",
+                "shortDisplayName": "Cornell",
+                "abbreviation": "COR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/172.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Gallagher Center",
+            "address": {
+              "city": "Niagara Falls"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401914496",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401913826",
+      "date": "2026-12-02T23:00Z",
+      "name": "East Carolina Pirates at Coastal Carolina Chanticleers",
+      "shortName": "ECU @ CCU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "324",
+              "homeAway": "home",
+              "winner": true,
+              "score": "73",
+              "team": {
+                "id": "324",
+                "location": "Coastal Carolina",
+                "name": "Chanticleers",
+                "displayName": "Coastal Carolina Chanticleers",
+                "shortDisplayName": "Coastal",
+                "abbreviation": "CCU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/324.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            },
+            {
+              "id": "151",
+              "homeAway": "away",
+              "winner": false,
+              "score": "59",
+              "team": {
+                "id": "151",
+                "location": "East Carolina",
+                "name": "Pirates",
+                "displayName": "East Carolina Pirates",
+                "shortDisplayName": "East Carolina",
+                "abbreviation": "ECU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/151.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The HTC Center",
+            "address": {
+              "city": "Conway"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913826",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401913817",
+      "date": "2026-12-02T23:00Z",
+      "name": "Boston University Terriers at UMass Lowell River Hawks",
+      "shortName": "BU @ UML",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2349",
+              "homeAway": "home",
+              "winner": true,
+              "score": "63",
+              "team": {
+                "id": "2349",
+                "location": "UMass Lowell",
+                "name": "River Hawks",
+                "displayName": "UMass Lowell River Hawks",
+                "shortDisplayName": "UMass Lowell",
+                "abbreviation": "UML",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2349.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "104",
+              "homeAway": "away",
+              "winner": false,
+              "score": "52",
+              "team": {
+                "id": "104",
+                "location": "Boston University",
+                "name": "Terriers",
+                "displayName": "Boston University Terriers",
+                "shortDisplayName": "Boston U",
+                "abbreviation": "BU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/104.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "Patriot League TV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Kennedy Family Athletic Complex",
+            "address": {
+              "city": "Lowell"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401913817",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "completed": true,
+          "detail": "Final",
+          "shortDetail": "Final"
+        },
+        "displayClock": "0:00",
+        "period": 4
+      }
+    },
+    {
+      "id": "401917736",
+      "date": "2026-12-03T02:00Z",
+      "name": "Fresno State Bulldogs at San Diego Toreros",
+      "shortName": "FRES @ USD",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "301",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "301",
+                "location": "San Diego",
+                "name": "Toreros",
+                "displayName": "San Diego Toreros",
+                "shortDisplayName": "San Diego",
+                "abbreviation": "USD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/301.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-3"
+                }
+              ]
+            },
+            {
+              "id": "278",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "278",
+                "location": "Fresno State",
+                "name": "Bulldogs",
+                "displayName": "Fresno State Bulldogs",
+                "shortDisplayName": "Fresno St",
+                "abbreviation": "FRES",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/278.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Jenny Craig Pavilion",
+            "address": {
+              "city": "San Diego"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401917736",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 9:00 PM EST",
+          "shortDetail": "12/2 - 9:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917735",
+      "date": "2026-12-03T02:00Z",
+      "name": "South Carolina State Lady Bulldogs at Portland Pilots",
+      "shortName": "SCST @ PORT",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2501",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2501",
+                "location": "Portland",
+                "name": "Pilots",
+                "displayName": "Portland Pilots",
+                "shortDisplayName": "Portland",
+                "abbreviation": "PORT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2501.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            },
+            {
+              "id": "2569",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2569",
+                "location": "South Carolina State",
+                "name": "Lady Bulldogs",
+                "displayName": "South Carolina State Lady Bulldogs",
+                "shortDisplayName": "SC State",
+                "abbreviation": "SCST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2569.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Chiles Center",
+            "address": {
+              "city": "Portland"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401917735",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 9:00 PM EST",
+          "shortDetail": "12/2 - 9:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917734",
+      "date": "2026-12-03T02:00Z",
+      "name": "Loyola Marymount Lions at New Mexico Lobos",
+      "shortName": "LMU @ UNM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "167",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "167",
+                "location": "New Mexico",
+                "name": "Lobos",
+                "displayName": "New Mexico Lobos",
+                "shortDisplayName": "New Mexico",
+                "abbreviation": "UNM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/167.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-4"
+                }
+              ]
+            },
+            {
+              "id": "2351",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2351",
+                "location": "Loyola Marymount",
+                "name": "Lions",
+                "displayName": "Loyola Marymount Lions",
+                "shortDisplayName": "LMU",
+                "abbreviation": "LMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2351.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "MW+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The Pit",
+            "address": {
+              "city": "Albuquerque"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401917734",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 9:00 PM EST",
+          "shortDetail": "12/2 - 9:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401906084",
+      "date": "2026-12-03T02:15Z",
+      "name": "Louisville Cardinals at Texas Longhorns",
+      "shortName": "LOU @ TEX",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "251",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "251",
+                "location": "Texas",
+                "name": "Longhorns",
+                "displayName": "Texas Longhorns",
+                "shortDisplayName": "Texas",
+                "abbreviation": "TEX",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/251.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-0"
+                }
+              ]
+            },
+            {
+              "id": "97",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "97",
+                "location": "Louisville",
+                "name": "Cardinals",
+                "displayName": "Louisville Cardinals",
+                "shortDisplayName": "Louisville",
+                "abbreviation": "LOU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/97.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-0"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN2"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Moody Center",
+            "address": {
+              "city": "Austin"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "DraftKings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ],
+                "displayName": "DraftKings"
+              },
+              "details": "TEX -8.5",
+              "overUnder": 139.5,
+              "spread": -8.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-8.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129517%3Foutcomes%3D0HC87523005N850_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "womens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401906084,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:TEX-8.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-9.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+8.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129517%3Foutcomes%3D0HC87523005P850_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "womens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401906084,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:LOU+8.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+9.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-410",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draftkings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129517%3Foutcomes%3D0ML87523005_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "womens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401906084,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-470"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+320",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draftkings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129517%3Foutcomes%3D0ML87523005_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "womens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401906084,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+360"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "97",
+                  "uid": "s:40~l:54~t:97",
+                  "abbreviation": "LOU",
+                  "name": "Cardinals",
+                  "displayName": "Louisville Cardinals",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/97.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "251",
+                  "uid": "s:40~l:54~t:251",
+                  "abbreviation": "TEX",
+                  "name": "Longhorns",
+                  "displayName": "Texas Longhorns",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/251.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:54~e:401906084",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 9:15 PM EST",
+          "shortDetail": "12/2 - 9:15 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401912983",
+      "date": "2026-12-03T02:15Z",
+      "name": "Georgia Lady Bulldogs at SMU Mustangs",
+      "shortName": "UGA @ SMU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2567",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2567",
+                "location": "SMU",
+                "name": "Mustangs",
+                "displayName": "SMU Mustangs",
+                "shortDisplayName": "SMU",
+                "abbreviation": "SMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2567.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-2"
+                }
+              ]
+            },
+            {
+              "id": "61",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "61",
+                "location": "Georgia",
+                "name": "Lady Bulldogs",
+                "displayName": "Georgia Lady Bulldogs",
+                "shortDisplayName": "Georgia",
+                "abbreviation": "UGA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/61.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ACC Network"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Moody Coliseum (Dallas)",
+            "address": {
+              "city": "Dallas"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "DraftKings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UGA -6.5",
+              "overUnder": 126.5,
+              "spread": 6.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+6.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35131017%3Foutcomes%3D0HC87527141P650_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "womens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401912983,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:SMU+6.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+6.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-6.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35131017%3Foutcomes%3D0HC87527141N650_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "womens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401912983,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UGA-6.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-6.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "+210",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draftkings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35131017%3Foutcomes%3D0ML87527141_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "womens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401912983,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+210"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-258",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draftkings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35131017%3Foutcomes%3D0ML87527141_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "womens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401912983,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-258"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "61",
+                  "uid": "s:40~l:54~t:61",
+                  "abbreviation": "UGA",
+                  "name": "Lady Bulldogs",
+                  "displayName": "Georgia Lady Bulldogs",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/61.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2567",
+                  "uid": "s:40~l:54~t:2567",
+                  "abbreviation": "SMU",
+                  "name": "Mustangs",
+                  "displayName": "SMU Mustangs",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2567.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:54~e:401912983",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 9:15 PM EST",
+          "shortDetail": "12/2 - 9:15 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401923191",
+      "date": "2026-12-03T03:00Z",
+      "name": "Pepperdine Waves at San José State Spartans",
+      "shortName": "PEPP @ SJSU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "23",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "23",
+                "location": "San José State",
+                "name": "Spartans",
+                "displayName": "San José State Spartans",
+                "shortDisplayName": "San José St",
+                "abbreviation": "SJSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/23.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-4"
+                }
+              ]
+            },
+            {
+              "id": "2492",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2492",
+                "location": "Pepperdine",
+                "name": "Waves",
+                "displayName": "Pepperdine Waves",
+                "shortDisplayName": "Pepperdine",
+                "abbreviation": "PEPP",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2492.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "MW+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Provident Credit Union Event Center",
+            "address": {
+              "city": "San Jose"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401923191",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 10:00 PM EST",
+          "shortDetail": "12/2 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401918906",
+      "date": "2026-12-03T03:00Z",
+      "name": "Southern Jaguars at Oregon Ducks",
+      "shortName": "SOU @ ORE",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2483",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2483",
+                "location": "Oregon",
+                "name": "Ducks",
+                "displayName": "Oregon Ducks",
+                "shortDisplayName": "Oregon",
+                "abbreviation": "ORE",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2483.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-2"
+                }
+              ]
+            },
+            {
+              "id": "2582",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2582",
+                "location": "Southern",
+                "name": "Jaguars",
+                "displayName": "Southern Jaguars",
+                "shortDisplayName": "Southern",
+                "abbreviation": "SOU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2582.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "B1G+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Matthew Knight Arena",
+            "address": {
+              "city": "Eugene"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:54~e:401918906",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 10:00 PM EST",
+          "shortDetail": "12/2 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    }
+  ]
+}

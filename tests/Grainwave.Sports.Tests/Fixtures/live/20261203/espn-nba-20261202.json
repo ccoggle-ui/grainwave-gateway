@@ -1,0 +1,1259 @@
+{
+  "capturedUtc": "2026-12-03T01:31:53.0698532Z",
+  "league": "nba",
+  "espnPath": "basketball/nba",
+  "scoreboardDate": "20261202",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401910076",
+      "date": "2026-12-03T00:00Z",
+      "name": "Memphis Grizzlies at Detroit Pistons",
+      "shortName": "MEM @ DET",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "8",
+              "homeAway": "home",
+              "score": "44",
+              "team": {
+                "id": "8",
+                "location": "Detroit",
+                "name": "Pistons",
+                "displayName": "Detroit Pistons",
+                "shortDisplayName": "Pistons",
+                "abbreviation": "DET",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/det.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "13-7"
+                }
+              ]
+            },
+            {
+              "id": "29",
+              "homeAway": "away",
+              "score": "50",
+              "team": {
+                "id": "29",
+                "location": "Memphis",
+                "name": "Grizzlies",
+                "displayName": "Memphis Grizzlies",
+                "shortDisplayName": "Grizzlies",
+                "abbreviation": "MEM",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mem.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "15-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "DAZN MEM"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Little Caesars Arena",
+            "address": {
+              "city": "Detroit"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910076",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "8:35 - 3rd Quarter",
+          "shortDetail": "8:35 - 3rd"
+        },
+        "displayClock": "8:35",
+        "period": 3
+      }
+    },
+    {
+      "id": "401910077",
+      "date": "2026-12-03T00:00Z",
+      "name": "Denver Nuggets at Philadelphia 76ers",
+      "shortName": "DEN @ PHI",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "20",
+              "homeAway": "home",
+              "score": "88",
+              "team": {
+                "id": "20",
+                "location": "Philadelphia",
+                "name": "76ers",
+                "displayName": "Philadelphia 76ers",
+                "shortDisplayName": "76ers",
+                "abbreviation": "PHI",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phi.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "17-5"
+                }
+              ]
+            },
+            {
+              "id": "7",
+              "homeAway": "away",
+              "score": "64",
+              "team": {
+                "id": "7",
+                "location": "Denver",
+                "name": "Nuggets",
+                "displayName": "Denver Nuggets",
+                "shortDisplayName": "Nuggets",
+                "abbreviation": "DEN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/den.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-8"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NBA TV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Xfinity Mobile Arena",
+            "address": {
+              "city": "Philadelphia"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910077",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "6:31 - 3rd Quarter",
+          "shortDetail": "6:31 - 3rd"
+        },
+        "displayClock": "6:31",
+        "period": 3
+      }
+    },
+    {
+      "id": "401910078",
+      "date": "2026-12-03T00:30Z",
+      "name": "Charlotte Hornets at Boston Celtics",
+      "shortName": "CHA @ BOS",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2",
+              "homeAway": "home",
+              "score": "41",
+              "team": {
+                "id": "2",
+                "location": "Boston",
+                "name": "Celtics",
+                "displayName": "Boston Celtics",
+                "shortDisplayName": "Celtics",
+                "abbreviation": "BOS",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "13-8"
+                }
+              ]
+            },
+            {
+              "id": "30",
+              "homeAway": "away",
+              "score": "39",
+              "team": {
+                "id": "30",
+                "location": "Charlotte",
+                "name": "Hornets",
+                "displayName": "Charlotte Hornets",
+                "shortDisplayName": "Hornets",
+                "abbreviation": "CHA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/cha.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-14"
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "TD Garden",
+            "address": {
+              "city": "Boston"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910078",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "4:35 - 2nd Quarter",
+          "shortDetail": "4:35 - 2nd"
+        },
+        "displayClock": "4:35",
+        "period": 2
+      }
+    },
+    {
+      "id": "401910079",
+      "date": "2026-12-03T01:00Z",
+      "name": "Orlando Magic at Dallas Mavericks",
+      "shortName": "ORL @ DAL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "6",
+              "homeAway": "home",
+              "score": "20",
+              "team": {
+                "id": "6",
+                "location": "Dallas",
+                "name": "Mavericks",
+                "displayName": "Dallas Mavericks",
+                "shortDisplayName": "Mavericks",
+                "abbreviation": "DAL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/dal.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-8"
+                }
+              ]
+            },
+            {
+              "id": "19",
+              "homeAway": "away",
+              "score": "14",
+              "team": {
+                "id": "19",
+                "location": "Orlando",
+                "name": "Magic",
+                "displayName": "Orlando Magic",
+                "shortDisplayName": "Magic",
+                "abbreviation": "ORL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/orl.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-10"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "KFAA-TV",
+                "MavsTV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "American Airlines Center",
+            "address": {
+              "city": "Dallas"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910079",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "2:46 - 1st Quarter",
+          "shortDetail": "2:46 - 1st"
+        },
+        "displayClock": "2:46",
+        "period": 1
+      }
+    },
+    {
+      "id": "401910080",
+      "date": "2026-12-03T01:00Z",
+      "name": "New York Knicks at Milwaukee Bucks",
+      "shortName": "NY @ MIL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "15",
+              "homeAway": "home",
+              "score": "17",
+              "team": {
+                "id": "15",
+                "location": "Milwaukee",
+                "name": "Bucks",
+                "displayName": "Milwaukee Bucks",
+                "shortDisplayName": "Bucks",
+                "abbreviation": "MIL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/mil.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-18"
+                }
+              ]
+            },
+            {
+              "id": "18",
+              "homeAway": "away",
+              "score": "25",
+              "team": {
+                "id": "18",
+                "location": "New York",
+                "name": "Knicks",
+                "displayName": "New York Knicks",
+                "shortDisplayName": "Knicks",
+                "abbreviation": "NY",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ny.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-9"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "MyMi",
+                "Bucks App"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Fiserv Forum",
+            "address": {
+              "city": "Milwaukee"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910080",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "3:06 - 1st Quarter",
+          "shortDetail": "3:06 - 1st"
+        },
+        "displayClock": "3:06",
+        "period": 1
+      }
+    },
+    {
+      "id": "401910081",
+      "date": "2026-12-03T01:00Z",
+      "name": "Los Angeles Lakers at New Orleans Pelicans",
+      "shortName": "LAL @ NO",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "3",
+              "homeAway": "home",
+              "score": "24",
+              "team": {
+                "id": "3",
+                "location": "New Orleans",
+                "name": "Pelicans",
+                "displayName": "New Orleans Pelicans",
+                "shortDisplayName": "Pelicans",
+                "abbreviation": "NO",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/no.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-15"
+                }
+              ]
+            },
+            {
+              "id": "13",
+              "homeAway": "away",
+              "score": "18",
+              "team": {
+                "id": "13",
+                "location": "Los Angeles",
+                "name": "Lakers",
+                "displayName": "Los Angeles Lakers",
+                "shortDisplayName": "Lakers",
+                "abbreviation": "LAL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lal.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "16-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "away",
+              "names": [
+                "Spectrum Sports Net",
+                "Spectrum Sports Net +"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "GCSEN",
+                "Pelicans.com"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Smoothie King Center",
+            "address": {
+              "city": "New Orleans"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910081",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "3:27 - 1st Quarter",
+          "shortDetail": "3:27 - 1st"
+        },
+        "displayClock": "3:27",
+        "period": 1
+      }
+    },
+    {
+      "id": "401910082",
+      "date": "2026-12-03T01:00Z",
+      "name": "Brooklyn Nets at Oklahoma City Thunder",
+      "shortName": "BKN @ OKC",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "25",
+              "homeAway": "home",
+              "score": "18",
+              "team": {
+                "id": "25",
+                "location": "Oklahoma City",
+                "name": "Thunder",
+                "displayName": "Oklahoma City Thunder",
+                "shortDisplayName": "Thunder",
+                "abbreviation": "OKC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/okc.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-10"
+                }
+              ]
+            },
+            {
+              "id": "17",
+              "homeAway": "away",
+              "score": "15",
+              "team": {
+                "id": "17",
+                "location": "Brooklyn",
+                "name": "Nets",
+                "displayName": "Brooklyn Nets",
+                "shortDisplayName": "Nets",
+                "abbreviation": "BKN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bkn.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-15"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "KSBI",
+                "Thunder App"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "DAZN (YES)"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Paycom Center",
+            "address": {
+              "city": "Oklahoma City"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910082",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "3:30 - 1st Quarter",
+          "shortDetail": "3:30 - 1st"
+        },
+        "displayClock": "3:30",
+        "period": 1
+      }
+    },
+    {
+      "id": "401910085",
+      "date": "2026-12-03T01:00Z",
+      "name": "Indiana Pacers at Atlanta Hawks",
+      "shortName": "IND @ ATL",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "1",
+              "homeAway": "home",
+              "score": "25",
+              "team": {
+                "id": "1",
+                "location": "Atlanta",
+                "name": "Hawks",
+                "displayName": "Atlanta Hawks",
+                "shortDisplayName": "Hawks",
+                "abbreviation": "ATL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/atl.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "13-7"
+                }
+              ]
+            },
+            {
+              "id": "11",
+              "homeAway": "away",
+              "score": "27",
+              "team": {
+                "id": "11",
+                "location": "Indiana",
+                "name": "Pacers",
+                "displayName": "Indiana Pacers",
+                "shortDisplayName": "Pacers",
+                "abbreviation": "IND",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ind.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-14"
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "State Farm Arena",
+            "address": {
+              "city": "Atlanta"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910085",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "3:05 - 1st Quarter",
+          "shortDetail": "3:05 - 1st"
+        },
+        "displayClock": "3:05",
+        "period": 1
+      }
+    },
+    {
+      "id": "401910088",
+      "date": "2026-12-03T01:00Z",
+      "name": "Toronto Raptors at San Antonio Spurs",
+      "shortName": "TOR @ SA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "24",
+              "homeAway": "home",
+              "score": "18",
+              "team": {
+                "id": "24",
+                "location": "San Antonio",
+                "name": "Spurs",
+                "displayName": "San Antonio Spurs",
+                "shortDisplayName": "Spurs",
+                "abbreviation": "SA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/sa.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "17-5"
+                }
+              ]
+            },
+            {
+              "id": "28",
+              "homeAway": "away",
+              "score": "16",
+              "team": {
+                "id": "28",
+                "location": "Toronto",
+                "name": "Raptors",
+                "displayName": "Toronto Raptors",
+                "shortDisplayName": "Raptors",
+                "abbreviation": "TOR",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/tor.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-12"
+                }
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Frost Bank Center",
+            "address": {
+              "city": "San Antonio"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:46~e:401910088",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "completed": false,
+          "detail": "4:17 - 1st Quarter",
+          "shortDetail": "4:17 - 1st"
+        },
+        "displayClock": "4:17",
+        "period": 1
+      }
+    },
+    {
+      "id": "401910083",
+      "date": "2026-12-03T02:00Z",
+      "name": "Sacramento Kings at Phoenix Suns",
+      "shortName": "SAC @ PHX",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "21",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "21",
+                "location": "Phoenix",
+                "name": "Suns",
+                "displayName": "Phoenix Suns",
+                "shortDisplayName": "Suns",
+                "abbreviation": "PHX",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phx.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-11"
+                }
+              ]
+            },
+            {
+              "id": "23",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "23",
+                "location": "Sacramento",
+                "name": "Kings",
+                "displayName": "Sacramento Kings",
+                "shortDisplayName": "Kings",
+                "abbreviation": "SAC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/sac.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-18"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "Arizona's Family 3TV",
+                "Suns Live"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Mortgage Matchup Center",
+            "address": {
+              "city": "Phoenix"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ],
+                "displayName": "Draft Kings"
+              },
+              "details": "PHX -9.5",
+              "overUnder": 220.5,
+              "spread": -9.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-9.5",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35116448%3Foutcomes%3D0HC87489083N950_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nba",
+                          "sport": "basketball",
+                          "gameId": 401910083,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:PHX-9.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-10.5",
+                    "odds": "-106"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+9.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35116448%3Foutcomes%3D0HC87489083P950_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nba",
+                          "sport": "basketball",
+                          "gameId": 401910083,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:SAC+9.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+10.5",
+                    "odds": "-114"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-347",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35116448%3Foutcomes%3D0ML87489083_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nba",
+                          "sport": "basketball",
+                          "gameId": 401910083,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-400"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+278",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35116448%3Foutcomes%3D0ML87489083_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nba",
+                          "sport": "basketball",
+                          "gameId": 401910083,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+315"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "23",
+                  "uid": "s:40~l:46~t:23",
+                  "abbreviation": "SAC",
+                  "name": "Kings",
+                  "displayName": "Sacramento Kings",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/sac.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "21",
+                  "uid": "s:40~l:46~t:21",
+                  "abbreviation": "PHX",
+                  "name": "Suns",
+                  "displayName": "Phoenix Suns",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phx.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:46~e:401910083",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 9:00 PM EST",
+          "shortDetail": "12/2 - 9:00 PM EST"
+        },
+        "displayClock": "0.0",
+        "period": 0
+      }
+    },
+    {
+      "id": "401910084",
+      "date": "2026-12-03T03:30Z",
+      "name": "Minnesota Timberwolves at LA Clippers",
+      "shortName": "MIN @ LAC",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "12",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "12",
+                "location": "LA",
+                "name": "Clippers",
+                "displayName": "LA Clippers",
+                "shortDisplayName": "Clippers",
+                "abbreviation": "LAC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lac.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-15"
+                }
+              ]
+            },
+            {
+              "id": "16",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "16",
+                "location": "Minnesota",
+                "name": "Timberwolves",
+                "displayName": "Minnesota Timberwolves",
+                "shortDisplayName": "Timberwolves",
+                "abbreviation": "MIN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/min.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "16-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "NBA TV"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "ClipperVision"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "DAZN MIN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Intuit Dome",
+            "address": {
+              "city": "Inglewood"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "MIN -4.5",
+              "overUnder": 216.5,
+              "spread": 4.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+4.5",
+                    "odds": "-106",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35116450%3Foutcomes%3D0HC87489139P450_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nba",
+                          "sport": "basketball",
+                          "gameId": 401910084,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:LAC+4.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+4.5",
+                    "odds": "-106"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-4.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35116450%3Foutcomes%3D0HC87489139N450_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nba",
+                          "sport": "basketball",
+                          "gameId": 401910084,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:MIN-4.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-4.5",
+                    "odds": "-114"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "+160",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35116450%3Foutcomes%3D0ML87489139_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nba",
+                          "sport": "basketball",
+                          "gameId": 401910084,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+167"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-191",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35116450%3Foutcomes%3D0ML87489139_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nba",
+                          "sport": "basketball",
+                          "gameId": 401910084,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-200"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "16",
+                  "uid": "s:40~l:46~t:16",
+                  "abbreviation": "MIN",
+                  "name": "Timberwolves",
+                  "displayName": "Minnesota Timberwolves",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/min.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "12",
+                  "uid": "s:40~l:46~t:12",
+                  "abbreviation": "LAC",
+                  "name": "Clippers",
+                  "displayName": "LA Clippers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/lac.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:46~e:401910084",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Wed, December 2nd at 10:30 PM EST",
+          "shortDetail": "12/2 - 10:30 PM EST"
+        },
+        "displayClock": "0.0",
+        "period": 0
+      }
+    }
+  ]
+}

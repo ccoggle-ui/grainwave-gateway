@@ -1,0 +1,329 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Grainwave.LiveGateway.Auth;
+
+namespace Grainwave.LiveGateway.Storage;
+
+public sealed record StoredUserSummary(
+    string SiloUserId,
+    string Username,
+    bool Enabled,
+    string BackendId,
+    int? DispatcharrUserId,
+    string? DispatcharrUsername,
+    bool HasCredentials,
+    int StreamLimit,
+    int RevocationEpoch,
+    string CreatedAt,
+    string UpdatedAt);
+
+public sealed record StoredUserSecrets(
+    string SiloUserId,
+    int? DispatcharrUserId,
+    string? DispatcharrUsername,
+    string? ApiKey,
+    string? XcPassword);
+
+public sealed record UpsertEnabledUserCommand(
+    string SiloUserId,
+    string? Username,
+    string BackendId,
+    int StreamLimit,
+    int DispatcharrUserId,
+    string DispatcharrUsername,
+    string? ApiKey,
+    string? XcPassword,
+    string Actor);
+
+public sealed record DisableUserCommand(
+    string SiloUserId,
+    string? Username,
+    string? BackendId,
+    int? StreamLimit,
+    string Actor,
+    bool SkipPendingRevocation = false);
+
+public sealed record DisableUserResult(
+    StoredUserSummary User,
+    int? PreviousDispatcharrUserId,
+    string? PreviousDispatcharrUsername,
+    string? PreviousBackendId,
+    bool WasEnabled);
+
+public sealed record AuditEntry(
+    long Id,
+    string Ts,
+    string Actor,
+    string Action,
+    string Target);
+
+public sealed record PendingBackendRevocation(
+    string SiloUserId,
+    string BackendId,
+    int? DispatcharrUserId,
+    string? DispatcharrUsername,
+    string CreatedAt,
+    string UpdatedAt);
+
+/// <summary>
+/// Allows <c>/livetv/api/v1/me</c> to fill in an admin-created user's blank username on
+/// first authenticated use without modifying the minimal <see cref="IUserStore"/> contract.
+/// </summary>
+public interface IUserUsernameBackfill
+{
+    Task<bool> BackfillUsernameAsync(
+        string siloUserId,
+        string username,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record UserFollow(
+    string TeamKey,
+    string League);
+
+public sealed record UserReminder(
+    string Kind,
+    string RefId,
+    string ChannelId,
+    DateTimeOffset StartUtc,
+    string Title);
+
+public sealed record UserSyncCollection<T>(
+    IReadOnlyList<T> Items,
+    string ETag);
+
+public enum UserSyncMutationStatus
+{
+    Succeeded,
+    PreconditionFailed,
+    LimitExceeded,
+    NotFound,
+}
+
+public sealed record UserSyncMutationResult<T>(
+    UserSyncMutationStatus Status,
+    UserSyncCollection<T>? Collection);
+
+/// <summary>
+/// Strong-comparison <c>If-Match</c> precondition evaluated atomically inside a store
+/// transaction before any per-user sync mutation commits.
+/// </summary>
+public sealed class IfMatchCondition
+{
+    public static readonly IfMatchCondition None = new(isRequired: false, isAny: false, tags: []);
+    public static readonly IfMatchCondition Any = new(isRequired: true, isAny: true, tags: []);
+
+    private readonly bool _isRequired;
+    private readonly bool _isAny;
+    private readonly IReadOnlyList<string> _tags;
+
+    private IfMatchCondition(bool isRequired, bool isAny, IReadOnlyList<string> tags)
+    {
+        _isRequired = isRequired;
+        _isAny = isAny;
+        _tags = tags;
+    }
+
+    public static IfMatchCondition Exact(string eTag)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eTag);
+        return new(isRequired: true, isAny: false, tags: [eTag]);
+    }
+
+    public static IfMatchCondition FromStrongTags(IReadOnlyList<string> tags)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        return new(isRequired: true, isAny: false, tags: tags);
+    }
+
+    public bool Matches(string currentETag)
+    {
+        if (!_isRequired || _isAny)
+        {
+            return true;
+        }
+
+        for (var i = 0; i < _tags.Count; i++)
+        {
+            if (string.Equals(_tags[i], currentETag, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+/// <summary>
+/// Read-only access to a Silo user's followed teams and leagues, consumed by the sports
+/// schedule endpoint (task 29) and backed by the SQLite <c>follows</c> table.
+/// </summary>
+public interface IUserFollows
+{
+    Task<IReadOnlyList<UserFollow>> GetFollowsAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Per-user favorites, channel-order, follows, and reminders sync store with 500-item
+/// caps and atomic <c>ETag</c>/<c>If-Match</c> concurrency control.
+/// </summary>
+public interface IUserSyncStore : IUserFollows
+{
+    Task<UserSyncCollection<string>> GetFavoritesAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncMutationResult<string>> PutFavoritesAsync(
+        string siloUserId,
+        IReadOnlyList<string> channelIds,
+        IfMatchCondition ifMatch,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncCollection<string>> GetChannelOrderAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncMutationResult<string>> PutChannelOrderAsync(
+        string siloUserId,
+        IReadOnlyList<string> channelIds,
+        IfMatchCondition ifMatch,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncCollection<UserFollow>> GetFollowsCollectionAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncMutationResult<UserFollow>> UpsertFollowAsync(
+        string siloUserId,
+        UserFollow follow,
+        IfMatchCondition ifMatch,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncMutationResult<UserFollow>> DeleteFollowAsync(
+        string siloUserId,
+        string teamKey,
+        string league,
+        IfMatchCondition ifMatch,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncCollection<UserReminder>> GetRemindersAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncMutationResult<UserReminder>> UpsertReminderAsync(
+        string siloUserId,
+        UserReminder reminder,
+        IfMatchCondition ifMatch,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncMutationResult<UserReminder>> DeleteReminderAsync(
+        string siloUserId,
+        string kind,
+        string refId,
+        IfMatchCondition ifMatch,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IGatewayStore : IUserStore, IUserUsernameBackfill
+{
+    Task InitializeAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<StoredUserSummary>> ListUsersAsync(CancellationToken cancellationToken = default);
+
+    Task<StoredUserSummary?> FindUserAsync(string siloUserId, CancellationToken cancellationToken = default);
+
+    Task<StoredUserSecrets?> GetUserSecretsAsync(string siloUserId, CancellationToken cancellationToken = default);
+
+    Task<StoredUserSummary> UpsertEnabledUserAsync(
+        UpsertEnabledUserCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<DisableUserResult> DisableUserAsync(
+        DisableUserCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<int?> GetRevocationEpochAsync(string siloUserId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PendingBackendRevocation>> ListPendingBackendRevocationsAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    Task RecordPendingBackendRevocationAsync(
+        string siloUserId,
+        string backendId,
+        int? dispatcharrUserId,
+        string? dispatcharrUsername,
+        CancellationToken cancellationToken = default);
+
+    Task ClearPendingBackendRevocationAsync(
+        string siloUserId,
+        string backendId,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> HasPendingAuthRevocationAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    Task RecordPendingAuthRevocationAsync(
+        string siloUserId,
+        string reason,
+        CancellationToken cancellationToken = default);
+
+    Task ClearPendingAuthRevocationAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    Task RecordAuditAsync(
+        string actor,
+        string action,
+        string target,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AuditEntry>> ListAuditAsync(
+        int limit = 100,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record RecordingOwnerRecord(
+    string RecordingKey,
+    string BackendId,
+    int DispatcharrRecordingId,
+    string SiloUserId);
+
+/// <summary>
+/// Per-user DVR recording ownership persisted in the SQLite <c>recordings_owner</c> table.
+/// Every lookup is scoped to the caller's <c>silo_user_id</c> and <c>backend_id</c>.
+/// </summary>
+public interface IRecordingOwnerStore
+{
+    Task<IReadOnlyList<RecordingOwnerRecord>> ListUserRecordingsAsync(
+        string siloUserId,
+        string backendId,
+        CancellationToken cancellationToken = default);
+
+    Task<RecordingOwnerRecord?> FindUserRecordingAsync(
+        string recordingKey,
+        string siloUserId,
+        string backendId,
+        CancellationToken cancellationToken = default);
+
+    Task<RecordingOwnerRecord?> FindUserRecordingByDispatcharrIdAsync(
+        int dispatcharrRecordingId,
+        string siloUserId,
+        string backendId,
+        CancellationToken cancellationToken = default);
+
+    Task AddRecordingOwnerAsync(
+        string recordingKey,
+        string backendId,
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteRecordingOwnerAsync(
+        string recordingKey,
+        string siloUserId,
+        string backendId,
+        CancellationToken cancellationToken = default);
+}

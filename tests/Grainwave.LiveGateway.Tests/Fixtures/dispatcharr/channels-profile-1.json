@@ -1,0 +1,22 @@
+[
+  {
+    "id": 201,
+    "uuid": "5cd035df-6a9d-44d6-aa57-833d8e394fa7",
+    "channel_number": 206.0,
+    "name": "ESPN",
+    "tvg_id": "espn.us",
+    "epg_data_id": 5001,
+    "channel_group_id": 12,
+    "logo_id": 88,
+    "hidden_from_output": false,
+    "is_adult": false,
+    "catchup_days": 0,
+    "auto_created": false,
+    "effective_name": "ESPN HD",
+    "effective_channel_number": 206.0,
+    "effective_channel_group_id": 12,
+    "effective_logo_id": 88,
+    "effective_tvg_id": "espn.us",
+    "effective_epg_data_id": 5001
+  }
+]

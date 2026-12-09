@@ -1,0 +1,281 @@
+{
+  "capturedUtc": "2026-12-03T01:31:52.7325440Z",
+  "league": "nfl",
+  "espnPath": "football/nfl",
+  "scoreboardDate": "20261203",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401873096",
+      "date": "2026-12-04T01:15Z",
+      "name": "Kansas City Chiefs at Los Angeles Rams",
+      "shortName": "KC @ LAR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "14",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "14",
+                "location": "Los Angeles",
+                "name": "Rams",
+                "displayName": "Los Angeles Rams",
+                "shortDisplayName": "Rams",
+                "abbreviation": "LAR",
+                "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/lar.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-4"
+                }
+              ]
+            },
+            {
+              "id": "12",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "12",
+                "location": "Kansas City",
+                "name": "Chiefs",
+                "displayName": "Kansas City Chiefs",
+                "shortDisplayName": "Chiefs",
+                "abbreviation": "KC",
+                "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/kc.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "Prime Video"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "SoFi Stadium",
+            "address": {
+              "city": "Inglewood"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ],
+                "displayName": "Draft Kings"
+              },
+              "details": "KC -1.5",
+              "overUnder": 42.5,
+              "spread": 1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-111",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F34118094%3Foutcomes%3D0HC84695527P150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nfl",
+                          "sport": "football",
+                          "gameId": 401873096,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:LAR+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-3.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "-108",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F34118094%3Foutcomes%3D0HC84695527N150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nfl",
+                          "sport": "football",
+                          "gameId": 401873096,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:KC-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+3.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "+103",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F34118094%3Foutcomes%3D0ML84695527_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nfl",
+                          "sport": "football",
+                          "gameId": 401873096,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-192"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-121",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F34118094%3Foutcomes%3D0ML84695527_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nfl",
+                          "sport": "football",
+                          "gameId": 401873096,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+160"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "12",
+                  "uid": "s:20~l:28~t:12",
+                  "abbreviation": "KC",
+                  "name": "Chiefs",
+                  "displayName": "Kansas City Chiefs",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/kc.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "14",
+                  "uid": "s:20~l:28~t:14",
+                  "abbreviation": "LAR",
+                  "name": "Rams",
+                  "displayName": "Los Angeles Rams",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/lar.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:20~l:28~e:401873096",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:15 PM EST",
+          "shortDetail": "12/3 - 8:15 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,1115 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grainwave Live Gateway Admin</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #14171b;
+      --surface: #1c1f24;
+      --surface-elevated: #242830;
+      --surface-hover: #2b303a;
+      --border: #323844;
+      --text: #eef1f5;
+      --text-muted: #a2aab8;
+      --accent: #e0a526;
+      --accent-hover: #ebb63f;
+      --accent-ink: #1c1f24;
+      --ok-bg: rgba(46, 160, 67, 0.16);
+      --ok-text: #7ee787;
+      --ok-border: rgba(46, 160, 67, 0.4);
+      --warn-bg: rgba(224, 165, 38, 0.16);
+      --warn-text: #f2c663;
+      --warn-border: rgba(224, 165, 38, 0.45);
+      --err-bg: rgba(248, 81, 73, 0.15);
+      --err-text: #ffa198;
+      --err-border: rgba(248, 81, 73, 0.45);
+      --radius: 8px;
+      --radius-sm: 5px;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f3f4f6;
+        --surface: #ffffff;
+        --surface-elevated: #f8f9fb;
+        --surface-hover: #eef0f4;
+        --border: #d5dae2;
+        --text: #1c1f24;
+        --text-muted: #555e6d;
+        --accent: #c78b12;
+        --accent-hover: #af780c;
+        --accent-ink: #ffffff;
+        --ok-bg: #e7f6ea;
+        --ok-text: #166534;
+        --ok-border: #86efac;
+        --warn-bg: #fef5df;
+        --warn-text: #8a5b00;
+        --warn-border: #f3cc73;
+        --err-bg: #fdebec;
+        --err-text: #991b1b;
+        --err-border: #fca5a5;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: var(--space-5) var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-4) var(--space-5);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: var(--radius);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .brand-mark {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .token-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--space-2);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font: inherit;
+      min-height: 34px;
+    }
+
+    input[type="password"] {
+      min-width: 240px;
+      font-family: var(--font-mono);
+    }
+
+    input[type="number"] {
+      width: 82px;
+      font-family: var(--font-mono);
+    }
+
+    button {
+      font: inherit;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      padding: 7px 14px;
+      min-height: 34px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .banner {
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    .banner.visible {
+      display: flex;
+    }
+
+    .banner.error {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border-color: var(--err-border);
+    }
+
+    .banner.info {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: var(--ok-border);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-4) var(--space-5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .muted {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+    }
+
+    .add-user-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--space-3);
+    }
+
+    .checkbox-field {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: 34px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th, td {
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    th {
+      background: var(--surface-elevated);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-elevated);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: var(--ok-border);
+    }
+
+    .badge.warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-color: var(--warn-border);
+    }
+
+    .badge.err {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border-color: var(--err-border);
+    }
+
+    .badge.neutral {
+      background: var(--surface-elevated);
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .empty-state {
+      padding: var(--space-4);
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1><span class="brand-mark" aria-hidden="true"></span>Grainwave Live Gateway Admin</h1>
+        <p>LAN-only administration. Silo admin token stays in this tab's sessionStorage.</p>
+      </div>
+
+      <form id="token-form" class="token-form" autocomplete="off">
+        <div class="field">
+          <label for="token-input">Silo admin token</label>
+          <input
+            id="token-input"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste Silo admin token">
+        </div>
+        <button type="submit" class="primary" id="connect-btn">Connect</button>
+        <button type="button" id="refresh-btn">Refresh</button>
+        <button type="button" id="clear-token-btn">Clear token</button>
+        <span id="session-badge" class="badge neutral" aria-live="polite">No token</span>
+      </form>
+    </header>
+
+    <div id="error-banner" class="banner error" role="alert" aria-live="assertive">
+      <span id="error-text"></span>
+    </div>
+    <div id="status-banner" class="banner info" role="status" aria-live="polite">
+      <span id="status-text"></span>
+    </div>
+
+    <main class="container" style="padding: 0;">
+      <section class="card" aria-labelledby="add-user-heading">
+        <div class="card-header">
+          <h2 id="add-user-heading">Add Silo user</h2>
+          <span class="muted">Unknown usernames auto-fill on first public API request.</span>
+        </div>
+        <form id="add-user-form" class="add-user-grid">
+          <div class="field">
+            <label for="add-user-id">Silo user ID</label>
+            <input id="add-user-id" type="text" required maxlength="128" placeholder="e.g. 42">
+          </div>
+          <div class="field">
+            <label for="add-username">Username (optional)</label>
+            <input id="add-username" type="text" maxlength="128" placeholder="e.g. alice">
+          </div>
+          <div class="field">
+            <label for="add-backend">Backend</label>
+            <select id="add-backend"></select>
+          </div>
+          <div class="field">
+            <label for="add-stream-limit">Stream limit</label>
+            <input id="add-stream-limit" type="number" min="1" max="64" value="2" required>
+          </div>
+          <div class="field">
+            <span class="muted" style="font-size: 0.78rem; font-weight: 600; text-transform: uppercase;">Access</span>
+            <label class="checkbox-field" for="add-enabled">
+              <input id="add-enabled" type="checkbox" checked>
+              <span>Enabled</span>
+            </label>
+          </div>
+          <button type="submit" class="primary" id="add-user-submit">Add user</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="users-heading">
+        <div class="card-header">
+          <h2 id="users-heading">Allowlisted users</h2>
+          <span id="users-count" class="muted">0 users</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Silo user ID</th>
+                <th scope="col">Username</th>
+                <th scope="col">Enabled</th>
+                <th scope="col">Backend</th>
+                <th scope="col">Stream limit</th>
+                <th scope="col">Credentials / Epoch</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody">
+              <tr><td colspan="7" class="empty-state">Connect with a Silo admin token to load users.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="backends-heading">
+        <div class="card-header">
+          <h2 id="backends-heading">Backend status</h2>
+          <span id="backends-count" class="muted">0 backends</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Backend</th>
+                <th scope="col">Profile</th>
+                <th scope="col">Catalog age</th>
+                <th scope="col">Catalog status</th>
+                <th scope="col">Guide age</th>
+                <th scope="col">Guide status</th>
+                <th scope="col">Parse errors</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="backends-tbody">
+              <tr><td colspan="8" class="empty-state">Connect with a Silo admin token to load backends.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="audit-heading">
+        <div class="card-header">
+          <h2 id="audit-heading">Audit log</h2>
+          <span id="audit-count" class="muted">Latest 100 entries</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Timestamp</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Action</th>
+                <th scope="col">Target</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody">
+              <tr><td colspan="4" class="empty-state">Connect with a Silo admin token to load audit entries.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const TOKEN_STORAGE_KEY = "grainwave.admin.token";
+
+      const tokenForm = document.getElementById("token-form");
+      const tokenInput = document.getElementById("token-input");
+      const refreshBtn = document.getElementById("refresh-btn");
+      const clearTokenBtn = document.getElementById("clear-token-btn");
+      const sessionBadge = document.getElementById("session-badge");
+      const errorBanner = document.getElementById("error-banner");
+      const errorText = document.getElementById("error-text");
+      const statusBanner = document.getElementById("status-banner");
+      const statusText = document.getElementById("status-text");
+
+      const addUserForm = document.getElementById("add-user-form");
+      const addUserIdInput = document.getElementById("add-user-id");
+      const addUsernameInput = document.getElementById("add-username");
+      const addBackendSelect = document.getElementById("add-backend");
+      const addStreamLimitInput = document.getElementById("add-stream-limit");
+      const addEnabledInput = document.getElementById("add-enabled");
+      const addUserSubmit = document.getElementById("add-user-submit");
+
+      const usersTbody = document.getElementById("users-tbody");
+      const usersCount = document.getElementById("users-count");
+      const backendsTbody = document.getElementById("backends-tbody");
+      const backendsCount = document.getElementById("backends-count");
+      const auditTbody = document.getElementById("audit-tbody");
+      const auditCount = document.getElementById("audit-count");
+
+      let currentBackends = [];
+      let currentUsers = [];
+
+      function getToken() {
+        try {
+          return sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";
+        } catch {
+          return "";
+        }
+      }
+
+      function setToken(token) {
+        try {
+          if (token) {
+            sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+          } else {
+            sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+          }
+        } catch {
+          // Ignore storage unavailability; keep non-persistent state minimal.
+        }
+        updateSessionBadge();
+      }
+
+      function updateSessionBadge() {
+        const hasToken = Boolean(getToken());
+        sessionBadge.textContent = hasToken ? "Token in sessionStorage" : "No token";
+        sessionBadge.className = hasToken ? "badge ok" : "badge neutral";
+        refreshBtn.disabled = !hasToken;
+        clearTokenBtn.disabled = !hasToken;
+        addUserSubmit.disabled = !hasToken;
+      }
+
+      function showError(message) {
+        errorText.textContent = message;
+        errorBanner.classList.add("visible");
+      }
+
+      function clearError() {
+        errorText.textContent = "";
+        errorBanner.classList.remove("visible");
+      }
+
+      function showStatus(message) {
+        statusText.textContent = message;
+        statusBanner.classList.add("visible");
+      }
+
+      function clearStatus() {
+        statusText.textContent = "";
+        statusBanner.classList.remove("visible");
+      }
+
+      async function apiFetch(path, options = {}) {
+        const token = getToken();
+        if (!token) {
+          throw new Error("Paste a Silo admin token and click Connect first.");
+        }
+
+        const headers = new Headers(options.headers || {});
+        headers.set("Authorization", "Bearer " + token);
+        headers.set("X-Grainwave-Admin", "1");
+        headers.set("Accept", "application/json");
+        if (options.body !== undefined && !headers.has("Content-Type")) {
+          headers.set("Content-Type", "application/json");
+        }
+
+        const response = await fetch(path, {
+          method: options.method || "GET",
+          headers,
+          body: options.body,
+          credentials: "same-origin",
+        });
+
+        const raw = await response.text();
+        let data = null;
+        if (raw) {
+          try {
+            data = JSON.parse(raw);
+          } catch {
+            data = null;
+          }
+        }
+
+        if (!response.ok) {
+          const code = data && typeof data.code === "string" ? data.code : null;
+          const detail = data && typeof data.detail === "string" ? data.detail : null;
+          const title = data && typeof data.title === "string" ? data.title : null;
+          const parts = ["HTTP " + response.status];
+          if (code) {
+            parts.push("(" + code + ")");
+          }
+          if (detail || title) {
+            parts.push(detail || title);
+          }
+          throw new Error(parts.join(" - "));
+        }
+
+        return data;
+      }
+
+      function formatAge(seconds) {
+        if (seconds === null || seconds === undefined || Number.isNaN(seconds)) {
+          return "Never";
+        }
+        const total = Math.max(0, Math.round(seconds));
+        if (total < 60) {
+          return total + "s";
+        }
+        const mins = Math.floor(total / 60);
+        const remSecs = total % 60;
+        if (mins < 60) {
+          return mins + "m " + remSecs + "s";
+        }
+        const hours = Math.floor(mins / 60);
+        const remMins = mins % 60;
+        return hours + "h " + remMins + "m";
+      }
+
+      function createBadge(text, variant) {
+        const span = document.createElement("span");
+        span.className = "badge " + variant;
+        span.textContent = text;
+        return span;
+      }
+
+      function renderEmptyRow(tbody, colSpan, message) {
+        tbody.replaceChildren();
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = colSpan;
+        td.className = "empty-state";
+        td.textContent = message;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+
+      function populateBackendSelect(selectEl, selectedId, allowEmptyPlaceholder) {
+        selectEl.replaceChildren();
+
+        if (currentBackends.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = selectedId || "";
+          opt.textContent = selectedId ? selectedId + " (not configured)" : "No backends configured";
+          selectEl.appendChild(opt);
+          return;
+        }
+
+        if (allowEmptyPlaceholder && !selectedId) {
+          const placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = "Select backend...";
+          selectEl.appendChild(placeholder);
+        }
+
+        let foundSelected = false;
+        for (const backend of currentBackends) {
+          const opt = document.createElement("option");
+          opt.value = backend.id;
+          opt.textContent = backend.name ? backend.name + " (" + backend.id + ")" : backend.id;
+          if (backend.id === selectedId) {
+            opt.selected = true;
+            foundSelected = true;
+          }
+          selectEl.appendChild(opt);
+        }
+
+        if (selectedId && !foundSelected) {
+          const missingOpt = document.createElement("option");
+          missingOpt.value = selectedId;
+          missingOpt.textContent = selectedId + " (unconfigured)";
+          missingOpt.selected = true;
+          selectEl.appendChild(missingOpt);
+        }
+      }
+
+      function renderAddBackendSelect() {
+        const previous = addBackendSelect.value;
+        const selected = previous || (currentBackends.length > 0 ? currentBackends[0].id : "");
+        populateBackendSelect(addBackendSelect, selected, false);
+      }
+
+      function renderBackends(backends) {
+        currentBackends = Array.isArray(backends) ? backends : [];
+        backendsCount.textContent = currentBackends.length + (currentBackends.length === 1 ? " backend" : " backends");
+        renderAddBackendSelect();
+
+        if (currentBackends.length === 0) {
+          renderEmptyRow(backendsTbody, 8, "No Dispatcharr backends configured.");
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        for (const backend of currentBackends) {
+          const tr = document.createElement("tr");
+
+          const tdName = document.createElement("td");
+          const nameStrong = document.createElement("strong");
+          nameStrong.textContent = backend.name || backend.id;
+          const idSub = document.createElement("div");
+          idSub.className = "muted mono";
+          idSub.textContent = backend.id;
+          tdName.appendChild(nameStrong);
+          tdName.appendChild(idSub);
+          tr.appendChild(tdName);
+
+          const tdProfile = document.createElement("td");
+          tdProfile.className = "mono";
+          tdProfile.textContent = String(backend.channelProfileId ?? "");
+          tr.appendChild(tdProfile);
+
+          const tdCatalogAge = document.createElement("td");
+          tdCatalogAge.className = "mono";
+          tdCatalogAge.textContent = formatAge(backend.catalogAgeSeconds);
+          tr.appendChild(tdCatalogAge);
+
+          const tdCatalogStale = document.createElement("td");
+          if (backend.catalogStale) {
+            tdCatalogStale.appendChild(createBadge("Stale", "err"));
+          } else if (backend.catalogAgeSeconds === null || backend.catalogAgeSeconds === undefined) {
+            tdCatalogStale.appendChild(createBadge("Pending", "neutral"));
+          } else {
+            tdCatalogStale.appendChild(createBadge("Fresh", "ok"));
+          }
+          tr.appendChild(tdCatalogStale);
+
+          const tdGuideAge = document.createElement("td");
+          tdGuideAge.className = "mono";
+          tdGuideAge.textContent = formatAge(backend.guideAgeSeconds);
+          tr.appendChild(tdGuideAge);
+
+          const tdGuideStale = document.createElement("td");
+          if (backend.guideStale) {
+            tdGuideStale.appendChild(createBadge("Stale", "warn"));
+          } else if (backend.guideAgeSeconds === null || backend.guideAgeSeconds === undefined) {
+            tdGuideStale.appendChild(createBadge("Pending", "neutral"));
+          } else {
+            tdGuideStale.appendChild(createBadge("Fresh", "ok"));
+          }
+          tr.appendChild(tdGuideStale);
+
+          const tdErrors = document.createElement("td");
+          tdErrors.className = "mono";
+          tdErrors.textContent = String(backend.guideParseErrors ?? 0);
+          tr.appendChild(tdErrors);
+
+          const tdActions = document.createElement("td");
+          const refreshCatalogBtn = document.createElement("button");
+          refreshCatalogBtn.type = "button";
+          refreshCatalogBtn.textContent = "Refresh catalog";
+          refreshCatalogBtn.addEventListener("click", async () => {
+            clearError();
+            clearStatus();
+            refreshCatalogBtn.disabled = true;
+            try {
+              await apiFetch("/admin/api/backends/" + encodeURIComponent(backend.id) + "/refresh", {
+                method: "POST",
+              });
+              showStatus("Refreshed catalog for backend " + backend.id + ".");
+              await loadAll();
+            } catch (err) {
+              showError(err.message);
+            } finally {
+              refreshCatalogBtn.disabled = false;
+            }
+          });
+          tdActions.appendChild(refreshCatalogBtn);
+          tr.appendChild(tdActions);
+
+          fragment.appendChild(tr);
+        }
+
+        backendsTbody.replaceChildren(fragment);
+      }
+
+      function renderUsers(users) {
+        currentUsers = Array.isArray(users) ? users : [];
+        usersCount.textContent = currentUsers.length + (currentUsers.length === 1 ? " user" : " users");
+
+        if (currentUsers.length === 0) {
+          renderEmptyRow(usersTbody, 7, "No users in the allowlist yet. Use Add Silo user above.");
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        for (const user of currentUsers) {
+          const tr = document.createElement("tr");
+
+          const tdId = document.createElement("td");
+          tdId.className = "mono";
+          tdId.textContent = user.siloUserId;
+          tr.appendChild(tdId);
+
+          const tdUsername = document.createElement("td");
+          const usernameInput = document.createElement("input");
+          usernameInput.type = "text";
+          usernameInput.value = user.username || "";
+          usernameInput.placeholder = "(auto on sign-in)";
+          usernameInput.setAttribute("aria-label", "Username for user " + user.siloUserId);
+          tdUsername.appendChild(usernameInput);
+          tr.appendChild(tdUsername);
+
+          const tdEnabled = document.createElement("td");
+          const enabledLabel = document.createElement("label");
+          enabledLabel.className = "checkbox-field";
+          const enabledCheckbox = document.createElement("input");
+          enabledCheckbox.type = "checkbox";
+          enabledCheckbox.checked = Boolean(user.enabled);
+          enabledCheckbox.setAttribute("aria-label", "Enable user " + user.siloUserId);
+          const enabledText = document.createElement("span");
+          enabledText.textContent = enabledCheckbox.checked ? "Enabled" : "Disabled";
+          enabledCheckbox.addEventListener("change", () => {
+            enabledText.textContent = enabledCheckbox.checked ? "Enabled" : "Disabled";
+          });
+          enabledLabel.appendChild(enabledCheckbox);
+          enabledLabel.appendChild(enabledText);
+          tdEnabled.appendChild(enabledLabel);
+          tr.appendChild(tdEnabled);
+
+          const tdBackend = document.createElement("td");
+          const backendSelect = document.createElement("select");
+          backendSelect.setAttribute("aria-label", "Backend for user " + user.siloUserId);
+          populateBackendSelect(backendSelect, user.backendId || "", true);
+          tdBackend.appendChild(backendSelect);
+          tr.appendChild(tdBackend);
+
+          const tdLimit = document.createElement("td");
+          const limitInput = document.createElement("input");
+          limitInput.type = "number";
+          limitInput.min = "1";
+          limitInput.max = "64";
+          limitInput.value = String(user.streamLimit || 1);
+          limitInput.setAttribute("aria-label", "Stream limit for user " + user.siloUserId);
+          tdLimit.appendChild(limitInput);
+          tr.appendChild(tdLimit);
+
+          const tdMeta = document.createElement("td");
+          const credBadge = user.hasCredentials
+            ? createBadge("Provisioned", "ok")
+            : createBadge("No credentials", "neutral");
+          const epochSpan = document.createElement("div");
+          epochSpan.className = "muted mono";
+          epochSpan.textContent = "epoch " + String(user.revocationEpoch ?? 0);
+          tdMeta.appendChild(credBadge);
+          tdMeta.appendChild(epochSpan);
+          tr.appendChild(tdMeta);
+
+          const tdActions = document.createElement("td");
+          const actionRow = document.createElement("div");
+          actionRow.className = "row-actions";
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "primary";
+          saveBtn.textContent = "Save";
+          saveBtn.addEventListener("click", async () => {
+            clearError();
+            clearStatus();
+            const parsedLimit = Number.parseInt(limitInput.value, 10);
+            if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 64) {
+              showError("Stream limit must be an integer between 1 and 64.");
+              limitInput.focus();
+              return;
+            }
+            const selectedBackend = backendSelect.value.trim();
+            if (enabledCheckbox.checked && !selectedBackend) {
+              showError("Select a backend before enabling a user.");
+              backendSelect.focus();
+              return;
+            }
+
+            saveBtn.disabled = true;
+            try {
+              await apiFetch("/admin/api/users/" + encodeURIComponent(user.siloUserId), {
+                method: "PUT",
+                body: JSON.stringify({
+                  username: usernameInput.value.trim(),
+                  enabled: enabledCheckbox.checked,
+                  backendId: selectedBackend || null,
+                  streamLimit: parsedLimit,
+                }),
+              });
+              showStatus("Saved user " + user.siloUserId + ".");
+              await loadAll();
+            } catch (err) {
+              showError(err.message);
+            } finally {
+              saveBtn.disabled = false;
+            }
+          });
+          actionRow.appendChild(saveBtn);
+          tdActions.appendChild(actionRow);
+          tr.appendChild(tdActions);
+
+          fragment.appendChild(tr);
+        }
+
+        usersTbody.replaceChildren(fragment);
+      }
+
+      function renderAudit(entries) {
+        const list = Array.isArray(entries) ? entries : [];
+        auditCount.textContent = list.length + (list.length === 1 ? " entry" : " entries");
+
+        if (list.length === 0) {
+          renderEmptyRow(auditTbody, 4, "No audit entries recorded yet.");
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        for (const entry of list) {
+          const tr = document.createElement("tr");
+
+          const tdTs = document.createElement("td");
+          tdTs.className = "mono";
+          tdTs.textContent = entry.ts || "";
+          tr.appendChild(tdTs);
+
+          const tdActor = document.createElement("td");
+          tdActor.textContent = entry.actor || "";
+          tr.appendChild(tdActor);
+
+          const tdAction = document.createElement("td");
+          tdAction.className = "mono";
+          tdAction.textContent = entry.action || "";
+          tr.appendChild(tdAction);
+
+          const tdTarget = document.createElement("td");
+          tdTarget.className = "mono";
+          tdTarget.textContent = entry.target || "";
+          tr.appendChild(tdTarget);
+
+          fragment.appendChild(tr);
+        }
+
+        auditTbody.replaceChildren(fragment);
+      }
+
+      async function loadAll() {
+        if (!getToken()) {
+          return;
+        }
+
+        clearError();
+        try {
+          const [backendsRes, usersRes, auditRes] = await Promise.all([
+            apiFetch("/admin/api/backends"),
+            apiFetch("/admin/api/users"),
+            apiFetch("/admin/api/audit?limit=100"),
+          ]);
+          renderBackends(backendsRes && backendsRes.backends);
+          renderUsers(usersRes && usersRes.users);
+          renderAudit(auditRes && auditRes.entries);
+        } catch (err) {
+          showError(err.message);
+        }
+      }
+
+      tokenForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearError();
+        clearStatus();
+        const rawToken = tokenInput.value.trim();
+        if (!rawToken) {
+          showError("Enter a Silo admin token before connecting.");
+          tokenInput.focus();
+          return;
+        }
+        setToken(rawToken);
+        tokenInput.value = "";
+        await loadAll();
+      });
+
+      refreshBtn.addEventListener("click", async () => {
+        clearStatus();
+        await loadAll();
+      });
+
+      clearTokenBtn.addEventListener("click", () => {
+        setToken("");
+        tokenInput.value = "";
+        clearError();
+        clearStatus();
+        currentBackends = [];
+        currentUsers = [];
+        renderAddBackendSelect();
+        usersCount.textContent = "0 users";
+        backendsCount.textContent = "0 backends";
+        auditCount.textContent = "Latest 100 entries";
+        renderEmptyRow(usersTbody, 7, "Connect with a Silo admin token to load users.");
+        renderEmptyRow(backendsTbody, 8, "Connect with a Silo admin token to load backends.");
+        renderEmptyRow(auditTbody, 4, "Connect with a Silo admin token to load audit entries.");
+      });
+
+      addUserForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearError();
+        clearStatus();
+
+        const siloUserId = addUserIdInput.value.trim();
+        if (!siloUserId || /\s/.test(siloUserId)) {
+          showError("Silo user ID is required and must not contain whitespace.");
+          addUserIdInput.focus();
+          return;
+        }
+
+        const parsedLimit = Number.parseInt(addStreamLimitInput.value, 10);
+        if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 64) {
+          showError("Stream limit must be an integer between 1 and 64.");
+          addStreamLimitInput.focus();
+          return;
+        }
+
+        const backendId = addBackendSelect.value.trim();
+        const enabled = addEnabledInput.checked;
+        if (enabled && !backendId) {
+          showError("Select a configured backend before enabling a user.");
+          addBackendSelect.focus();
+          return;
+        }
+
+        addUserSubmit.disabled = true;
+        try {
+          await apiFetch("/admin/api/users/" + encodeURIComponent(siloUserId), {
+            method: "PUT",
+            body: JSON.stringify({
+              username: addUsernameInput.value.trim(),
+              enabled,
+              backendId: backendId || null,
+              streamLimit: parsedLimit,
+            }),
+          });
+          addUserIdInput.value = "";
+          addUsernameInput.value = "";
+          showStatus("Updated user " + siloUserId + ".");
+          await loadAll();
+        } catch (err) {
+          showError(err.message);
+        } finally {
+          addUserSubmit.disabled = !getToken();
+        }
+      });
+
+      updateSessionBadge();
+      renderAddBackendSelect();
+      if (getToken()) {
+        void loadAll();
+      }
+    })();
+  </script>
+</body>
+</html>

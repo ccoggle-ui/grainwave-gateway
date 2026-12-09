@@ -1,0 +1,514 @@
+{
+    "events":  [
+                   {
+                       "id":  "401892795",
+                       "date":  "2026-11-27T18:00Z",
+                       "name":  "Toronto Maple Leafs at Boston Bruins",
+                       "shortName":  "TOR @ BOS",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "1",
+                                                                                     "location":  "Boston",
+                                                                                     "name":  "Bruins",
+                                                                                     "displayName":  "Boston Bruins",
+                                                                                     "shortDisplayName":  "Bruins",
+                                                                                     "abbreviation":  "BOS"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "21",
+                                                                                     "location":  "Toronto",
+                                                                                     "name":  "Maple Leafs",
+                                                                                     "displayName":  "Toronto Maple Leafs",
+                                                                                     "shortDisplayName":  "Maple Leafs",
+                                                                                     "abbreviation":  "TOR"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892796",
+                       "date":  "2026-11-27T18:00Z",
+                       "name":  "Calgary Flames at New Jersey Devils",
+                       "shortName":  "CGY @ NJ",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "11",
+                                                                                     "location":  "New Jersey",
+                                                                                     "name":  "Devils",
+                                                                                     "displayName":  "New Jersey Devils",
+                                                                                     "shortDisplayName":  "Devils",
+                                                                                     "abbreviation":  "NJ"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "3",
+                                                                                     "location":  "Calgary",
+                                                                                     "name":  "Flames",
+                                                                                     "displayName":  "Calgary Flames",
+                                                                                     "shortDisplayName":  "Flames",
+                                                                                     "abbreviation":  "CGY"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892797",
+                       "date":  "2026-11-27T18:00Z",
+                       "name":  "Utah Mammoth at Nashville Predators",
+                       "shortName":  "UTA @ NSH",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "27",
+                                                                                     "location":  "Nashville",
+                                                                                     "name":  "Predators",
+                                                                                     "displayName":  "Nashville Predators",
+                                                                                     "shortDisplayName":  "Predators",
+                                                                                     "abbreviation":  "NSH"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "129764",
+                                                                                     "location":  "Utah",
+                                                                                     "name":  "Mammoth",
+                                                                                     "displayName":  "Utah Mammoth",
+                                                                                     "shortDisplayName":  "Mammoth",
+                                                                                     "abbreviation":  "UTA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892798",
+                       "date":  "2026-11-27T19:00Z",
+                       "name":  "Dallas Stars at St. Louis Blues",
+                       "shortName":  "DAL @ STL",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "19",
+                                                                                     "location":  "St. Louis",
+                                                                                     "name":  "Blues",
+                                                                                     "displayName":  "St. Louis Blues",
+                                                                                     "shortDisplayName":  "Blues",
+                                                                                     "abbreviation":  "STL"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "9",
+                                                                                     "location":  "Dallas",
+                                                                                     "name":  "Stars",
+                                                                                     "displayName":  "Dallas Stars",
+                                                                                     "shortDisplayName":  "Stars",
+                                                                                     "abbreviation":  "DAL"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892799",
+                       "date":  "2026-11-27T20:00Z",
+                       "name":  "Ottawa Senators at Tampa Bay Lightning",
+                       "shortName":  "OTT @ TB",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "20",
+                                                                                     "location":  "Tampa Bay",
+                                                                                     "name":  "Lightning",
+                                                                                     "displayName":  "Tampa Bay Lightning",
+                                                                                     "shortDisplayName":  "Lightning",
+                                                                                     "abbreviation":  "TB"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "14",
+                                                                                     "location":  "Ottawa",
+                                                                                     "name":  "Senators",
+                                                                                     "displayName":  "Ottawa Senators",
+                                                                                     "shortDisplayName":  "Senators",
+                                                                                     "abbreviation":  "OTT"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892800",
+                       "date":  "2026-11-27T20:00Z",
+                       "name":  "Vancouver Canucks at Philadelphia Flyers",
+                       "shortName":  "VAN @ PHI",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "15",
+                                                                                     "location":  "Philadelphia",
+                                                                                     "name":  "Flyers",
+                                                                                     "displayName":  "Philadelphia Flyers",
+                                                                                     "shortDisplayName":  "Flyers",
+                                                                                     "abbreviation":  "PHI"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "22",
+                                                                                     "location":  "Vancouver",
+                                                                                     "name":  "Canucks",
+                                                                                     "displayName":  "Vancouver Canucks",
+                                                                                     "shortDisplayName":  "Canucks",
+                                                                                     "abbreviation":  "VAN"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892801",
+                       "date":  "2026-11-27T20:00Z",
+                       "name":  "Florida Panthers at Washington Capitals",
+                       "shortName":  "FLA @ WSH",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "23",
+                                                                                     "location":  "Washington",
+                                                                                     "name":  "Capitals",
+                                                                                     "displayName":  "Washington Capitals",
+                                                                                     "shortDisplayName":  "Capitals",
+                                                                                     "abbreviation":  "WSH"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "26",
+                                                                                     "location":  "Florida",
+                                                                                     "name":  "Panthers",
+                                                                                     "displayName":  "Florida Panthers",
+                                                                                     "shortDisplayName":  "Panthers",
+                                                                                     "abbreviation":  "FLA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892802",
+                       "date":  "2026-11-27T20:00Z",
+                       "name":  "Detroit Red Wings at Columbus Blue Jackets",
+                       "shortName":  "DET @ CBJ",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "29",
+                                                                                     "location":  "Columbus",
+                                                                                     "name":  "Blue Jackets",
+                                                                                     "displayName":  "Columbus Blue Jackets",
+                                                                                     "shortDisplayName":  "Blue Jackets",
+                                                                                     "abbreviation":  "CBJ"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "5",
+                                                                                     "location":  "Detroit",
+                                                                                     "name":  "Red Wings",
+                                                                                     "displayName":  "Detroit Red Wings",
+                                                                                     "shortDisplayName":  "Red Wings",
+                                                                                     "abbreviation":  "DET"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892803",
+                       "date":  "2026-11-27T21:00Z",
+                       "name":  "Colorado Avalanche at Minnesota Wild",
+                       "shortName":  "COL @ MIN",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "30",
+                                                                                     "location":  "Minnesota",
+                                                                                     "name":  "Wild",
+                                                                                     "displayName":  "Minnesota Wild",
+                                                                                     "shortDisplayName":  "Wild",
+                                                                                     "abbreviation":  "MIN"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "17",
+                                                                                     "location":  "Colorado",
+                                                                                     "name":  "Avalanche",
+                                                                                     "displayName":  "Colorado Avalanche",
+                                                                                     "shortDisplayName":  "Avalanche",
+                                                                                     "abbreviation":  "COL"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892804",
+                       "date":  "2026-11-27T21:00Z",
+                       "name":  "Los Angeles Kings at Anaheim Ducks",
+                       "shortName":  "LA @ ANA",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "25",
+                                                                                     "location":  "Anaheim",
+                                                                                     "name":  "Ducks",
+                                                                                     "displayName":  "Anaheim Ducks",
+                                                                                     "shortDisplayName":  "Ducks",
+                                                                                     "abbreviation":  "ANA"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "8",
+                                                                                     "location":  "Los Angeles",
+                                                                                     "name":  "Kings",
+                                                                                     "displayName":  "Los Angeles Kings",
+                                                                                     "shortDisplayName":  "Kings",
+                                                                                     "abbreviation":  "LA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892805",
+                       "date":  "2026-11-27T21:00Z",
+                       "name":  "Vegas Golden Knights at San Jose Sharks",
+                       "shortName":  "VGK @ SJ",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "18",
+                                                                                     "location":  "San Jose",
+                                                                                     "name":  "Sharks",
+                                                                                     "displayName":  "San Jose Sharks",
+                                                                                     "shortDisplayName":  "Sharks",
+                                                                                     "abbreviation":  "SJ"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "37",
+                                                                                     "location":  "Vegas",
+                                                                                     "name":  "Golden Knights",
+                                                                                     "displayName":  "Vegas Golden Knights",
+                                                                                     "shortDisplayName":  "Golden Knights",
+                                                                                     "abbreviation":  "VGK"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892806",
+                       "date":  "2026-11-27T22:30Z",
+                       "name":  "New York Rangers at Chicago Blackhawks",
+                       "shortName":  "NYR @ CHI",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "4",
+                                                                                     "location":  "Chicago",
+                                                                                     "name":  "Blackhawks",
+                                                                                     "displayName":  "Chicago Blackhawks",
+                                                                                     "shortDisplayName":  "Blackhawks",
+                                                                                     "abbreviation":  "CHI"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "13",
+                                                                                     "location":  "New York",
+                                                                                     "name":  "Rangers",
+                                                                                     "displayName":  "New York Rangers",
+                                                                                     "shortDisplayName":  "Rangers",
+                                                                                     "abbreviation":  "NYR"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892807",
+                       "date":  "2026-11-28T00:30Z",
+                       "name":  "Winnipeg Jets at New York Islanders",
+                       "shortName":  "WPG @ NYI",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "12",
+                                                                                     "location":  "New York",
+                                                                                     "name":  "Islanders",
+                                                                                     "displayName":  "New York Islanders",
+                                                                                     "shortDisplayName":  "Islanders",
+                                                                                     "abbreviation":  "NYI"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "28",
+                                                                                     "location":  "Winnipeg",
+                                                                                     "name":  "Jets",
+                                                                                     "displayName":  "Winnipeg Jets",
+                                                                                     "shortDisplayName":  "Jets",
+                                                                                     "abbreviation":  "WPG"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892808",
+                       "date":  "2026-11-28T01:00Z",
+                       "name":  "Pittsburgh Penguins at Buffalo Sabres",
+                       "shortName":  "PIT @ BUF",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "2",
+                                                                                     "location":  "Buffalo",
+                                                                                     "name":  "Sabres",
+                                                                                     "displayName":  "Buffalo Sabres",
+                                                                                     "shortDisplayName":  "Sabres",
+                                                                                     "abbreviation":  "BUF"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "16",
+                                                                                     "location":  "Pittsburgh",
+                                                                                     "name":  "Penguins",
+                                                                                     "displayName":  "Pittsburgh Penguins",
+                                                                                     "shortDisplayName":  "Penguins",
+                                                                                     "abbreviation":  "PIT"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   },
+                   {
+                       "id":  "401892809",
+                       "date":  "2026-11-28T01:00Z",
+                       "name":  "Seattle Kraken at Edmonton Oilers",
+                       "shortName":  "SEA @ EDM",
+                       "competitions":  [
+                                            {
+                                                "competitors":  [
+                                                                    {
+                                                                        "homeAway":  "home",
+                                                                        "team":  {
+                                                                                     "id":  "6",
+                                                                                     "location":  "Edmonton",
+                                                                                     "name":  "Oilers",
+                                                                                     "displayName":  "Edmonton Oilers",
+                                                                                     "shortDisplayName":  "Oilers",
+                                                                                     "abbreviation":  "EDM"
+                                                                                 }
+                                                                    },
+                                                                    {
+                                                                        "homeAway":  "away",
+                                                                        "team":  {
+                                                                                     "id":  "124292",
+                                                                                     "location":  "Seattle",
+                                                                                     "name":  "Kraken",
+                                                                                     "displayName":  "Seattle Kraken",
+                                                                                     "shortDisplayName":  "Kraken",
+                                                                                     "abbreviation":  "SEA"
+                                                                                 }
+                                                                    }
+                                                                ]
+                                            }
+                                        ]
+                   }
+               ]
+}

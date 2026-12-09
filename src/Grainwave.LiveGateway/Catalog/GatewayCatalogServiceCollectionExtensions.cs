@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Grainwave.LiveGateway.Catalog;
+
+/// <summary>
+/// Registers the shared per-backend channel catalog hosted service and bounded disk logo cache.
+/// </summary>
+public static class GatewayCatalogServiceCollectionExtensions
+{
+    public static IServiceCollection AddGatewayCatalog(this IServiceCollection services)
+    {
+        services.AddOptions<ChannelCatalogOptions>();
+        services.TryAddSingleton<ChannelCatalog>();
+        services.TryAddSingleton<IChannelCatalog>(provider => provider.GetRequiredService<ChannelCatalog>());
+        services.AddHostedService(provider => provider.GetRequiredService<ChannelCatalog>());
+        services.TryAddSingleton<ILogoCache, LogoCache>();
+        return services;
+    }
+}

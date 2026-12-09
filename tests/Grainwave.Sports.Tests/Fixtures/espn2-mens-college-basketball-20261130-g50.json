@@ -1,0 +1,1068 @@
+{
+  "events": [
+    {
+      "id": "401928625",
+      "date": "2026-12-01T01:00Z",
+      "name": "Lindenwood Lions at Missouri State Bears",
+      "shortName": "LIN @ MOST",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "61",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-2"
+                }
+              ],
+              "team": {
+                "id": "2623",
+                "location": "Missouri State",
+                "name": "Bears",
+                "displayName": "Missouri State Bears",
+                "shortDisplayName": "Missouri St",
+                "abbreviation": "MOST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2623.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "84",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ],
+              "team": {
+                "id": "2815",
+                "location": "Lindenwood",
+                "name": "Lions",
+                "displayName": "Lindenwood Lions",
+                "shortDisplayName": "Lindenwood",
+                "abbreviation": "LIN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2815.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Great Southern Bank Arena",
+            "address": {
+              "city": "Springfield"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401927383",
+      "date": "2026-12-01T01:00Z",
+      "name": "Washington State Cougars at Murray State Racers",
+      "shortName": "WSU @ MUR",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "shortDetail": "1:19 - 2nd"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "74",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-1"
+                }
+              ],
+              "team": {
+                "id": "93",
+                "location": "Murray State",
+                "name": "Racers",
+                "displayName": "Murray State Racers",
+                "shortDisplayName": "Murray St",
+                "abbreviation": "MUR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/93.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "72",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ],
+              "team": {
+                "id": "265",
+                "location": "Washington State",
+                "name": "Cougars",
+                "displayName": "Washington State Cougars",
+                "shortDisplayName": "Washington St",
+                "abbreviation": "WSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/265.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "CFSB Center",
+            "address": {
+              "city": "Murray"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401925881",
+      "date": "2026-12-01T01:00Z",
+      "name": "Montana State Bobcats at South Dakota Coyotes",
+      "shortName": "MTST @ SDAK",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "72",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-6"
+                }
+              ],
+              "team": {
+                "id": "233",
+                "location": "South Dakota",
+                "name": "Coyotes",
+                "displayName": "South Dakota Coyotes",
+                "shortDisplayName": "South Dakota",
+                "abbreviation": "SDAK",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/233.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "84",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ],
+              "team": {
+                "id": "147",
+                "location": "Montana State",
+                "name": "Bobcats",
+                "displayName": "Montana State Bobcats",
+                "shortDisplayName": "Montana St",
+                "abbreviation": "MTST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/147.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "Summit League Network",
+                "Midco Sports Plus"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Sanford Coyote Sports Center",
+            "address": {
+              "city": "Vermillion"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401919737",
+      "date": "2026-12-01T01:00Z",
+      "name": "Chicago State Cougars at Evansville Purple Aces",
+      "shortName": "CHST @ EVAN",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "shortDetail": "3:31 - 2nd"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "74",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-4"
+                }
+              ],
+              "team": {
+                "id": "339",
+                "location": "Evansville",
+                "name": "Purple Aces",
+                "displayName": "Evansville Purple Aces",
+                "shortDisplayName": "Evansville",
+                "abbreviation": "EVAN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/339.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "72",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ],
+              "team": {
+                "id": "2130",
+                "location": "Chicago State",
+                "name": "Cougars",
+                "displayName": "Chicago State Cougars",
+                "shortDisplayName": "Chicago St",
+                "abbreviation": "CHST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2130.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Ford Center",
+            "address": {
+              "city": "Evansville"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401921735",
+      "date": "2026-12-01T02:00Z",
+      "name": "Montana Grizzlies at Arizona State Sun Devils",
+      "shortName": "MONT @ ASU",
+      "status": {
+        "type": {
+          "name": "STATUS_IN_PROGRESS",
+          "state": "in",
+          "shortDetail": "17:46 - 2nd"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "43",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-2"
+                }
+              ],
+              "team": {
+                "id": "9",
+                "location": "Arizona State",
+                "name": "Sun Devils",
+                "displayName": "Arizona State Sun Devils",
+                "shortDisplayName": "Arizona St",
+                "abbreviation": "ASU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/9.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "27",
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-3"
+                }
+              ],
+              "team": {
+                "id": "149",
+                "location": "Montana",
+                "name": "Grizzlies",
+                "displayName": "Montana Grizzlies",
+                "shortDisplayName": "Montana",
+                "abbreviation": "MONT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/149.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Desert Financial Arena",
+            "address": {
+              "city": "Tempe"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401920687",
+      "date": "2026-11-30T23:30Z",
+      "name": "Rider Broncs at UConn Huskies",
+      "shortName": "RID @ CONN",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "103",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-2"
+                }
+              ],
+              "team": {
+                "id": "41",
+                "location": "UConn",
+                "name": "Huskies",
+                "displayName": "UConn Huskies",
+                "shortDisplayName": "UConn",
+                "abbreviation": "CONN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/41.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "49",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-8"
+                }
+              ],
+              "team": {
+                "id": "2520",
+                "location": "Rider",
+                "name": "Broncs",
+                "displayName": "Rider Broncs",
+                "shortDisplayName": "Rider",
+                "abbreviation": "RID",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2520.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "FS1"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "M&T Bank Center at Gampel Pavilion",
+            "address": {
+              "city": "Storrs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401925100",
+      "date": "2026-11-30T17:00Z",
+      "name": "Southwestern Adventist Knights at Texas A&M-Corpus Christi Islanders",
+      "shortName": "SWA @ AMCC",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "79",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ],
+              "team": {
+                "id": "357",
+                "location": "Texas A&M-Corpus Christi",
+                "name": "Islanders",
+                "displayName": "Texas A&M-Corpus Christi Islanders",
+                "shortDisplayName": "Texas A&M-CC",
+                "abbreviation": "AMCC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/357.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "36",
+              "winner": false,
+              "team": {
+                "id": "2903",
+                "location": "Southwestern Adventist",
+                "name": "Knights",
+                "displayName": "Southwestern Adventist Knights",
+                "shortDisplayName": "SW Adventist",
+                "abbreviation": "SWA",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2903.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Hilliard Center",
+            "address": {
+              "city": "Corpus Christi"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401926789",
+      "date": "2026-12-01T00:00Z",
+      "name": "Florida A&M Rattlers at Kennesaw State Owls",
+      "shortName": "FAMU @ KENN",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "70",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ],
+              "team": {
+                "id": "338",
+                "location": "Kennesaw State",
+                "name": "Owls",
+                "displayName": "Kennesaw State Owls",
+                "shortDisplayName": "Kennesaw St",
+                "abbreviation": "KENN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/338.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "54",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "0-8"
+                }
+              ],
+              "team": {
+                "id": "50",
+                "location": "Florida A&M",
+                "name": "Rattlers",
+                "displayName": "Florida A&M Rattlers",
+                "shortDisplayName": "Florida A&M",
+                "abbreviation": "FAMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/50.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "VyStar Arena",
+            "address": {
+              "city": "Kennesaw"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401925633",
+      "date": "2026-12-01T00:00Z",
+      "name": "Central Penn Knights at Coppin State Eagles",
+      "shortName": "CPC @ COPP",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "106",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-7"
+                }
+              ],
+              "team": {
+                "id": "2154",
+                "location": "Coppin State",
+                "name": "Eagles",
+                "displayName": "Coppin State Eagles",
+                "shortDisplayName": "Coppin St",
+                "abbreviation": "COPP",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2154.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "27",
+              "winner": false,
+              "team": {
+                "id": "3164",
+                "location": "Central Penn",
+                "name": "Knights",
+                "displayName": "Central Penn Knights",
+                "shortDisplayName": "Central Penn",
+                "abbreviation": "CPC"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "MEAC Network"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Physical Education Complex",
+            "address": {
+              "city": "Baltimore"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401921267",
+      "date": "2026-12-01T00:00Z",
+      "name": "Hartwick Hawks at Loyola Maryland Greyhounds",
+      "shortName": "HRTW @ L-MD",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "62",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ],
+              "team": {
+                "id": "2352",
+                "location": "Loyola Maryland",
+                "name": "Greyhounds",
+                "displayName": "Loyola Maryland Greyhounds",
+                "shortDisplayName": "Loyola MD",
+                "abbreviation": "L-MD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2352.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "54",
+              "winner": false,
+              "team": {
+                "id": "173",
+                "location": "Hartwick",
+                "name": "Hawks",
+                "displayName": "Hartwick Hawks",
+                "shortDisplayName": "Hartwick",
+                "abbreviation": "HRTW",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/173.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "Patriot League TV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Reitz Arena",
+            "address": {
+              "city": "Baltimore"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401911280",
+      "date": "2026-12-01T00:00Z",
+      "name": "Binghamton Bearcats at Fairleigh Dickinson Knights",
+      "shortName": "BING @ FDU",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "76",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ],
+              "team": {
+                "id": "161",
+                "location": "Fairleigh Dickinson",
+                "name": "Knights",
+                "displayName": "Fairleigh Dickinson Knights",
+                "shortDisplayName": "FDU",
+                "abbreviation": "FDU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/161.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "70",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ],
+              "team": {
+                "id": "2066",
+                "location": "Binghamton",
+                "name": "Bearcats",
+                "displayName": "Binghamton Bearcats",
+                "shortDisplayName": "Binghamton",
+                "abbreviation": "BING",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2066.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "NEC Front Row"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Bogota Savings Bank Center",
+            "address": {
+              "city": "Hackensack"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401929596",
+      "date": "2026-12-01T00:30Z",
+      "name": "Champion Christian Tigers at McNeese Cowboys",
+      "shortName": "CHCC @ MCN",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "86",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-2"
+                }
+              ],
+              "team": {
+                "id": "2377",
+                "location": "McNeese",
+                "name": "Cowboys",
+                "displayName": "McNeese Cowboys",
+                "shortDisplayName": "McNeese",
+                "abbreviation": "MCN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2377.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "64",
+              "winner": false,
+              "team": {
+                "id": "3134",
+                "location": "Champion Christian",
+                "name": "Tigers",
+                "displayName": "Champion Christian Tigers",
+                "shortDisplayName": "Champ Chrstn",
+                "abbreviation": "CHCC"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Townsley Law Arena",
+            "address": {
+              "city": "Lake Charles"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401919034",
+      "date": "2026-12-01T00:30Z",
+      "name": "Southeast Missouri State Redhawks at Wichita State Shockers",
+      "shortName": "SEMO @ WICH",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "97",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-1"
+                }
+              ],
+              "team": {
+                "id": "2724",
+                "location": "Wichita State",
+                "name": "Shockers",
+                "displayName": "Wichita State Shockers",
+                "shortDisplayName": "Wichita St",
+                "abbreviation": "WICH",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2724.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "70",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ],
+              "team": {
+                "id": "2546",
+                "location": "Southeast Missouri State",
+                "name": "Redhawks",
+                "displayName": "Southeast Missouri State Redhawks",
+                "shortDisplayName": "SE Missouri",
+                "abbreviation": "SEMO",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2546.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Charles Koch Arena",
+            "address": {
+              "city": "Wichita"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401924954",
+      "date": "2026-12-01T01:00Z",
+      "name": "Western Illinois Leathernecks at Houston Christian Huskies",
+      "shortName": "WIU @ HCU",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "80",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-1"
+                }
+              ],
+              "team": {
+                "id": "2277",
+                "location": "Houston Christian",
+                "name": "Huskies",
+                "displayName": "Houston Christian Huskies",
+                "shortDisplayName": "Hou Christian",
+                "abbreviation": "HCU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2277.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "65",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-8"
+                }
+              ],
+              "team": {
+                "id": "2710",
+                "location": "Western Illinois",
+                "name": "Leathernecks",
+                "displayName": "Western Illinois Leathernecks",
+                "shortDisplayName": "W Illinois",
+                "abbreviation": "WIU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2710.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Sharp Gymnasium",
+            "address": {
+              "city": "Houston"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "401921010",
+      "date": "2026-12-01T01:00Z",
+      "name": "Peru State Bobcats at Kansas City Roos",
+      "shortName": "PSC @ KC",
+      "status": {
+        "type": {
+          "name": "STATUS_FINAL",
+          "state": "post",
+          "shortDetail": "Final"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "102",
+              "winner": true,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-5"
+                }
+              ],
+              "team": {
+                "id": "140",
+                "location": "Kansas City",
+                "name": "Roos",
+                "displayName": "Kansas City Roos",
+                "shortDisplayName": "Kansas City",
+                "abbreviation": "KC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/140.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "57",
+              "winner": false,
+              "team": {
+                "id": "596",
+                "location": "Peru State",
+                "name": "Bobcats",
+                "displayName": "Peru State Bobcats",
+                "shortDisplayName": "Peru State",
+                "abbreviation": "PSC"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "Summit League Network",
+                "Midco Sports Plus"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Swinney Center",
+            "address": {
+              "city": "Kansas City"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

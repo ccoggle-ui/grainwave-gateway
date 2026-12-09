@@ -1,0 +1,12 @@
+[
+  {
+    "id": 12,
+    "name": "Sports",
+    "channel_count": 42
+  },
+  {
+    "id": 15,
+    "name": "News",
+    "channel_count": 18
+  }
+]

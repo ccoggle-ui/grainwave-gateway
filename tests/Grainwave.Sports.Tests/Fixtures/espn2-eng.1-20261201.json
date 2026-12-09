@@ -1,0 +1,106 @@
+{
+  "events": [
+    {
+      "id": "401879221",
+      "date": "2026-12-01T20:00Z",
+      "name": "Ipswich Town at Coventry City",
+      "shortName": "IPS @ COV",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "shortDetail": "Scheduled"
+        }
+      },
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "0",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-0-8"
+                }
+              ],
+              "team": {
+                "id": "388",
+                "location": "Coventry City",
+                "name": "Coventry City",
+                "displayName": "Coventry City",
+                "shortDisplayName": "Coventry",
+                "abbreviation": "COV",
+                "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "winner": false,
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-3-6"
+                }
+              ],
+              "team": {
+                "id": "373",
+                "location": "Ipswich Town",
+                "name": "Ipswich Town",
+                "displayName": "Ipswich Town",
+                "shortDisplayName": "Ipswich",
+                "abbreviation": "IPS",
+                "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "USA Net",
+                "Universo"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Coventry Building Society Arena",
+            "address": {
+              "city": "Coventry"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "name": "DraftKings"
+              },
+              "details": "COV +135",
+              "overUnder": 2.5,
+              "moneyline": {
+                "away": {
+                  "close": {
+                    "odds": "+200"
+                  }
+                },
+                "home": {
+                  "close": {
+                    "odds": "+135"
+                  }
+                }
+              },
+              "pointSpread": {
+                "home": {
+                  "close": {
+                    "line": "-0.5"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,706 @@
+{
+  "generator": "capture-livetv.ps1",
+  "outcome": "ok",
+  "capturedUtc": "2026-12-03T01:31:43.5054725Z",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "channelProfileId": 1,
+  "channelSelection": "name contains /ESPN|FS1|FOX|NBC|CBS|ABC|TNT|NFL|NBA/ or channel_number 7000-7999",
+  "scrubbedFields": 0,
+  "teamarr": "captured",
+  "requests": [
+    {
+      "purpose": "teamarr managed channels",
+      "method": "GET",
+      "hop": 0,
+      "host": "127.0.0.1:9195",
+      "path": "/api/v1/channels/managed",
+      "status": 200,
+      "bytes": 145280,
+      "elapsedMs": 79,
+      "error": null
+    },
+    {
+      "purpose": "teamarr xmltv",
+      "method": "GET",
+      "hop": 0,
+      "host": "127.0.0.1:9195",
+      "path": "/api/v1/epg/xmltv",
+      "status": 200,
+      "bytes": 619387,
+      "elapsedMs": 69,
+      "error": null
+    },
+    {
+      "purpose": "dispatcharr channels page 1",
+      "method": "GET",
+      "hop": 0,
+      "host": "127.0.0.1:9191",
+      "path": "/api/channels/channels/?page_size=10000&channel_profile_id=1",
+      "status": 200,
+      "bytes": 2108818,
+      "elapsedMs": 797,
+      "error": null
+    },
+    {
+      "purpose": "dispatcharr grid",
+      "method": "GET",
+      "hop": 0,
+      "host": "127.0.0.1:9191",
+      "path": "/api/epg/grid/?start=2026-12-03T00:31:42Z&end=2026-12-03T06:31:42Z&channel_profile_id=1",
+      "status": 200,
+      "bytes": 5271914,
+      "elapsedMs": 448,
+      "error": null
+    },
+    {
+      "purpose": "espn nfl 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/nfl/scoreboard?dates=20261202&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 5115,
+      "elapsedMs": 207,
+      "error": null
+    },
+    {
+      "purpose": "espn nfl 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/nfl/scoreboard?dates=20261203&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 22993,
+      "elapsedMs": 179,
+      "error": null
+    },
+    {
+      "purpose": "espn nfl 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/nfl/scoreboard?dates=20261204&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 5115,
+      "elapsedMs": 163,
+      "error": null
+    },
+    {
+      "purpose": "espn nba 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261202&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 161584,
+      "elapsedMs": 124,
+      "error": null
+    },
+    {
+      "purpose": "espn nba 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261203&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 50755,
+      "elapsedMs": 141,
+      "error": null
+    },
+    {
+      "purpose": "espn nba 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261204&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 43750,
+      "elapsedMs": 136,
+      "error": null
+    },
+    {
+      "purpose": "espn college-football 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/college-football/scoreboard?dates=20261202&limit=500&enable=odds&groups=80",
+      "status": 200,
+      "bytes": 3819,
+      "elapsedMs": 137,
+      "error": null
+    },
+    {
+      "purpose": "espn college-football 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/college-football/scoreboard?dates=20261202&limit=500&enable=odds&groups=81",
+      "status": 200,
+      "bytes": 3819,
+      "elapsedMs": 142,
+      "error": null
+    },
+    {
+      "purpose": "espn college-football 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/college-football/scoreboard?dates=20261203&limit=500&enable=odds&groups=80",
+      "status": 200,
+      "bytes": 3819,
+      "elapsedMs": 126,
+      "error": null
+    },
+    {
+      "purpose": "espn college-football 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/college-football/scoreboard?dates=20261203&limit=500&enable=odds&groups=81",
+      "status": 200,
+      "bytes": 3819,
+      "elapsedMs": 130,
+      "error": null
+    },
+    {
+      "purpose": "espn college-football 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/college-football/scoreboard?dates=20261204&limit=500&enable=odds&groups=80",
+      "status": 200,
+      "bytes": 98251,
+      "elapsedMs": 141,
+      "error": null
+    },
+    {
+      "purpose": "espn college-football 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/football/college-football/scoreboard?dates=20261204&limit=500&enable=odds&groups=81",
+      "status": 200,
+      "bytes": 3819,
+      "elapsedMs": 119,
+      "error": null
+    },
+    {
+      "purpose": "espn mens-college-basketball 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20261202&limit=500&enable=odds&groups=50",
+      "status": 200,
+      "bytes": 1052295,
+      "elapsedMs": 144,
+      "error": null
+    },
+    {
+      "purpose": "espn mens-college-basketball 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20261203&limit=500&enable=odds&groups=50",
+      "status": 200,
+      "bytes": 458474,
+      "elapsedMs": 110,
+      "error": null
+    },
+    {
+      "purpose": "espn mens-college-basketball 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=20261204&limit=500&enable=odds&groups=50",
+      "status": 200,
+      "bytes": 260239,
+      "elapsedMs": 104,
+      "error": null
+    },
+    {
+      "purpose": "espn eng.1 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20261202&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 88728,
+      "elapsedMs": 181,
+      "error": null
+    },
+    {
+      "purpose": "espn eng.1 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20261203&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 15516,
+      "elapsedMs": 125,
+      "error": null
+    },
+    {
+      "purpose": "espn eng.1 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=20261204&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 2623,
+      "elapsedMs": 161,
+      "error": null
+    },
+    {
+      "purpose": "espn esp.1 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=20261202&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 39566,
+      "elapsedMs": 144,
+      "error": null
+    },
+    {
+      "purpose": "espn esp.1 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=20261203&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 2767,
+      "elapsedMs": 152,
+      "error": null
+    },
+    {
+      "purpose": "espn esp.1 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=20261204&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 15581,
+      "elapsedMs": 130,
+      "error": null
+    },
+    {
+      "purpose": "espn mex.1 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/mex.1/scoreboard?dates=20261202&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 15648,
+      "elapsedMs": 126,
+      "error": null
+    },
+    {
+      "purpose": "espn mex.1 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/mex.1/scoreboard?dates=20261203&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 14516,
+      "elapsedMs": 150,
+      "error": null
+    },
+    {
+      "purpose": "espn mex.1 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/soccer/mex.1/scoreboard?dates=20261204&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 2206,
+      "elapsedMs": 155,
+      "error": null
+    },
+    {
+      "purpose": "espn nhl 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20261202&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 42660,
+      "elapsedMs": 161,
+      "error": null
+    },
+    {
+      "purpose": "espn nhl 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20261203&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 249067,
+      "elapsedMs": 109,
+      "error": null
+    },
+    {
+      "purpose": "espn nhl 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20261204&limit=500&enable=odds",
+      "status": 200,
+      "bytes": 61031,
+      "elapsedMs": 111,
+      "error": null
+    },
+    {
+      "purpose": "espn womens-college-basketball 20261202",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20261202&limit=500&enable=odds&groups=50",
+      "status": 200,
+      "bytes": 1140312,
+      "elapsedMs": 164,
+      "error": null
+    },
+    {
+      "purpose": "espn womens-college-basketball 20261203",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20261203&limit=500&enable=odds&groups=50",
+      "status": 200,
+      "bytes": 848903,
+      "elapsedMs": 133,
+      "error": null
+    },
+    {
+      "purpose": "espn womens-college-basketball 20261204",
+      "method": "GET",
+      "hop": 0,
+      "host": "site.api.espn.com",
+      "path": "/apis/site/v2/sports/basketball/womens-college-basketball/scoreboard?dates=20261204&limit=500&enable=odds&groups=50",
+      "status": 200,
+      "bytes": 184624,
+      "elapsedMs": 115,
+      "error": null
+    }
+  ],
+  "counts": {
+    "teamarrManagedChannels": 145,
+    "dispatcharrChannelsTotal": 2426,
+    "dispatcharrChannelsSelected": 1557,
+    "dispatcharrTvgIds": 1229,
+    "dispatcharrProgrammesTotal": 12887,
+    "dispatcharrProgrammesKept": 9331,
+    "espnLeagues": [
+      {
+        "id": "nfl",
+        "path": "football/nfl",
+        "groups": [],
+        "source": "default"
+      },
+      {
+        "id": "nba",
+        "path": "basketball/nba",
+        "groups": [],
+        "source": "default+teamarr"
+      },
+      {
+        "id": "college-football",
+        "path": "football/college-football",
+        "groups": [
+          "80",
+          "81"
+        ],
+        "source": "default"
+      },
+      {
+        "id": "mens-college-basketball",
+        "path": "basketball/mens-college-basketball",
+        "groups": [
+          "50"
+        ],
+        "source": "default+teamarr"
+      },
+      {
+        "id": "eng.1",
+        "path": "soccer/eng.1",
+        "groups": [],
+        "source": "teamarr"
+      },
+      {
+        "id": "esp.1",
+        "path": "soccer/esp.1",
+        "groups": [],
+        "source": "teamarr"
+      },
+      {
+        "id": "mex.1",
+        "path": "soccer/mex.1",
+        "groups": [],
+        "source": "teamarr"
+      },
+      {
+        "id": "nhl",
+        "path": "hockey/nhl",
+        "groups": [],
+        "source": "teamarr"
+      },
+      {
+        "id": "womens-college-basketball",
+        "path": "basketball/womens-college-basketball",
+        "groups": [
+          "50"
+        ],
+        "source": "teamarr"
+      }
+    ],
+    "espnDates": [
+      "20261202",
+      "20261203",
+      "20261204"
+    ],
+    "espnFilesPerLeague": {
+      "nfl": 3,
+      "nba": 3,
+      "college-football": 3,
+      "mens-college-basketball": 3,
+      "eng.1": 3,
+      "esp.1": 3,
+      "mex.1": 3,
+      "nhl": 3,
+      "womens-college-basketball": 3
+    },
+    "crossSource": {
+      "teamarrEvents": 145,
+      "teamarrEventsInEspn": 145,
+      "teamarrEventsInGrid": 145,
+      "teamarrEventsInBoth": 145
+    }
+  },
+  "notes": [
+    "Channels are projected to gateway fields; stream URLs, overrides and other credential-bearing members are dropped.",
+    "Grid programmes are limited to the selected channels through their tvg ids. A tvg id shared with an unselected channel also brings that channel's programmes.",
+    "ESPN events are trimmed to the fields the game index and scoreboard need (teams with logos, scores, status, broadcasts, venue with city, first odds block); links are not captured.",
+    "ESPN leagues are the four plan leagues plus every ESPN league id Teamarr managed channels reference.",
+    "Anything larger than 1 MB is gzipped and the plain file removed."
+  ],
+  "files": [
+    {
+      "name": "teamarr-managed-channels.json",
+      "kind": "teamarr-managed",
+      "bytes": 184881,
+      "gzip": false,
+      "sha256": "2bbf248560b97ee127386649296d1647c3a6f618d0dd55efa6149b9f603989a4"
+    },
+    {
+      "name": "teamarr-epg.xmltv",
+      "kind": "teamarr-xmltv",
+      "bytes": 619387,
+      "gzip": false,
+      "sha256": "dcebdcaeca55ba6a50a8a1365deb94d8186e93778b21f7e8a30752e086154c7d"
+    },
+    {
+      "name": "dispatcharr-channels.json",
+      "kind": "dispatcharr-channels",
+      "bytes": 943530,
+      "gzip": false,
+      "sha256": "bf4596bf3a1010f5b1527ba7686d814c67a4037adcf4654f24be2b2802642de5"
+    },
+    {
+      "name": "dispatcharr-grid.json.gz",
+      "kind": "dispatcharr-grid",
+      "bytes": 349659,
+      "gzip": true,
+      "sha256": "0ce64a0bb58ea6d0c3e466fac46f11753728bac0f03cc1a290435f4b1798a803"
+    },
+    {
+      "name": "espn-nfl-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 258,
+      "gzip": false,
+      "sha256": "30821cf4a75adc76dc907d95bec70f8e21e5bdd1a0d530de301b53a184398ae3"
+    },
+    {
+      "name": "espn-nfl-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 10442,
+      "gzip": false,
+      "sha256": "ca4cd190d946af948a3154676e18118408195e485a006a7508f58bf9037e59f8"
+    },
+    {
+      "name": "espn-nfl-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 258,
+      "gzip": false,
+      "sha256": "fc6d56e6a157f456f738c470746f6d2e1bf0f8b699d438138d5ca5316288fcc6"
+    },
+    {
+      "name": "espn-nba-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 40942,
+      "gzip": false,
+      "sha256": "a3368cb291cba191180b47c2b1ce9d8b00dee57d30fb4823de5bb9a3c5b1817e"
+    },
+    {
+      "name": "espn-nba-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 15267,
+      "gzip": false,
+      "sha256": "68f12bc8cc347c5b09646b8f98e243d25740c7e15f149af4082a1d1f50936638"
+    },
+    {
+      "name": "espn-nba-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 20735,
+      "gzip": false,
+      "sha256": "a4fd76f875680ea9b2661561553a7bddaa49865429dbf0d212dd195877d3c3fd"
+    },
+    {
+      "name": "espn-college-football-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 284,
+      "gzip": false,
+      "sha256": "211c3e87c6713f6bc8f5f05f208bd80b9f8a003a8c520351424d0324f61906ca"
+    },
+    {
+      "name": "espn-college-football-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 284,
+      "gzip": false,
+      "sha256": "5590bba44a093e148ae87ace5e2fc8a294e1bf2c67f49f674f98464cdd5a86e9"
+    },
+    {
+      "name": "espn-college-football-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 51363,
+      "gzip": false,
+      "sha256": "e4251b1a8a00eff1172e235cd5276d64a328604843d77a203c73184e63b85ce8"
+    },
+    {
+      "name": "espn-mens-college-basketball-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 246980,
+      "gzip": false,
+      "sha256": "148074aa279a913c50caba9d7e8350c3a06e70a041372ad203d66c9d6fd3e5af"
+    },
+    {
+      "name": "espn-mens-college-basketball-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 168619,
+      "gzip": false,
+      "sha256": "7d0dec19d1f7131898e28c730952c0460b9d9b7f795c3dc7a4dee167ff056e39"
+    },
+    {
+      "name": "espn-mens-college-basketball-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 47367,
+      "gzip": false,
+      "sha256": "1d38695e6a0fea4f409cdaef22a19545e503fc45910537f5c0562480a03f5ded"
+    },
+    {
+      "name": "espn-eng.1-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 18513,
+      "gzip": false,
+      "sha256": "3c2df5472127dde3de8660cfbb5b2aecf11a20cf314a3f360e5d75b037b29af2"
+    },
+    {
+      "name": "espn-eng.1-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 9405,
+      "gzip": false,
+      "sha256": "c6764f66e433c01f5139626015a599e1dc79f12e91dfff304a504d8c3ed70521"
+    },
+    {
+      "name": "espn-eng.1-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 260,
+      "gzip": false,
+      "sha256": "14129eb106da3a396812f87be5d468d46d0f407c838f04ceda605666a8546662"
+    },
+    {
+      "name": "espn-esp.1-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 4939,
+      "gzip": false,
+      "sha256": "1f8c9367ffa5a7379247f7fa1f91ff9fa0cba4145418e80fb6f839b32ce79355"
+    },
+    {
+      "name": "espn-esp.1-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 260,
+      "gzip": false,
+      "sha256": "5b95450512a39e1b68a97c8a0d2aeac7938eabd6f3efba9d79074feeb0068bcd"
+    },
+    {
+      "name": "espn-esp.1-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 9371,
+      "gzip": false,
+      "sha256": "28f19ad49537a625a9ded2d069b8b1fcf3b6ce768f8d821c8b5f9ee4a08a2605"
+    },
+    {
+      "name": "espn-mex.1-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 8856,
+      "gzip": false,
+      "sha256": "142f6b24328da9b9bdbb67d456fc63f8a4f1cdca1c9180f776b88a2d39b2e02c"
+    },
+    {
+      "name": "espn-mex.1-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 8870,
+      "gzip": false,
+      "sha256": "6d00c0d35d0a500bd068e3a8c7c15e1e17e5c3a8c1192db0324e313627337516"
+    },
+    {
+      "name": "espn-mex.1-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 260,
+      "gzip": false,
+      "sha256": "fb67f76939bf1dd2c74f4f2a9e82d964ec6d3b40aec29bb8141e994eb2f34a09"
+    },
+    {
+      "name": "espn-nhl-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 15272,
+      "gzip": false,
+      "sha256": "a8645b06aa9cc6504ff71c641cfb19d575fd63151762b308a881a6e7bd844e07"
+    },
+    {
+      "name": "espn-nhl-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 124397,
+      "gzip": false,
+      "sha256": "c247770f8243f749598a55ca03ff761ac705b08a35f9795d615722c1f19db697"
+    },
+    {
+      "name": "espn-nhl-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 10256,
+      "gzip": false,
+      "sha256": "1f67dba42b86dfa8f8a33f1e5964be113badc56aa2eb6f489516d6138960124f"
+    },
+    {
+      "name": "espn-womens-college-basketball-20261202.json",
+      "kind": "espn-scoreboard",
+      "bytes": 181122,
+      "gzip": false,
+      "sha256": "f5cfc9b1bb0b709ca20905354d036aaa9c59d735521b1fd6a6fb74c5bde63500"
+    },
+    {
+      "name": "espn-womens-college-basketball-20261203.json",
+      "kind": "espn-scoreboard",
+      "bytes": 148070,
+      "gzip": false,
+      "sha256": "eec5dfcb74d9b07d935a25deba014ddd495958419703072c30814ca804373c3f"
+    },
+    {
+      "name": "espn-womens-college-basketball-20261204.json",
+      "kind": "espn-scoreboard",
+      "bytes": 31704,
+      "gzip": false,
+      "sha256": "0e17079776c26314b14261875ab66d68e2eaf256e56d57999bec619a43347ddd"
+    }
+  ]
+}

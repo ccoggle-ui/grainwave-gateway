@@ -1,0 +1,3354 @@
+{
+  "capturedUtc": "2026-12-03T01:31:56.8575937Z",
+  "league": "nhl",
+  "espnPath": "hockey/nhl",
+  "scoreboardDate": "20261203",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401892843",
+      "date": "2026-12-04T00:00Z",
+      "name": "Florida Panthers at Toronto Maple Leafs",
+      "shortName": "FLA @ TOR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "21",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "21",
+                "location": "Toronto",
+                "name": "Maple Leafs",
+                "displayName": "Toronto Maple Leafs",
+                "shortDisplayName": "Maple Leafs",
+                "abbreviation": "TOR",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/tor.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-14-4"
+                }
+              ]
+            },
+            {
+              "id": "26",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "26",
+                "location": "Florida",
+                "name": "Panthers",
+                "displayName": "Florida Panthers",
+                "shortDisplayName": "Panthers",
+                "abbreviation": "FLA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/fla.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "16-9-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "Scripps Sports"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Scotiabank Arena",
+            "address": {
+              "city": "Toronto"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ],
+                "displayName": "Draft Kings"
+              },
+              "details": "FLA -155",
+              "overUnder": 6.5,
+              "spread": 1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-185",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124429%3Foutcomes%3D0HC87513600P150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892843,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:TOR+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-205"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+154",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124429%3Foutcomes%3D0HC87513600N150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892843,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:FLA-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+170"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "+130",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124429%3Foutcomes%3D0ML87513600_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892843,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+124"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-155",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124429%3Foutcomes%3D0ML87513600_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892843,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-148"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "26",
+                  "uid": "s:70~l:90~t:26",
+                  "abbreviation": "FLA",
+                  "name": "Panthers",
+                  "displayName": "Florida Panthers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/fla.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "21",
+                  "uid": "s:70~l:90~t:21",
+                  "abbreviation": "TOR",
+                  "name": "Maple Leafs",
+                  "displayName": "Toronto Maple Leafs",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/tor.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892843",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892844",
+      "date": "2026-12-04T00:00Z",
+      "name": "New Jersey Devils at Ottawa Senators",
+      "shortName": "NJ @ OTT",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "14",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "14",
+                "location": "Ottawa",
+                "name": "Senators",
+                "displayName": "Ottawa Senators",
+                "shortDisplayName": "Senators",
+                "abbreviation": "OTT",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/ott.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "18-8-3"
+                }
+              ]
+            },
+            {
+              "id": "11",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "11",
+                "location": "New Jersey",
+                "name": "Devils",
+                "displayName": "New Jersey Devils",
+                "shortDisplayName": "Devils",
+                "abbreviation": "NJ",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nj.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "20-8-0"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "MSGSN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Canadian Tire Centre",
+            "address": {
+              "city": "Ottawa"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "OTT -135",
+              "overUnder": 6.5,
+              "spread": -1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+185",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124427%3Foutcomes%3D0HC87513596N150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892844,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:OTT-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+195"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-225",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124427%3Foutcomes%3D0HC87513596P150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892844,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:NJ+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-238"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-135",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124427%3Foutcomes%3D0ML87513596_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892844,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-120"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+114",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124427%3Foutcomes%3D0ML87513596_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892844,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+100"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "11",
+                  "uid": "s:70~l:90~t:11",
+                  "abbreviation": "NJ",
+                  "name": "Devils",
+                  "displayName": "New Jersey Devils",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nj.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "14",
+                  "uid": "s:70~l:90~t:14",
+                  "abbreviation": "OTT",
+                  "name": "Senators",
+                  "displayName": "Ottawa Senators",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/ott.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892844",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892845",
+      "date": "2026-12-04T00:00Z",
+      "name": "Colorado Avalanche at Detroit Red Wings",
+      "shortName": "COL @ DET",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "5",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "5",
+                "location": "Detroit",
+                "name": "Red Wings",
+                "displayName": "Detroit Red Wings",
+                "shortDisplayName": "Red Wings",
+                "abbreviation": "DET",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/det.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "10-14-3"
+                }
+              ]
+            },
+            {
+              "id": "17",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "17",
+                "location": "Colorado",
+                "name": "Avalanche",
+                "displayName": "Colorado Avalanche",
+                "shortDisplayName": "Avalanche",
+                "abbreviation": "COL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/col.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "17-7-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "Altitude Sports",
+                "KTVD-TV (My20)"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "DSN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Little Caesars Arena",
+            "address": {
+              "city": "Detroit"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "COL -155",
+              "overUnder": 5.5,
+              "spread": 1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-192",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124424%3Foutcomes%3D0HC87513592P150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892845,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:DET+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-192"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+160",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124424%3Foutcomes%3D0HC87513592N150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892845,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:COL-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+160"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "+130",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124424%3Foutcomes%3D0ML87513592_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892845,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+130"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-155",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124424%3Foutcomes%3D0ML87513592_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892845,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-155"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "17",
+                  "uid": "s:70~l:90~t:17",
+                  "abbreviation": "COL",
+                  "name": "Avalanche",
+                  "displayName": "Colorado Avalanche",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/col.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "5",
+                  "uid": "s:70~l:90~t:5",
+                  "abbreviation": "DET",
+                  "name": "Red Wings",
+                  "displayName": "Detroit Red Wings",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/det.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892845",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892846",
+      "date": "2026-12-04T00:00Z",
+      "name": "San Jose Sharks at New York Rangers",
+      "shortName": "SJ @ NYR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "13",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "13",
+                "location": "New York",
+                "name": "Rangers",
+                "displayName": "New York Rangers",
+                "shortDisplayName": "Rangers",
+                "abbreviation": "NYR",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nyr.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "14-12-1"
+                }
+              ]
+            },
+            {
+              "id": "18",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "18",
+                "location": "San Jose",
+                "name": "Sharks",
+                "displayName": "San Jose Sharks",
+                "shortDisplayName": "Sharks",
+                "abbreviation": "SJ",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/sj.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-16-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "NBC Sports BA"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "MSG"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Madison Square Garden",
+            "address": {
+              "city": "New York"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "NYR -180",
+              "overUnder": 6.5,
+              "spread": -1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+142",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124425%3Foutcomes%3D0HC87513594N150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892846,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:NYR-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+130"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-170",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124425%3Foutcomes%3D0HC87513594P150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892846,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:SJ+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-155"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-180",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124425%3Foutcomes%3D0ML87513594_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892846,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-192"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+150",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124425%3Foutcomes%3D0ML87513594_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892846,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+160"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "18",
+                  "uid": "s:70~l:90~t:18",
+                  "abbreviation": "SJ",
+                  "name": "Sharks",
+                  "displayName": "San Jose Sharks",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/sj.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "13",
+                  "uid": "s:70~l:90~t:13",
+                  "abbreviation": "NYR",
+                  "name": "Rangers",
+                  "displayName": "New York Rangers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nyr.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892846",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892848",
+      "date": "2026-12-04T00:00Z",
+      "name": "Columbus Blue Jackets at Carolina Hurricanes",
+      "shortName": "CBJ @ CAR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "7",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "7",
+                "location": "Carolina",
+                "name": "Hurricanes",
+                "displayName": "Carolina Hurricanes",
+                "shortDisplayName": "Hurricanes",
+                "abbreviation": "CAR",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/car.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "21-3-3"
+                }
+              ]
+            },
+            {
+              "id": "29",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "29",
+                "location": "Columbus",
+                "name": "Blue Jackets",
+                "displayName": "Columbus Blue Jackets",
+                "shortDisplayName": "Blue Jackets",
+                "abbreviation": "CBJ",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/cbj.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "10-14-1"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "CBJNHL"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "CARNHL"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Lenovo Center",
+            "address": {
+              "city": "Raleigh"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "CAR -310",
+              "overUnder": 6.5,
+              "spread": -1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "-108",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124423%3Foutcomes%3D0HC87513590N150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892848,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CAR-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "-130"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-112",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124423%3Foutcomes%3D0HC87513590P150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892848,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CBJ+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "+110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-310",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124423%3Foutcomes%3D0ML87513590_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892848,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-310"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+250",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124423%3Foutcomes%3D0ML87513590_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892848,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+250"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "29",
+                  "uid": "s:70~l:90~t:29",
+                  "abbreviation": "CBJ",
+                  "name": "Blue Jackets",
+                  "displayName": "Columbus Blue Jackets",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/cbj.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "7",
+                  "uid": "s:70~l:90~t:7",
+                  "abbreviation": "CAR",
+                  "name": "Hurricanes",
+                  "displayName": "Carolina Hurricanes",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/car.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892848",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892847",
+      "date": "2026-12-04T00:30Z",
+      "name": "New York Islanders at Philadelphia Flyers",
+      "shortName": "NYI @ PHI",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "15",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "15",
+                "location": "Philadelphia",
+                "name": "Flyers",
+                "displayName": "Philadelphia Flyers",
+                "shortDisplayName": "Flyers",
+                "abbreviation": "PHI",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/phi.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "10-14-6"
+                }
+              ]
+            },
+            {
+              "id": "12",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "12",
+                "location": "New York",
+                "name": "Islanders",
+                "displayName": "New York Islanders",
+                "shortDisplayName": "Islanders",
+                "abbreviation": "NYI",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nyi.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "13-9-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "Disney+",
+                "ESPN+",
+                "Hulu"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Xfinity Mobile Arena",
+            "address": {
+              "city": "Philadelphia"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "NYI -112",
+              "overUnder": 5.5,
+              "spread": 1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-285",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124430%3Foutcomes%3D0HC87513604P150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892847,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:PHI+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-250"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+230",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124430%3Foutcomes%3D0HC87513604N150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892847,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:NYI-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+205"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-108",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124430%3Foutcomes%3D0ML87513604_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892847,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-108"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-112",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124430%3Foutcomes%3D0ML87513604_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892847,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-112"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "12",
+                  "uid": "s:70~l:90~t:12",
+                  "abbreviation": "NYI",
+                  "name": "Islanders",
+                  "displayName": "New York Islanders",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nyi.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "15",
+                  "uid": "s:70~l:90~t:15",
+                  "abbreviation": "PHI",
+                  "name": "Flyers",
+                  "displayName": "Philadelphia Flyers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/phi.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892847",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:30 PM EST",
+          "shortDetail": "12/3 - 7:30 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892849",
+      "date": "2026-12-04T01:00Z",
+      "name": "Chicago Blackhawks at Nashville Predators",
+      "shortName": "CHI @ NSH",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "27",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "27",
+                "location": "Nashville",
+                "name": "Predators",
+                "displayName": "Nashville Predators",
+                "shortDisplayName": "Predators",
+                "abbreviation": "NSH",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nsh.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "14-7-6"
+                }
+              ]
+            },
+            {
+              "id": "4",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "4",
+                "location": "Chicago",
+                "name": "Blackhawks",
+                "displayName": "Chicago Blackhawks",
+                "shortDisplayName": "Blackhawks",
+                "abbreviation": "CHI",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/chi.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-14-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "CHSN"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "Scripps Sports"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Bridgestone Arena",
+            "address": {
+              "city": "Nashville"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "NSH -218",
+              "overUnder": 5.5,
+              "spread": -1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124435%3Foutcomes%3D0HC87513609N150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892849,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:NSH-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+105"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-130",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124435%3Foutcomes%3D0HC87513609P150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892849,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CHI+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-125"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-218",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124435%3Foutcomes%3D0ML87513609_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892849,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-230"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+180",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124435%3Foutcomes%3D0ML87513609_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892849,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+190"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "4",
+                  "uid": "s:70~l:90~t:4",
+                  "abbreviation": "CHI",
+                  "name": "Blackhawks",
+                  "displayName": "Chicago Blackhawks",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/chi.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "27",
+                  "uid": "s:70~l:90~t:27",
+                  "abbreviation": "NSH",
+                  "name": "Predators",
+                  "displayName": "Nashville Predators",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/nsh.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892849",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892850",
+      "date": "2026-12-04T01:00Z",
+      "name": "Buffalo Sabres at Calgary Flames",
+      "shortName": "BUF @ CGY",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "3",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "3",
+                "location": "Calgary",
+                "name": "Flames",
+                "displayName": "Calgary Flames",
+                "shortDisplayName": "Flames",
+                "abbreviation": "CGY",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/cgy.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-15-2"
+                }
+              ]
+            },
+            {
+              "id": "2",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2",
+                "location": "Buffalo",
+                "name": "Sabres",
+                "displayName": "Buffalo Sabres",
+                "shortDisplayName": "Sabres",
+                "abbreviation": "BUF",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/buf.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-11-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "MSGB"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Scotiabank Saddledome",
+            "address": {
+              "city": "Calgary"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "BUF -148",
+              "overUnder": 6.5,
+              "spread": 1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-192",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124431%3Foutcomes%3D0HC87513598P150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892850,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CGY+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-218"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+160",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124431%3Foutcomes%3D0HC87513598N150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892850,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:BUF-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+180"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "+124",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124431%3Foutcomes%3D0ML87513598_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892850,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+120"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-148",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124431%3Foutcomes%3D0ML87513598_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892850,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-142"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2",
+                  "uid": "s:70~l:90~t:2",
+                  "abbreviation": "BUF",
+                  "name": "Sabres",
+                  "displayName": "Buffalo Sabres",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/buf.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "3",
+                  "uid": "s:70~l:90~t:3",
+                  "abbreviation": "CGY",
+                  "name": "Flames",
+                  "displayName": "Calgary Flames",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/cgy.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892850",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892851",
+      "date": "2026-12-04T01:00Z",
+      "name": "Washington Capitals at Edmonton Oilers",
+      "shortName": "WSH @ EDM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "6",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "6",
+                "location": "Edmonton",
+                "name": "Oilers",
+                "displayName": "Edmonton Oilers",
+                "shortDisplayName": "Oilers",
+                "abbreviation": "EDM",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/edm.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "19-7-4"
+                }
+              ]
+            },
+            {
+              "id": "23",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "23",
+                "location": "Washington",
+                "name": "Capitals",
+                "displayName": "Washington Capitals",
+                "shortDisplayName": "Capitals",
+                "abbreviation": "WSH",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/wsh.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "13-12-0"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "MNMT",
+                "MNMT2"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Rogers Place",
+            "address": {
+              "city": "Edmonton"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "EDM -118",
+              "overUnder": 6.5,
+              "spread": -1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+205",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124432%3Foutcomes%3D0HC87513602N150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892851,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:EDM-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+164"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-250",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124432%3Foutcomes%3D0HC87513602P150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892851,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:WSH+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-198"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-118",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124432%3Foutcomes%3D0ML87513602_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892851,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-142"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-102",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124432%3Foutcomes%3D0ML87513602_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892851,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+120"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "23",
+                  "uid": "s:70~l:90~t:23",
+                  "abbreviation": "WSH",
+                  "name": "Capitals",
+                  "displayName": "Washington Capitals",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/wsh.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "6",
+                  "uid": "s:70~l:90~t:6",
+                  "abbreviation": "EDM",
+                  "name": "Oilers",
+                  "displayName": "Edmonton Oilers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/edm.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892851",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892852",
+      "date": "2026-12-04T03:00Z",
+      "name": "Dallas Stars at Seattle Kraken",
+      "shortName": "DAL @ SEA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "124292",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "124292",
+                "location": "Seattle",
+                "name": "Kraken",
+                "displayName": "Seattle Kraken",
+                "shortDisplayName": "Kraken",
+                "abbreviation": "SEA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/sea.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "12-11-2"
+                }
+              ]
+            },
+            {
+              "id": "9",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "9",
+                "location": "Dallas",
+                "name": "Stars",
+                "displayName": "Dallas Stars",
+                "shortDisplayName": "Stars",
+                "abbreviation": "DAL",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/dal.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "17-8-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "Disney+",
+                "ESPN+",
+                "Hulu"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Climate Pledge Arena",
+            "address": {
+              "city": "Seattle"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "DAL -185",
+              "overUnder": 5.5,
+              "spread": 1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-166",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124725%3Foutcomes%3D0HC87513610P150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892852,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:SEA+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-170"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+140",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124725%3Foutcomes%3D0HC87513610N150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892852,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:DAL-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+142"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "+154",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124725%3Foutcomes%3D0ML87513610_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892852,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+145"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-185",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124725%3Foutcomes%3D0ML87513610_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892852,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-175"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "9",
+                  "uid": "s:70~l:90~t:9",
+                  "abbreviation": "DAL",
+                  "name": "Stars",
+                  "displayName": "Dallas Stars",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/dal.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "124292",
+                  "uid": "s:70~l:90~t:124292",
+                  "abbreviation": "SEA",
+                  "name": "Kraken",
+                  "displayName": "Seattle Kraken",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/sea.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892852",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:00 PM EST",
+          "shortDetail": "12/3 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892853",
+      "date": "2026-12-04T03:00Z",
+      "name": "Utah Mammoth at Vegas Golden Knights",
+      "shortName": "UTA @ VGK",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "37",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "37",
+                "location": "Vegas",
+                "name": "Golden Knights",
+                "displayName": "Vegas Golden Knights",
+                "shortDisplayName": "Golden Knights",
+                "abbreviation": "VGK",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/vgk.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "16-7-6"
+                }
+              ]
+            },
+            {
+              "id": "129764",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "129764",
+                "location": "Utah",
+                "name": "Mammoth",
+                "displayName": "Utah Mammoth",
+                "shortDisplayName": "Mammoth",
+                "abbreviation": "UTA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/uta.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "15-11-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "Utah 16",
+                "Mammoth+"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "Scripps Sports"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "T-Mobile Arena",
+            "address": {
+              "city": "Las Vegas"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "VGK -185",
+              "overUnder": 6.5,
+              "spread": -1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+124",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124817%3Foutcomes%3D0HC87513612N150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892853,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:VGK-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+124"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-148",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124817%3Foutcomes%3D0HC87513612P150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892853,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UTA+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-148"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-185",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124817%3Foutcomes%3D0ML87513612_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892853,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-192"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+154",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124817%3Foutcomes%3D0ML87513612_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892853,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+160"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "129764",
+                  "uid": "s:70~l:90~t:129764",
+                  "abbreviation": "UTA",
+                  "name": "Mammoth",
+                  "displayName": "Utah Mammoth",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/uta.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "37",
+                  "uid": "s:70~l:90~t:37",
+                  "abbreviation": "VGK",
+                  "name": "Golden Knights",
+                  "displayName": "Vegas Golden Knights",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/vgk.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892853",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:00 PM EST",
+          "shortDetail": "12/3 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401892854",
+      "date": "2026-12-04T03:00Z",
+      "name": "Minnesota Wild at Los Angeles Kings",
+      "shortName": "MIN @ LA",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "8",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "8",
+                "location": "Los Angeles",
+                "name": "Kings",
+                "displayName": "Los Angeles Kings",
+                "shortDisplayName": "Kings",
+                "abbreviation": "LA",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/la.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "11-12-2"
+                }
+              ]
+            },
+            {
+              "id": "30",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "30",
+                "location": "Minnesota",
+                "name": "Wild",
+                "displayName": "Minnesota Wild",
+                "shortDisplayName": "Wild",
+                "abbreviation": "MIN",
+                "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/min.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "19-5-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "away",
+              "names": [
+                "MINNHL"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "ABTV"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "crypto.com Arena",
+            "address": {
+              "city": "Los Angeles"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "MIN -142",
+              "overUnder": 5.5,
+              "spread": 1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-218",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124559%3Foutcomes%3D0HC87513606P150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892854,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:LA+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-225"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "+180",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124559%3Foutcomes%3D0HC87513606N150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892854,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:MIN-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+185"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "+120",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124559%3Foutcomes%3D0ML87513606_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892854,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+114"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "-142",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35124559%3Foutcomes%3D0ML87513606_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "nhl",
+                          "sport": "hockey",
+                          "gameId": 401892854,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-135"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "30",
+                  "uid": "s:70~l:90~t:30",
+                  "abbreviation": "MIN",
+                  "name": "Wild",
+                  "displayName": "Minnesota Wild",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/min.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "8",
+                  "uid": "s:70~l:90~t:8",
+                  "abbreviation": "LA",
+                  "name": "Kings",
+                  "displayName": "Los Angeles Kings",
+                  "logo": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/la.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:70~l:90~e:401892854",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:00 PM EST",
+          "shortDetail": "12/3 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    }
+  ]
+}

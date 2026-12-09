@@ -1,0 +1,4887 @@
+{
+  "capturedUtc": "2026-12-03T01:31:54.9405971Z",
+  "league": "mens-college-basketball",
+  "espnPath": "basketball/mens-college-basketball",
+  "scoreboardDate": "20261203",
+  "windowStartUtc": "2026-12-03T00:31:42.8692496Z",
+  "windowEndUtc": "2026-12-03T06:31:42.8692496Z",
+  "events": [
+    {
+      "id": "401916292",
+      "date": "2026-12-03T23:00Z",
+      "name": "Western Illinois Leathernecks at Indiana Hoosiers",
+      "shortName": "WIU @ IU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "84",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "84",
+                "location": "Indiana",
+                "name": "Hoosiers",
+                "displayName": "Indiana Hoosiers",
+                "shortDisplayName": "Indiana",
+                "abbreviation": "IU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/84.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "9-0"
+                }
+              ]
+            },
+            {
+              "id": "2710",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2710",
+                "location": "Western Illinois",
+                "name": "Leathernecks",
+                "displayName": "Western Illinois Leathernecks",
+                "shortDisplayName": "W Illinois",
+                "abbreviation": "WIU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2710.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-8"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "BTN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Simon Skjodt Assembly Hall",
+            "address": {
+              "city": "Bloomington"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ],
+                "displayName": "Draft Kings"
+              },
+              "details": "IU -37.5",
+              "overUnder": 143.5,
+              "spread": -37.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-37.5",
+                    "odds": "-106",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129456%3Foutcomes%3D0HC87522809N3750_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401916292,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:IU-37.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-35.5",
+                    "odds": "-112"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+37.5",
+                    "odds": "-114",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129456%3Foutcomes%3D0HC87522809P3750_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401916292,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:WIU+37.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+35.5",
+                    "odds": "-108"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2710",
+                  "uid": "s:40~l:41~t:2710",
+                  "abbreviation": "WIU",
+                  "name": "Leathernecks",
+                  "displayName": "Western Illinois Leathernecks",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2710.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "84",
+                  "uid": "s:40~l:41~t:84",
+                  "abbreviation": "IU",
+                  "name": "Hoosiers",
+                  "displayName": "Indiana Hoosiers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/84.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401916292",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 6:00 PM EST",
+          "shortDetail": "12/3 - 6:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401920696",
+      "date": "2026-12-03T23:00Z",
+      "name": "Princeton Tigers at Vermont Catamounts",
+      "shortName": "PRIN @ UVM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "261",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "261",
+                "location": "Vermont",
+                "name": "Catamounts",
+                "displayName": "Vermont Catamounts",
+                "shortDisplayName": "Vermont",
+                "abbreviation": "UVM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/261.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-7"
+                }
+              ]
+            },
+            {
+              "id": "163",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "163",
+                "location": "Princeton",
+                "name": "Tigers",
+                "displayName": "Princeton Tigers",
+                "shortDisplayName": "Princeton",
+                "abbreviation": "PRIN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/163.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Patrick Gymnasium",
+            "address": {
+              "city": "Burlington"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401920696",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 6:00 PM EST",
+          "shortDetail": "12/3 - 6:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401925752",
+      "date": "2026-12-04T00:00Z",
+      "name": "Mitchell Mariners at Central Connecticut Blue Devils",
+      "shortName": "MITC @ CCSU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2115",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2115",
+                "location": "Central Connecticut",
+                "name": "Blue Devils",
+                "displayName": "Central Connecticut Blue Devils",
+                "shortDisplayName": "C Connecticut",
+                "abbreviation": "CCSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2115.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            },
+            {
+              "id": "108838",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "108838",
+                "location": "Mitchell",
+                "name": "Mariners",
+                "displayName": "Mitchell Mariners",
+                "shortDisplayName": "Mitchell",
+                "abbreviation": "MITC"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "NEC Front Row"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Detrick Gymnasium",
+            "address": {
+              "city": "New Britain"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401925752",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401922225",
+      "date": "2026-12-04T00:00Z",
+      "name": "South Dakota Coyotes at North Florida Ospreys",
+      "shortName": "SDAK @ UNF",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2454",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2454",
+                "location": "North Florida",
+                "name": "Ospreys",
+                "displayName": "North Florida Ospreys",
+                "shortDisplayName": "North Florida",
+                "abbreviation": "UNF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2454.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "233",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "233",
+                "location": "South Dakota",
+                "name": "Coyotes",
+                "displayName": "South Dakota Coyotes",
+                "shortDisplayName": "South Dakota",
+                "abbreviation": "SDAK",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/233.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "UNF Arena",
+            "address": {
+              "city": "Jacksonville"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401922225",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401922056",
+      "date": "2026-12-04T00:00Z",
+      "name": "Virginia Lynchburg Dragons at Radford Highlanders",
+      "shortName": "VUL @ RAD",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2515",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2515",
+                "location": "Radford",
+                "name": "Highlanders",
+                "displayName": "Radford Highlanders",
+                "shortDisplayName": "Radford",
+                "abbreviation": "RAD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2515.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "3229",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "3229",
+                "location": "Virginia Lynchburg",
+                "name": "Dragons",
+                "displayName": "Virginia Lynchburg Dragons",
+                "shortDisplayName": "VA Lynchburg",
+                "abbreviation": "VUL"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "The Dedmon Center",
+            "address": {
+              "city": "Radford"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401922056",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401921143",
+      "date": "2026-12-04T00:00Z",
+      "name": "James Madison Dukes at Elon Phoenix",
+      "shortName": "JMU @ ELON",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2210",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2210",
+                "location": "Elon",
+                "name": "Phoenix",
+                "displayName": "Elon Phoenix",
+                "shortDisplayName": "Elon",
+                "abbreviation": "ELON",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2210.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            },
+            {
+              "id": "256",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "256",
+                "location": "James Madison",
+                "name": "Dukes",
+                "displayName": "James Madison Dukes",
+                "shortDisplayName": "James Madison",
+                "abbreviation": "JMU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/256.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "FloSports"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Schar Center",
+            "address": {
+              "city": "Elon"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "JMU -2.5",
+              "overUnder": 148.5,
+              "spread": 2.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+2.5",
+                    "odds": "-109",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129459%3Foutcomes%3D0HC87522812P250_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401921143,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:ELON+2.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+2.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-2.5",
+                    "odds": "-111",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129459%3Foutcomes%3D0HC87522812N250_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401921143,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:JMU-2.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-2.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "256",
+                  "uid": "s:40~l:41~t:256",
+                  "abbreviation": "JMU",
+                  "name": "Dukes",
+                  "displayName": "James Madison Dukes",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/256.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2210",
+                  "uid": "s:40~l:41~t:2210",
+                  "abbreviation": "ELON",
+                  "name": "Phoenix",
+                  "displayName": "Elon Phoenix",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2210.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401921143",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401920203",
+      "date": "2026-12-04T00:00Z",
+      "name": "Coppin State Eagles at VCU Rams",
+      "shortName": "COPP @ VCU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2670",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2670",
+                "location": "VCU",
+                "name": "Rams",
+                "displayName": "VCU Rams",
+                "shortDisplayName": "VCU",
+                "abbreviation": "VCU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2670.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-2"
+                }
+              ]
+            },
+            {
+              "id": "2154",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2154",
+                "location": "Coppin State",
+                "name": "Eagles",
+                "displayName": "Coppin State Eagles",
+                "shortDisplayName": "Coppin St",
+                "abbreviation": "COPP",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2154.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-7"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            },
+            {
+              "market": "home",
+              "names": [
+                "MASN"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Siegel Center",
+            "address": {
+              "city": "Richmond"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401920203",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401911281",
+      "date": "2026-12-04T00:00Z",
+      "name": "Binghamton Bearcats at Le Moyne Dolphins",
+      "shortName": "BING @ LEM",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2330",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2330",
+                "location": "Le Moyne",
+                "name": "Dolphins",
+                "displayName": "Le Moyne Dolphins",
+                "shortDisplayName": "Le Moyne",
+                "abbreviation": "LEM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2330.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-6"
+                }
+              ]
+            },
+            {
+              "id": "2066",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2066",
+                "location": "Binghamton",
+                "name": "Bearcats",
+                "displayName": "Binghamton Bearcats",
+                "shortDisplayName": "Binghamton",
+                "abbreviation": "BING",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2066.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "NEC Front Row"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Ted Grant Court",
+            "address": {
+              "city": "Syracuse"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401911281",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401911204",
+      "date": "2026-12-04T00:00Z",
+      "name": "St. Francis (IL) Fighting Saints at Fordham Rams",
+      "shortName": "SFIL @ FOR",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2230",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2230",
+                "location": "Fordham",
+                "name": "Rams",
+                "displayName": "Fordham Rams",
+                "shortDisplayName": "Fordham",
+                "abbreviation": "FOR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2230.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "8-2"
+                }
+              ]
+            },
+            {
+              "id": "2595",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2595",
+                "location": "St. Francis (IL)",
+                "name": "Fighting Saints",
+                "displayName": "St. Francis (IL) Fighting Saints",
+                "shortDisplayName": "St Francis IL",
+                "abbreviation": "SFIL"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Rose Hill Gym",
+            "address": {
+              "city": "Bronx"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401911204",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:00 PM EST",
+          "shortDetail": "12/3 - 7:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401926155",
+      "date": "2026-12-04T00:30Z",
+      "name": "Mission Patriots at Southeast Missouri State Redhawks",
+      "shortName": "MIS @ SEMO",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2546",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2546",
+                "location": "Southeast Missouri State",
+                "name": "Redhawks",
+                "displayName": "Southeast Missouri State Redhawks",
+                "shortDisplayName": "SE Missouri",
+                "abbreviation": "SEMO",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2546.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ]
+            },
+            {
+              "id": "405",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "405",
+                "location": "Mission",
+                "name": "Patriots",
+                "displayName": "Mission Patriots",
+                "shortDisplayName": "Mission",
+                "abbreviation": "MIS"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Show Me Center",
+            "address": {
+              "city": "Cape Girardeau"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401926155",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:30 PM EST",
+          "shortDetail": "12/3 - 7:30 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401919206",
+      "date": "2026-12-04T00:30Z",
+      "name": "Northern Illinois Huskies at Green Bay Phoenix",
+      "shortName": "NIU @ GB",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2739",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2739",
+                "location": "Green Bay",
+                "name": "Phoenix",
+                "displayName": "Green Bay Phoenix",
+                "shortDisplayName": "Green Bay",
+                "abbreviation": "GB",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2739.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "2459",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2459",
+                "location": "Northern Illinois",
+                "name": "Huskies",
+                "displayName": "Northern Illinois Huskies",
+                "shortDisplayName": "N Illinois",
+                "abbreviation": "NIU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2459.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Resch Center",
+            "address": {
+              "city": "Ashwaubenon"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "GB -1.5",
+              "overUnder": 141.5,
+              "spread": -1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129461%3Foutcomes%3D0HC87522814N150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401919206,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:GB-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "-115"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129461%3Foutcomes%3D0HC87522814P150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401919206,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:NIU+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-105"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2459",
+                  "uid": "s:40~l:41~t:2459",
+                  "abbreviation": "NIU",
+                  "name": "Huskies",
+                  "displayName": "Northern Illinois Huskies",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2459.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2739",
+                  "uid": "s:40~l:41~t:2739",
+                  "abbreviation": "GB",
+                  "name": "Phoenix",
+                  "displayName": "Green Bay Phoenix",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2739.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401919206",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 7:30 PM EST",
+          "shortDetail": "12/3 - 7:30 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401928626",
+      "date": "2026-12-04T01:00Z",
+      "name": "Missouri State Bears at Arkansas State Red Wolves",
+      "shortName": "MOST @ ARST",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2032",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2032",
+                "location": "Arkansas State",
+                "name": "Red Wolves",
+                "displayName": "Arkansas State Red Wolves",
+                "shortDisplayName": "Arkansas St",
+                "abbreviation": "ARST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2032.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-2"
+                }
+              ]
+            },
+            {
+              "id": "2623",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2623",
+                "location": "Missouri State",
+                "name": "Bears",
+                "displayName": "Missouri State Bears",
+                "shortDisplayName": "Missouri St",
+                "abbreviation": "MOST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2623.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "First National Bank Arena",
+            "address": {
+              "city": "Jonesboro"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "ARST -9.5",
+              "overUnder": 159.5,
+              "spread": -9.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-9.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129464%3Foutcomes%3D0HC87522817N950_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401928626,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:ARST-9.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-9.5",
+                    "odds": "-115"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+9.5",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129464%3Foutcomes%3D0HC87522817P950_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401928626,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:MOST+9.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+9.5",
+                    "odds": "-105"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2623",
+                  "uid": "s:40~l:41~t:2623",
+                  "abbreviation": "MOST",
+                  "name": "Bears",
+                  "displayName": "Missouri State Bears",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2623.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2032",
+                  "uid": "s:40~l:41~t:2032",
+                  "abbreviation": "ARST",
+                  "name": "Red Wolves",
+                  "displayName": "Arkansas State Red Wolves",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2032.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401928626",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401928391",
+      "date": "2026-12-04T01:00Z",
+      "name": "Grambling Tigers at Howard Bison",
+      "shortName": "GRAM @ HOW",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "47",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "47",
+                "location": "Howard",
+                "name": "Bison",
+                "displayName": "Howard Bison",
+                "shortDisplayName": "Howard",
+                "abbreviation": "HOW",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/47.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            },
+            {
+              "id": "2755",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2755",
+                "location": "Grambling",
+                "name": "Tigers",
+                "displayName": "Grambling Tigers",
+                "shortDisplayName": "Grambling",
+                "abbreviation": "GRAM",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2755.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "BET"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Burr Gymnasium",
+            "address": {
+              "city": "Washington"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401928391",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401925068",
+      "date": "2026-12-04T01:00Z",
+      "name": "UT Rio Grande Valley Vaqueros at Nicholls Colonels",
+      "shortName": "RGV @ NICH",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2447",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2447",
+                "location": "Nicholls",
+                "name": "Colonels",
+                "displayName": "Nicholls Colonels",
+                "shortDisplayName": "Nicholls",
+                "abbreviation": "NICH",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2447.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            },
+            {
+              "id": "292",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "292",
+                "location": "UT Rio Grande Valley",
+                "name": "Vaqueros",
+                "displayName": "UT Rio Grande Valley Vaqueros",
+                "shortDisplayName": "UT Rio Grande",
+                "abbreviation": "RGV",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/292.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "David R. Stopher Gymnasium",
+            "address": {
+              "city": "Thibodaux"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401925068",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401920955",
+      "date": "2026-12-04T01:00Z",
+      "name": "Washington State Cougars at Southern Illinois Salukis",
+      "shortName": "WSU @ SIU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "79",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "79",
+                "location": "Southern Illinois",
+                "name": "Salukis",
+                "displayName": "Southern Illinois Salukis",
+                "shortDisplayName": "S Illinois",
+                "abbreviation": "SIU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/79.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-5"
+                }
+              ]
+            },
+            {
+              "id": "265",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "265",
+                "location": "Washington State",
+                "name": "Cougars",
+                "displayName": "Washington State Cougars",
+                "shortDisplayName": "Washington St",
+                "abbreviation": "WSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/265.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Banterra Center",
+            "address": {
+              "city": "Carbondale"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "WSU -1.5",
+              "overUnder": 149.5,
+              "spread": 1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-111",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129468%3Foutcomes%3D0HC87522821P150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401920955,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:SIU+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-126"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "-109",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129468%3Foutcomes%3D0HC87522821N150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401920955,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:WSU-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "+104"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "265",
+                  "uid": "s:40~l:41~t:265",
+                  "abbreviation": "WSU",
+                  "name": "Cougars",
+                  "displayName": "Washington State Cougars",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/265.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "79",
+                  "uid": "s:40~l:41~t:79",
+                  "abbreviation": "SIU",
+                  "name": "Salukis",
+                  "displayName": "Southern Illinois Salukis",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/79.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401920955",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401920850",
+      "date": "2026-12-04T01:00Z",
+      "name": "North Central (MN) Rams at St. Thomas Tommies",
+      "shortName": "NCU @ STMN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2900",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2900",
+                "location": "St. Thomas",
+                "name": "Tommies",
+                "displayName": "St. Thomas Tommies",
+                "shortDisplayName": "St Thomas",
+                "abbreviation": "STMN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2900.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-6"
+                }
+              ]
+            },
+            {
+              "id": "121894",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "121894",
+                "location": "North Central (MN)",
+                "name": "Rams",
+                "displayName": "North Central (MN) Rams",
+                "shortDisplayName": "N Central (MN)",
+                "abbreviation": "NCU"
+              }
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "Summit League Network",
+                "Midco Sports Plus"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Lee & Penny Anderson Arena",
+            "address": {
+              "city": "Saint Paul"
+            }
+          }
+        }
+      ],
+      "uid": "s:40~l:41~e:401920850",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401919207",
+      "date": "2026-12-04T01:00Z",
+      "name": "Wright State Raiders at Milwaukee Panthers",
+      "shortName": "WRST @ MILW",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "270",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "270",
+                "location": "Milwaukee",
+                "name": "Panthers",
+                "displayName": "Milwaukee Panthers",
+                "shortDisplayName": "Milwaukee",
+                "abbreviation": "MILW",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/270.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            },
+            {
+              "id": "2750",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2750",
+                "location": "Wright State",
+                "name": "Raiders",
+                "displayName": "Wright State Raiders",
+                "shortDisplayName": "Wright St",
+                "abbreviation": "WRST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2750.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "6-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "UW-Milwaukee Panther Arena",
+            "address": {
+              "city": "Milwaukee"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "WRST -4.5",
+              "overUnder": 148.5,
+              "spread": 4.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+4.5",
+                    "odds": "-114",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129469%3Foutcomes%3D0HC87522822P450_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401919207,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:MILW+4.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+4.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-4.5",
+                    "odds": "-106",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129469%3Foutcomes%3D0HC87522822N450_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401919207,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:WRST-4.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-4.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2750",
+                  "uid": "s:40~l:41~t:2750",
+                  "abbreviation": "WRST",
+                  "name": "Raiders",
+                  "displayName": "Wright State Raiders",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2750.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "270",
+                  "uid": "s:40~l:41~t:270",
+                  "abbreviation": "MILW",
+                  "name": "Panthers",
+                  "displayName": "Milwaukee Panthers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/270.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401919207",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401913419",
+      "date": "2026-12-04T01:00Z",
+      "name": "Montana Grizzlies at Northern Arizona Lumberjacks",
+      "shortName": "MONT @ NAU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2464",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2464",
+                "location": "Northern Arizona",
+                "name": "Lumberjacks",
+                "displayName": "Northern Arizona Lumberjacks",
+                "shortDisplayName": "N Arizona",
+                "abbreviation": "NAU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2464.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-5"
+                }
+              ]
+            },
+            {
+              "id": "149",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "149",
+                "location": "Montana",
+                "name": "Grizzlies",
+                "displayName": "Montana Grizzlies",
+                "shortDisplayName": "Montana",
+                "abbreviation": "MONT",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/149.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Rolle Activity Center",
+            "address": {
+              "city": "Flagstaff"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "NAU -2.5",
+              "overUnder": 140.5,
+              "spread": -2.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-2.5",
+                    "odds": "-104",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129465%3Foutcomes%3D0HC87522818N250_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913419,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:NAU-2.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-2.5",
+                    "odds": "-115"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+2.5",
+                    "odds": "-116",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129465%3Foutcomes%3D0HC87522818P250_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913419,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:MONT+2.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+2.5",
+                    "odds": "-105"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "149",
+                  "uid": "s:40~l:41~t:149",
+                  "abbreviation": "MONT",
+                  "name": "Grizzlies",
+                  "displayName": "Montana Grizzlies",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/149.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2464",
+                  "uid": "s:40~l:41~t:2464",
+                  "abbreviation": "NAU",
+                  "name": "Lumberjacks",
+                  "displayName": "Northern Arizona Lumberjacks",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2464.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401913419",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401913417",
+      "date": "2026-12-04T01:00Z",
+      "name": "Idaho Vandals at Northern Colorado Bears",
+      "shortName": "IDHO @ UNCO",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2458",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2458",
+                "location": "Northern Colorado",
+                "name": "Bears",
+                "displayName": "Northern Colorado Bears",
+                "shortDisplayName": "N Colorado",
+                "abbreviation": "UNCO",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2458.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-5"
+                }
+              ]
+            },
+            {
+              "id": "70",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "70",
+                "location": "Idaho",
+                "name": "Vandals",
+                "displayName": "Idaho Vandals",
+                "shortDisplayName": "Idaho",
+                "abbreviation": "IDHO",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/70.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Bank of Colorado Arena",
+            "address": {
+              "city": "Greeley"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UNCO -1.5",
+              "overUnder": 147.5,
+              "spread": -1.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-1.5",
+                    "odds": "-104",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129463%3Foutcomes%3D0HC87522816N150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913417,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UNCO-1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-1.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+1.5",
+                    "odds": "-116",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129463%3Foutcomes%3D0HC87522816P150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913417,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:IDHO+1.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+1.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "70",
+                  "uid": "s:40~l:41~t:70",
+                  "abbreviation": "IDHO",
+                  "name": "Vandals",
+                  "displayName": "Idaho Vandals",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/70.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2458",
+                  "uid": "s:40~l:41~t:2458",
+                  "abbreviation": "UNCO",
+                  "name": "Bears",
+                  "displayName": "Northern Colorado Bears",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2458.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401913417",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401911526",
+      "date": "2026-12-04T01:00Z",
+      "name": "UC Davis Aggies at North Dakota State Bison",
+      "shortName": "UCD @ NDSU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2449",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2449",
+                "location": "North Dakota State",
+                "name": "Bison",
+                "displayName": "North Dakota State Bison",
+                "shortDisplayName": "N Dakota St",
+                "abbreviation": "NDSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2449.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-8"
+                }
+              ]
+            },
+            {
+              "id": "302",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "302",
+                "location": "UC Davis",
+                "name": "Aggies",
+                "displayName": "UC Davis Aggies",
+                "shortDisplayName": "UC Davis",
+                "abbreviation": "UCD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/302.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "home",
+              "names": [
+                "WDAY",
+                "Summit League Network",
+                "Midco Sports Plus"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Scheels Center",
+            "address": {
+              "city": "Fargo"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "NDSU -4.5",
+              "overUnder": 141.5,
+              "spread": -4.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-4.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129466%3Foutcomes%3D0HC87522819N450_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401911526,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:NDSU-4.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-4.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+4.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129466%3Foutcomes%3D0HC87522819P450_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401911526,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UCD+4.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+4.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "302",
+                  "uid": "s:40~l:41~t:302",
+                  "abbreviation": "UCD",
+                  "name": "Aggies",
+                  "displayName": "UC Davis Aggies",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/302.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2449",
+                  "uid": "s:40~l:41~t:2449",
+                  "abbreviation": "NDSU",
+                  "name": "Bison",
+                  "displayName": "North Dakota State Bison",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2449.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401911526",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:00 PM EST",
+          "shortDetail": "12/3 - 8:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401913418",
+      "date": "2026-12-04T01:30Z",
+      "name": "Idaho State Bengals at Southern Utah Thunderbirds",
+      "shortName": "IDST @ SUU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "253",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "253",
+                "location": "Southern Utah",
+                "name": "Thunderbirds",
+                "displayName": "Southern Utah Thunderbirds",
+                "shortDisplayName": "Southern Utah",
+                "abbreviation": "SUU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/253.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-6"
+                }
+              ]
+            },
+            {
+              "id": "304",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "304",
+                "location": "Idaho State",
+                "name": "Bengals",
+                "displayName": "Idaho State Bengals",
+                "shortDisplayName": "Idaho St",
+                "abbreviation": "IDST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/304.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "America First Event Center",
+            "address": {
+              "city": "Cedar City"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "SUU -3.5",
+              "overUnder": 154.5,
+              "spread": -3.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-3.5",
+                    "odds": "-104",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129470%3Foutcomes%3D0HC87522823N350_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913418,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:SUU-3.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-3.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+3.5",
+                    "odds": "-116",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129470%3Foutcomes%3D0HC87522823P350_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913418,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:IDST+3.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+3.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "304",
+                  "uid": "s:40~l:41~t:304",
+                  "abbreviation": "IDST",
+                  "name": "Bengals",
+                  "displayName": "Idaho State Bengals",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/304.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "253",
+                  "uid": "s:40~l:41~t:253",
+                  "abbreviation": "SUU",
+                  "name": "Thunderbirds",
+                  "displayName": "Southern Utah Thunderbirds",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/253.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401913418",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 8:30 PM EST",
+          "shortDetail": "12/3 - 8:30 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401913420",
+      "date": "2026-12-04T02:00Z",
+      "name": "Weber State Wildcats at Utah Tech Trailblazers",
+      "shortName": "WEB @ UTU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "3101",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "3101",
+                "location": "Utah Tech",
+                "name": "Trailblazers",
+                "displayName": "Utah Tech Trailblazers",
+                "shortDisplayName": "Utah Tech",
+                "abbreviation": "UTU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/3101.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            },
+            {
+              "id": "2692",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2692",
+                "location": "Weber State",
+                "name": "Wildcats",
+                "displayName": "Weber State Wildcats",
+                "shortDisplayName": "Weber St",
+                "abbreviation": "WEB",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2692.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Burns Arena",
+            "address": {
+              "city": "St. George"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UTU -4.5",
+              "overUnder": 160.5,
+              "spread": -4.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-4.5",
+                    "odds": "-114",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129471%3Foutcomes%3D0HC87522824N450_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913420,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UTU-4.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-4.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+4.5",
+                    "odds": "-106",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129471%3Foutcomes%3D0HC87522824P450_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913420,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:WEB+4.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+4.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2692",
+                  "uid": "s:40~l:41~t:2692",
+                  "abbreviation": "WEB",
+                  "name": "Wildcats",
+                  "displayName": "Weber State Wildcats",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2692.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "3101",
+                  "uid": "s:40~l:41~t:3101",
+                  "abbreviation": "UTU",
+                  "name": "Trailblazers",
+                  "displayName": "Utah Tech Trailblazers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/3101.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401913420",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 9:00 PM EST",
+          "shortDetail": "12/3 - 9:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917378",
+      "date": "2026-12-04T02:30Z",
+      "name": "UC Santa Barbara Gauchos at Cal State Bakersfield Roadrunners",
+      "shortName": "UCSB @ CSUB",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2934",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2934",
+                "location": "Cal State Bakersfield",
+                "name": "Roadrunners",
+                "displayName": "Cal State Bakersfield Roadrunners",
+                "shortDisplayName": "Bakersfield",
+                "abbreviation": "CSUB",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2934.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            },
+            {
+              "id": "2540",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2540",
+                "location": "UC Santa Barbara",
+                "name": "Gauchos",
+                "displayName": "UC Santa Barbara Gauchos",
+                "shortDisplayName": "Santa Barbara",
+                "abbreviation": "UCSB",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2540.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "7-0"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Icardo Center",
+            "address": {
+              "city": "Bakersfield"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UCSB -10.5",
+              "overUnder": 146.5,
+              "spread": 10.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+10.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129472%3Foutcomes%3D0HC87522825P1050_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917378,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CSUB+10.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+10.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-10.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129472%3Foutcomes%3D0HC87522825N1050_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917378,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UCSB-10.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-10.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2540",
+                  "uid": "s:40~l:41~t:2540",
+                  "abbreviation": "UCSB",
+                  "name": "Gauchos",
+                  "displayName": "UC Santa Barbara Gauchos",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2540.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2934",
+                  "uid": "s:40~l:41~t:2934",
+                  "abbreviation": "CSUB",
+                  "name": "Roadrunners",
+                  "displayName": "Cal State Bakersfield Roadrunners",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2934.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401917378",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 9:30 PM EST",
+          "shortDetail": "12/3 - 9:30 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917379",
+      "date": "2026-12-04T03:00Z",
+      "name": "Cal Poly Mustangs at Cal State Northridge Matadors",
+      "shortName": "CP @ CSUN",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2463",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2463",
+                "location": "Cal State Northridge",
+                "name": "Matadors",
+                "displayName": "Cal State Northridge Matadors",
+                "shortDisplayName": "CSU Northridge",
+                "abbreviation": "CSUN",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2463.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-4"
+                }
+              ]
+            },
+            {
+              "id": "13",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "13",
+                "location": "Cal Poly",
+                "name": "Mustangs",
+                "displayName": "Cal Poly Mustangs",
+                "shortDisplayName": "Cal Poly",
+                "abbreviation": "CP",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/13.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "3-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Premier America Credit Union Arena",
+            "address": {
+              "city": "Northridge"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "CSUN -5.5",
+              "overUnder": 171.5,
+              "spread": -5.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-5.5",
+                    "odds": "-103",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129473%3Foutcomes%3D0HC87522826N550_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917379,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CSUN-5.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-5.5",
+                    "odds": "-103"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+5.5",
+                    "odds": "-117",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129473%3Foutcomes%3D0HC87522826P550_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917379,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CP+5.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+5.5",
+                    "odds": "-118"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "-218",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "home",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129473%3Foutcomes%3D0ML87522826_1",
+                      "text": "Home Bet",
+                      "shortText": "Home Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917379,
+                          "betSide": "home",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "-218"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "+180",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "away",
+                        "desktop",
+                        "bets",
+                        "draft-kings"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129473%3Foutcomes%3D0ML87522826_3",
+                      "text": "Away Bet",
+                      "shortText": "Away Bet",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917379,
+                          "betSide": "away",
+                          "betType": "straight"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "odds": "+180"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "13",
+                  "uid": "s:40~l:41~t:13",
+                  "abbreviation": "CP",
+                  "name": "Mustangs",
+                  "displayName": "Cal Poly Mustangs",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/13.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2463",
+                  "uid": "s:40~l:41~t:2463",
+                  "abbreviation": "CSUN",
+                  "name": "Matadors",
+                  "displayName": "Cal State Northridge Matadors",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2463.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401917379",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:00 PM EST",
+          "shortDetail": "12/3 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917376",
+      "date": "2026-12-04T03:00Z",
+      "name": "UC Riverside Highlanders at UC Irvine Anteaters",
+      "shortName": "UCR @ UCI",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "300",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "300",
+                "location": "UC Irvine",
+                "name": "Anteaters",
+                "displayName": "UC Irvine Anteaters",
+                "shortDisplayName": "UC Irvine",
+                "abbreviation": "UCI",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/300.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            },
+            {
+              "id": "27",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "27",
+                "location": "UC Riverside",
+                "name": "Highlanders",
+                "displayName": "UC Riverside Highlanders",
+                "shortDisplayName": "UC Riverside",
+                "abbreviation": "UCR",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/27.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Bren Events Center",
+            "address": {
+              "city": "Irvine"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UCI -11.5",
+              "overUnder": 143.5,
+              "spread": -11.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-11.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129476%3Foutcomes%3D0HC87522829N1150_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917376,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UCI-11.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-11.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+11.5",
+                    "odds": "-110",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129476%3Foutcomes%3D0HC87522829P1150_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917376,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UCR+11.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+11.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "27",
+                  "uid": "s:40~l:41~t:27",
+                  "abbreviation": "UCR",
+                  "name": "Highlanders",
+                  "displayName": "UC Riverside Highlanders",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/27.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "300",
+                  "uid": "s:40~l:41~t:300",
+                  "abbreviation": "UCI",
+                  "name": "Anteaters",
+                  "displayName": "UC Irvine Anteaters",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/300.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401917376",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:00 PM EST",
+          "shortDetail": "12/3 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917375",
+      "date": "2026-12-04T03:00Z",
+      "name": "Utah Valley Wolverines at Long Beach State Beach",
+      "shortName": "UVU @ LBSU",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "299",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "299",
+                "location": "Long Beach State",
+                "name": "Beach",
+                "displayName": "Long Beach State Beach",
+                "shortDisplayName": "Long Beach St",
+                "abbreviation": "LBSU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/299.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-5"
+                }
+              ]
+            },
+            {
+              "id": "3084",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "3084",
+                "location": "Utah Valley",
+                "name": "Wolverines",
+                "displayName": "Utah Valley Wolverines",
+                "shortDisplayName": "Utah Valley",
+                "abbreviation": "UVU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/3084.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-2"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "LBS Financial Credit Union Pyramid",
+            "address": {
+              "city": "Long Beach"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UVU -5.5",
+              "overUnder": 145.5,
+              "spread": 5.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "+5.5",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129477%3Foutcomes%3D0HC87522830P550_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917375,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:LBSU+5.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+5.5",
+                    "odds": "-105"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "-5.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129477%3Foutcomes%3D0HC87522830N550_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917375,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UVU-5.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-5.5",
+                    "odds": "-115"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "3084",
+                  "uid": "s:40~l:41~t:3084",
+                  "abbreviation": "UVU",
+                  "name": "Wolverines",
+                  "displayName": "Utah Valley Wolverines",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/3084.png"
+                },
+                "favoriteAtOpen": true
+              },
+              "homeTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "299",
+                  "uid": "s:40~l:41~t:299",
+                  "abbreviation": "LBSU",
+                  "name": "Beach",
+                  "displayName": "Long Beach State Beach",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/299.png"
+                },
+                "favoriteAtOpen": false
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401917375",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:00 PM EST",
+          "shortDetail": "12/3 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917374",
+      "date": "2026-12-04T03:00Z",
+      "name": "Sacramento State Hornets at Cal State Fullerton Titans",
+      "shortName": "SAC @ CSUF",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2239",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2239",
+                "location": "Cal State Fullerton",
+                "name": "Titans",
+                "displayName": "Cal State Fullerton Titans",
+                "shortDisplayName": "Fullerton",
+                "abbreviation": "CSUF",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2239.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-2"
+                }
+              ]
+            },
+            {
+              "id": "16",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "16",
+                "location": "Sacramento State",
+                "name": "Hornets",
+                "displayName": "Sacramento State Hornets",
+                "shortDisplayName": "Sacramento St",
+                "abbreviation": "SAC",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/16.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "1-4"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Titan Gym",
+            "address": {
+              "city": "Fullerton"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "CSUF -6.5",
+              "overUnder": 165.5,
+              "spread": -6.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-6.5",
+                    "odds": "-106",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129475%3Foutcomes%3D0HC87522828N650_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917374,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CSUF-6.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-7.5",
+                    "odds": "-110"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+6.5",
+                    "odds": "-114",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129475%3Foutcomes%3D0HC87522828P650_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917374,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:SAC+6.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+7.5",
+                    "odds": "-110"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "16",
+                  "uid": "s:40~l:41~t:16",
+                  "abbreviation": "SAC",
+                  "name": "Hornets",
+                  "displayName": "Sacramento State Hornets",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/16.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2239",
+                  "uid": "s:40~l:41~t:2239",
+                  "abbreviation": "CSUF",
+                  "name": "Titans",
+                  "displayName": "Cal State Fullerton Titans",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2239.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401917374",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:00 PM EST",
+          "shortDetail": "12/3 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401913416",
+      "date": "2026-12-04T03:00Z",
+      "name": "Eastern Washington Eagles at Portland State Vikings",
+      "shortName": "EWU @ PRST",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "2502",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "2502",
+                "location": "Portland State",
+                "name": "Vikings",
+                "displayName": "Portland State Vikings",
+                "shortDisplayName": "Portland St",
+                "abbreviation": "PRST",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2502.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "5-4"
+                }
+              ]
+            },
+            {
+              "id": "331",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "331",
+                "location": "Eastern Washington",
+                "name": "Eagles",
+                "displayName": "Eastern Washington Eagles",
+                "shortDisplayName": "E Washington",
+                "abbreviation": "EWU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/331.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-6"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "Viking Pavilion",
+            "address": {
+              "city": "Portland"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "PRST -6.5",
+              "overUnder": 154.5,
+              "spread": -6.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-6.5",
+                    "odds": "-115",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129474%3Foutcomes%3D0HC87522827N650_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913416,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:PRST-6.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-6.5",
+                    "odds": "-115"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+6.5",
+                    "odds": "-105",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129474%3Foutcomes%3D0HC87522827P650_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401913416,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:EWU+6.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+6.5",
+                    "odds": "-105"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "331",
+                  "uid": "s:40~l:41~t:331",
+                  "abbreviation": "EWU",
+                  "name": "Eagles",
+                  "displayName": "Eastern Washington Eagles",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/331.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "2502",
+                  "uid": "s:40~l:41~t:2502",
+                  "abbreviation": "PRST",
+                  "name": "Vikings",
+                  "displayName": "Portland State Vikings",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2502.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401913416",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:00 PM EST",
+          "shortDetail": "12/3 - 10:00 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    },
+    {
+      "id": "401917377",
+      "date": "2026-12-04T03:30Z",
+      "name": "California Baptist Lancers at UC San Diego Tritons",
+      "shortName": "CBU @ UCSD",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "id": "28",
+              "homeAway": "home",
+              "score": "0",
+              "team": {
+                "id": "28",
+                "location": "UC San Diego",
+                "name": "Tritons",
+                "displayName": "UC San Diego Tritons",
+                "shortDisplayName": "UC San Diego",
+                "abbreviation": "UCSD",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/28.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "4-3"
+                }
+              ]
+            },
+            {
+              "id": "2856",
+              "homeAway": "away",
+              "score": "0",
+              "team": {
+                "id": "2856",
+                "location": "California Baptist",
+                "name": "Lancers",
+                "displayName": "California Baptist Lancers",
+                "shortDisplayName": "CA Baptist",
+                "abbreviation": "CBU",
+                "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2856.png"
+              },
+              "records": [
+                {
+                  "type": "total",
+                  "summary": "2-5"
+                }
+              ]
+            }
+          ],
+          "broadcasts": [
+            {
+              "market": "national",
+              "names": [
+                "ESPN+"
+              ]
+            }
+          ],
+          "venue": {
+            "fullName": "LionTree Arena",
+            "address": {
+              "city": "San Diego"
+            }
+          },
+          "odds": [
+            {
+              "provider": {
+                "id": "100",
+                "name": "Draft Kings",
+                "priority": 1,
+                "logos": [
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Light.svg",
+                    "rel": [
+                      "light"
+                    ]
+                  },
+                  {
+                    "href": "https://a.espncdn.com/i/betting/Draftkings_Dark.svg",
+                    "rel": [
+                      "dark"
+                    ]
+                  }
+                ]
+              },
+              "details": "UCSD -12.5",
+              "overUnder": 147.5,
+              "spread": -12.5,
+              "pointSpread": {
+                "displayName": "Spread",
+                "shortDisplayName": "Spread",
+                "home": {
+                  "close": {
+                    "line": "-12.5",
+                    "odds": "-117",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "homeSpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129478%3Foutcomes%3D0HC87522831N1250_1",
+                      "text": "Home Point Spread",
+                      "shortText": "Home Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917377,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:UCSD-12.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "-13.5",
+                    "odds": "-111"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "line": "+12.5",
+                    "odds": "-103",
+                    "link": {
+                      "language": "en-US",
+                      "rel": [
+                        "awaySpread",
+                        "desktop",
+                        "bets"
+                      ],
+                      "href": "https://sportsbook.draftkings.com/gateway?s=__s__&wpcid=__wpcid__&wpsrc=413&wpcn=ESPN&wpscn=Widget&wpcrn=BetSlipDeepLink&wpscid=__wpscid__&wpcrid=xx&preurl=https%3A%2F%2Fsportsbook.draftkings.com%2Fevent%2F35129478%3Foutcomes%3D0HC87522831P1250_3",
+                      "text": "Away Point Spread",
+                      "shortText": "Away Point Spread",
+                      "isExternal": true,
+                      "isPremium": false,
+                      "tracking": {
+                        "campaign": "betting-integrations",
+                        "tags": {
+                          "league": "mens-college-basketball",
+                          "sport": "basketball",
+                          "gameId": 401917377,
+                          "betSide": "none",
+                          "betType": "straight",
+                          "betDetails": "Spread:CBU+12.5"
+                        }
+                      }
+                    }
+                  },
+                  "open": {
+                    "line": "+13.5",
+                    "odds": "-103"
+                  }
+                }
+              },
+              "moneyline": {
+                "displayName": "Moneyline",
+                "shortDisplayName": "ML",
+                "home": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                },
+                "away": {
+                  "close": {
+                    "odds": "OFF"
+                  },
+                  "open": {
+                    "odds": "OFF"
+                  }
+                }
+              },
+              "awayTeamOdds": {
+                "favorite": false,
+                "underdog": true,
+                "team": {
+                  "id": "2856",
+                  "uid": "s:40~l:41~t:2856",
+                  "abbreviation": "CBU",
+                  "name": "Lancers",
+                  "displayName": "California Baptist Lancers",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2856.png"
+                },
+                "favoriteAtOpen": false
+              },
+              "homeTeamOdds": {
+                "favorite": true,
+                "underdog": false,
+                "team": {
+                  "id": "28",
+                  "uid": "s:40~l:41~t:28",
+                  "abbreviation": "UCSD",
+                  "name": "Tritons",
+                  "displayName": "UC San Diego Tritons",
+                  "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/28.png"
+                },
+                "favoriteAtOpen": true
+              }
+            }
+          ]
+        }
+      ],
+      "uid": "s:40~l:41~e:401917377",
+      "status": {
+        "type": {
+          "name": "STATUS_SCHEDULED",
+          "state": "pre",
+          "completed": false,
+          "detail": "Thu, December 3rd at 10:30 PM EST",
+          "shortDetail": "12/3 - 10:30 PM EST"
+        },
+        "displayClock": "0:00",
+        "period": 0
+      }
+    }
+  ]
+}
