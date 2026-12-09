@@ -1320,7 +1320,9 @@ public class LeagueScheduleService : IDisposable
                 return null;
             }
 
-            if (Uri.TryCreate(rawImg, UriKind.Absolute, out var nestedUri))
+            // Paths starting with '/' parse as file:// URIs on Unix with UriKind.Absolute.
+            if (!rawImg.StartsWith('/')
+                && Uri.TryCreate(rawImg, UriKind.Absolute, out var nestedUri))
             {
                 if (nestedUri.Scheme != Uri.UriSchemeHttp && nestedUri.Scheme != Uri.UriSchemeHttps)
                 {
