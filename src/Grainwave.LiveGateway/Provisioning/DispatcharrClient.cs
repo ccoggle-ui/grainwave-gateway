@@ -1001,7 +1001,9 @@ public sealed class DispatcharrClient : IDispatcharrClient
         }
 
         Uri candidate;
-        if (Uri.TryCreate(nextRaw, UriKind.Absolute, out var absolute))
+        // Root-relative paths ('/...') parse as file:// URIs on Unix with UriKind.Absolute.
+        if (!nextRaw.StartsWith('/')
+            && Uri.TryCreate(nextRaw, UriKind.Absolute, out var absolute))
         {
             candidate = absolute;
         }
