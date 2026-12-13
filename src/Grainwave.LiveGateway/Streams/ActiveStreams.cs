@@ -15,6 +15,7 @@ public enum StreamRegistrationStatus
     Registered,
     UserLimitReached,
     GlobalLimitReached,
+    TranscodeLimitReached,
     Rejected,
 }
 
@@ -42,7 +43,8 @@ public sealed class StreamRegistration : IAsyncDisposable
         Guid connectionId,
         CancellationTokenSource cancellation,
         int? dispatcharrRecordingId = null,
-        StreamRegistrationKind kind = StreamRegistrationKind.Stream)
+        StreamRegistrationKind kind = StreamRegistrationKind.Stream,
+        bool isTranscode = false)
     {
         _registry = registry;
         _cancellation = cancellation;
@@ -50,9 +52,13 @@ public sealed class StreamRegistration : IAsyncDisposable
         ConnectionId = connectionId;
         DispatcharrRecordingId = dispatcharrRecordingId;
         Kind = kind;
+        IsTranscode = isTranscode;
     }
 
     public string SiloUserId { get; }
+
+    /// <summary>True when the relay carries a transcoded variant, which counts against the transcode cap.</summary>
+    public bool IsTranscode { get; }
 
     public Guid ConnectionId { get; }
 
@@ -72,7 +78,7 @@ public sealed class StreamRegistration : IAsyncDisposable
             return ValueTask.CompletedTask;
         }
 
-        _registry.Unregister(SiloUserId, ConnectionId, Kind);
+        _registry.Unregister(SiloUserId, ConnectionId, Kind, IsTranscode);
         _cancellation.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -103,20 +109,26 @@ public sealed class ActiveStreamRegistry : IDisposable
     private readonly Dictionary<string, Dictionary<Guid, StreamRegistration>> _segmentsByUser =
         new(StringComparer.Ordinal);
     private readonly int _maxStreams;
+    private readonly int _maxTranscodes;
     private int _activeCount;
+    private int _activeTranscodes;
     private int _activeSegmentCount;
     private bool _disposed;
 
     public ActiveStreamRegistry(IOptions<GatewayOptions> options)
-        : this(options.Value.MaxStreams)
+        : this(options.Value.MaxStreams, options.Value.MaxTranscodes)
     {
     }
 
-    internal ActiveStreamRegistry(int maxStreams)
+    internal ActiveStreamRegistry(int maxStreams, int maxTranscodes = GatewayOptions.DefaultMaxTranscodes)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxStreams, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxTranscodes, 0);
         _maxStreams = maxStreams;
+        _maxTranscodes = maxTranscodes;
     }
+
+    public int MaxTranscodes => _maxTranscodes;
 
     public int MaxStreams => _maxStreams;
 
@@ -144,7 +156,18 @@ public sealed class ActiveStreamRegistry : IDisposable
     public StreamRegistrationResult TryRegister(string siloUserId, int userStreamLimit) =>
         TryRegister(siloUserId, userStreamLimit, dispatcharrRecordingId: null);
 
-    public StreamRegistrationResult TryRegister(string siloUserId, int userStreamLimit, int? dispatcharrRecordingId)
+    public StreamRegistrationResult TryRegister(string siloUserId, int userStreamLimit, int? dispatcharrRecordingId) =>
+        TryRegister(siloUserId, userStreamLimit, dispatcharrRecordingId, isTranscode: false);
+
+    /// <summary>
+    /// Registers a live relay. A transcoded relay also counts against the transcode cap,
+    /// because every one runs an encoder on the Dispatcharr host.
+    /// </summary>
+    public StreamRegistrationResult TryRegister(
+        string siloUserId,
+        int userStreamLimit,
+        int? dispatcharrRecordingId,
+        bool isTranscode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
         ArgumentOutOfRangeException.ThrowIfLessThan(userStreamLimit, 1);
@@ -166,6 +189,11 @@ public sealed class ActiveStreamRegistry : IDisposable
                 return StreamRegistrationResult.Rejected(StreamRegistrationStatus.GlobalLimitReached);
             }
 
+            if (isTranscode && _activeTranscodes >= _maxTranscodes)
+            {
+                return StreamRegistrationResult.Rejected(StreamRegistrationStatus.TranscodeLimitReached);
+            }
+
             var connectionId = Guid.NewGuid();
             var registration = new StreamRegistration(
                 this,
@@ -173,7 +201,8 @@ public sealed class ActiveStreamRegistry : IDisposable
                 connectionId,
                 new CancellationTokenSource(),
                 dispatcharrRecordingId,
-                StreamRegistrationKind.Stream);
+                StreamRegistrationKind.Stream,
+                isTranscode);
 
             if (existing is null)
             {
@@ -183,6 +212,10 @@ public sealed class ActiveStreamRegistry : IDisposable
 
             existing[connectionId] = registration;
             _activeCount++;
+            if (isTranscode)
+            {
+                _activeTranscodes++;
+            }
 
             return new StreamRegistrationResult(StreamRegistrationStatus.Registered, registration);
         }
@@ -332,7 +365,11 @@ public sealed class ActiveStreamRegistry : IDisposable
         return cancelled.Count;
     }
 
-    internal void Unregister(string siloUserId, Guid connectionId, StreamRegistrationKind kind)
+    internal void Unregister(
+        string siloUserId,
+        Guid connectionId,
+        StreamRegistrationKind kind,
+        bool isTranscode = false)
     {
         lock (_gate)
         {
@@ -360,6 +397,11 @@ public sealed class ActiveStreamRegistry : IDisposable
             }
 
             _activeCount--;
+            if (isTranscode)
+            {
+                _activeTranscodes--;
+            }
+
             if (active.Count == 0)
             {
                 _byUser.Remove(siloUserId);

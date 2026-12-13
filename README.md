@@ -69,6 +69,7 @@ Each variable is read from the environment at startup. A missing or invalid requ
 | `GRAINWAVE_TEAMARR_URL` | No | unset | Base URL of Teamarr. When set, Teamarr's event channels join the sports schedule. Must be an absolute `http(s)` URL. |
 | `GRAINWAVE_SOURCE_URL` | No | `https://github.com/ccoggle-ui/grainwave-gateway` | Where `/livetv/source` redirects, and the source URL the info response reports. Point it at the source for your build (see [Source offer](#source-offer-agpl-section-13)). |
 | `GRAINWAVE_MAX_STREAMS` | No | `6` | Global cap on concurrent streams, from 1 to 64. A value that is not an integer stops startup. |
+| `GRAINWAVE_MAX_TRANSCODES` | No | `2` | Cap on concurrent transcoded (non-source) streams, from 0 to 64. Each one runs an encoder on the Dispatcharr host. `0` refuses every variant and serves the source. |
 | `GRAINWAVE_SPORTS_PRIORITY_LEAGUES` | No | `nfl,nba,college-football,mens-college-basketball` | Comma-separated league ids. Games from these leagues sort first in the sports schedule, ahead of the user's followed teams. |
 
 \* Optional in the code, but the gateway serves no channels without it.
@@ -95,6 +96,20 @@ Each variable is read from the environment at startup. A missing or invalid requ
 - `baseUrl` must be an absolute `http(s)` URL. It is the Dispatcharr API address, usually port 9191.
 - `adminApiKeyFile` is a file that holds the Dispatcharr API key. The gateway reads it at startup. Keep it out of the image and out of the repository.
 - `channelProfileId` is the Dispatcharr channel profile (1 or higher) that the gateway's users see.
+- `outputProfiles` (optional) maps a stream variant to the id of a Dispatcharr Output Profile (a transcode applied before delivery, Dispatcharr 0.25 or later). The variants are `p720_60`, `p1080_30` and `p720_30`. The gateway appends `?output_profile=<id>` to its own upstream request; a client never supplies the id. A variant with no entry is answered with the source stream.
+
+Example, with two variants:
+
+```json
+{
+  "id": "home",
+  "name": "Home",
+  "baseUrl": "http://dispatcharr.lan:9191",
+  "adminApiKeyFile": "/secrets/home-admin-api-key",
+  "channelProfileId": 1,
+  "outputProfiles": { "p720_60": 3, "p720_30": 5 }
+}
+```
 
 Backends come only from this file. The admin page cannot add or change them.
 
@@ -195,7 +210,8 @@ Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
 | `GET /source` | Redirect to the source URL. |
 | `GET /api/v1/me` | The caller's gateway status and stream limit. |
 | `GET /api/v1/channels`, `/guide`, `/now`, `/search` | Channels, guide window, current programmes, search. |
-| `POST /api/v1/streams/{channelId}`, `GET /stream/{token}.ts` | Issue a signed stream URL, then relay the stream. |
+| `POST /api/v1/streams/{channelId}`, `GET /stream/{token}.ts` | Issue a signed stream URL, then relay the stream. `?variant=p720_60` asks for a transcoded version (the response says which variant it carries, `source` when none is available). Advertised as the `stream_variants` feature. |
+| `POST /api/v1/streams/{channelId}?format=hls`, `GET /hls/{token}/index.m3u8`, `GET /hls/{token}/{n}.ts` | An HLS session for a device that cannot play progressive MPEG-TS, such as a Google Cast receiver. The token lasts 8 hours, sessions hold one stream slot until 45 seconds without a request, and responses carry `Access-Control-Allow-Origin: *`. Advertised as `stream_hls`. |
 | `GET /api/v1/logos/{backendId}/{logoId}` | Cached channel logos. |
 | `/api/v1/sports/*` | Schedule, live scores, calendar and game details. |
 | `/api/v1/me/favorites`, `channel-order`, `follows`, `reminders` | Per-user sync. |

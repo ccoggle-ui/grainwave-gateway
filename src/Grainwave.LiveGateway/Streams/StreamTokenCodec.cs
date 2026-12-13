@@ -8,16 +8,21 @@ namespace Grainwave.LiveGateway.Streams;
 
 /// <summary>
 /// The claims carried by a stream token:
-/// <c>v1|uid|backend|channel|epoch|exp</c>. The epoch is the user's
+/// <c>v1|uid|backend|channel|epoch|exp</c>, or <c>v2|uid|backend|channel|epoch|exp|variant</c>
+/// when the stream is a transcoded variant. The epoch is the user's
 /// <c>revocation_epoch</c> at issue time, so disabling a user invalidates every token
-/// minted before the disable without keeping a revocation list.
+/// minted before the disable without keeping a revocation list. A <c>v1</c> token means
+/// <see cref="StreamVariants.Source"/>, and a source token is still issued as <c>v1</c>, so
+/// tokens stay valid across a rollback to a gateway that knows only <c>v1</c>.
 /// </summary>
 public sealed record StreamToken(
     string SiloUserId,
     string BackendId,
     int ChannelId,
     int RevocationEpoch,
-    long ExpiresAtUnixSeconds);
+    long ExpiresAtUnixSeconds,
+    string Variant = StreamVariants.Source,
+    bool IsHls = false);
 
 public enum StreamTokenValidationStatus
 {
@@ -52,11 +57,17 @@ public sealed class StreamTokenCodec : IDisposable
     /// <summary>Token lifetime; short because clients request a fresh one per tune.</summary>
     public const int LifetimeSeconds = 300;
 
+    /// <summary>An HLS session token lives as long as a cast session may, since a Cast receiver cannot refresh its playlist URL.</summary>
+    public const int HlsLifetimeSeconds = 8 * 60 * 60;
+
     public const int KeySizeBytes = StreamSigningKeyProvider.KeySizeBytes;
 
     private const string Version = "v1";
+    private const string VariantVersion = "v2";
+    private const string HlsVersion = "h1";
     private const char FieldSeparator = '|';
     private const int FieldCount = 6;
+    private const int VariantFieldCount = 7;
     private const int SignatureSizeBytes = 32;
     private const int MaxTokenChars = 1024;
     private const int MaxUserIdLength = 128;
@@ -94,14 +105,22 @@ public sealed class StreamTokenCodec : IDisposable
 
         ValidateClaims(token);
 
-        var payload = string.Join(
-            FieldSeparator,
-            Version,
+        var transcoded = StreamVariants.IsTranscoded(token.Variant) || token.IsHls;
+        var fields = new List<string>(VariantFieldCount)
+        {
+            token.IsHls ? HlsVersion : transcoded ? VariantVersion : Version,
             token.SiloUserId,
             token.BackendId,
             token.ChannelId.ToString(CultureInfo.InvariantCulture),
             token.RevocationEpoch.ToString(CultureInfo.InvariantCulture),
-            token.ExpiresAtUnixSeconds.ToString(CultureInfo.InvariantCulture));
+            token.ExpiresAtUnixSeconds.ToString(CultureInfo.InvariantCulture),
+        };
+        if (transcoded)
+        {
+            fields.Add(token.Variant);
+        }
+
+        var payload = string.Join(FieldSeparator, fields);
 
         var payloadBytes = Encoding.UTF8.GetBytes(payload);
         var signature = HMACSHA256.HashData(_key, payloadBytes);
@@ -167,8 +186,27 @@ public sealed class StreamTokenCodec : IDisposable
         }
 
         var fields = text.Split(FieldSeparator);
-        if (fields.Length != FieldCount
-            || !string.Equals(fields[0], Version, StringComparison.Ordinal))
+        var variant = StreamVariants.Source;
+        var isHls = false;
+        if (fields.Length == FieldCount && string.Equals(fields[0], Version, StringComparison.Ordinal))
+        {
+            // A v1 token is a source stream.
+        }
+        else if (fields.Length == VariantFieldCount
+            && string.Equals(fields[0], VariantVersion, StringComparison.Ordinal)
+            && StreamVariants.IsKnown(fields[6])
+            && StreamVariants.IsTranscoded(fields[6]))
+        {
+            variant = fields[6];
+        }
+        else if (fields.Length == VariantFieldCount
+            && string.Equals(fields[0], HlsVersion, StringComparison.Ordinal)
+            && StreamVariants.IsKnown(fields[6]))
+        {
+            variant = fields[6];
+            isHls = true;
+        }
+        else
         {
             return StreamTokenValidationResult.Fail(StreamTokenValidationStatus.Malformed);
         }
@@ -192,7 +230,7 @@ public sealed class StreamTokenCodec : IDisposable
         }
 
         return StreamTokenValidationResult.Success(
-            new StreamToken(siloUserId, backendId, channelId, epoch, expiresAt));
+            new StreamToken(siloUserId, backendId, channelId, epoch, expiresAt, variant, isHls));
     }
 
     public void Dispose()
@@ -226,6 +264,11 @@ public sealed class StreamTokenCodec : IDisposable
         if (token.RevocationEpoch < 0)
         {
             throw new ArgumentException("The revocation epoch must not be negative.", nameof(token));
+        }
+
+        if (!StreamVariants.IsKnown(token.Variant))
+        {
+            throw new ArgumentException("The stream variant is not known.", nameof(token));
         }
     }
 

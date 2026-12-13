@@ -70,6 +70,12 @@ public sealed class GatewayOptionsValidator : IValidateOptions<GatewayOptions>
                 $"GRAINWAVE_MAX_STREAMS must be an integer between 1 and {MaxAllowedStreams}.");
         }
 
+        if (options.MaxTranscodes is < 0 or > MaxAllowedStreams)
+        {
+            failures.Add(
+                $"GRAINWAVE_MAX_TRANSCODES must be an integer between 0 and {MaxAllowedStreams}.");
+        }
+
         if (string.IsNullOrWhiteSpace(options.DataDir))
         {
             failures.Add("GRAINWAVE_DATA_DIR must not be empty.");

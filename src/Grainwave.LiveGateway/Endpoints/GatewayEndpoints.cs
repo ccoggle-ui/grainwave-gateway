@@ -73,6 +73,17 @@ public static class GatewayEndpoints
         endpoints.MapGet("/stream/{token}.ts", RelayStreamAsync)
             .AllowAnonymous();
 
+        endpoints.MapGet("/hls/{token}/index.m3u8", RelayHlsPlaylistAsync)
+            .AllowAnonymous();
+
+        endpoints.MapGet("/hls/{token}/{sequence:int}.ts", RelayHlsSegmentAsync)
+            .AllowAnonymous();
+
+        // Ends an HLS session at once so its stream slot is free for the next channel, instead of
+        // waiting out the idle sweep. The session URL is the credential, as for the GET routes.
+        endpoints.MapDelete("/hls/{token}/index.m3u8", EndHlsSessionAsync)
+            .AllowAnonymous();
+
         endpoints.MapUserSyncEndpoints();
 
         endpoints.MapSportsEndpoints();
@@ -780,9 +791,12 @@ public static class GatewayEndpoints
         [FromServices] IStreamAccountDirectory accounts,
         [FromServices] IChannelCatalog catalog,
         [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] IBackendRegistry backends,
         [FromServices] IOptions<GatewayOptions> options,
         [FromServices] TimeProvider clock,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] string? variant = null,
+        [FromQuery] string? format = null)
     {
         var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
         if (user is null)
@@ -850,21 +864,40 @@ public static class GatewayEndpoints
             }
         }
 
+        // A variant is honoured only when this backend maps it to an Output Profile and the
+        // transcode cap allows any. Anything else (unknown name, unmapped, cap of 0) is
+        // answered with the source stream and says so in the response, so a client never
+        // assumes a transcode it will not get.
+        var resolvedVariant = StreamVariants.Source;
+        if (variant is not null
+            && StreamVariants.IsKnown(variant)
+            && StreamVariants.IsTranscoded(variant)
+            && options.Value.MaxTranscodes > 0
+            && backends.Find(confirmedAccount.BackendId)?.OutputProfiles?.ContainsKey(variant) == true)
+        {
+            resolvedVariant = variant;
+        }
+
+        // HLS is for devices that cannot play a progressive stream, chiefly a Cast receiver, which
+        // cannot refresh a URL either: the session token lasts hours and the player re-presents it.
+        var hls = string.Equals(format, "hls", StringComparison.Ordinal);
         var now = clock.GetUtcNow();
-        var expiresAt = now.AddSeconds(StreamTokenCodec.LifetimeSeconds);
+        var expiresAt = now.AddSeconds(hls ? StreamTokenCodec.HlsLifetimeSeconds : StreamTokenCodec.LifetimeSeconds);
         var token = tokenCodec.Issue(new StreamToken(
             confirmedAccount.SiloUserId,
             confirmedAccount.BackendId,
             channelId,
             confirmedAccount.RevocationEpoch,
-            expiresAt.ToUnixTimeSeconds()));
+            expiresAt.ToUnixTimeSeconds(),
+            resolvedVariant,
+            hls));
 
         var streamBase = options.Value.StreamBaseUrl?.TrimEnd('/')
             ?? $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}";
-        var url = $"{streamBase}/stream/{token}.ts";
+        var url = hls ? $"{streamBase}/hls/{token}/index.m3u8" : $"{streamBase}/stream/{token}.ts";
 
         context.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new StreamIssuanceResponse(url, expiresAt));
+        return Results.Ok(new StreamIssuanceResponse(url, expiresAt, resolvedVariant));
     }
 
     private static async Task<IResult> RelayStreamAsync(
@@ -878,7 +911,7 @@ public static class GatewayEndpoints
         CancellationToken cancellationToken)
     {
         var validation = tokenCodec.Validate(token, clock.GetUtcNow().ToUnixTimeSeconds());
-        if (!validation.IsValid || validation.Token is not { } claims)
+        if (!validation.IsValid || validation.Token is not { } claims || claims.IsHls)
         {
             return GatewayProblem.Result(
                 StatusCodes.Status401Unauthorized,
@@ -893,13 +926,20 @@ public static class GatewayEndpoints
                 SiloAuthFailureCodes.InvalidCredential);
         }
 
-        var registrationResult = activeStreams.TryRegister(account!.SiloUserId, account.StreamLimit);
+        var registrationResult = activeStreams.TryRegister(
+            account!.SiloUserId,
+            account.StreamLimit,
+            dispatcharrRecordingId: null,
+            isTranscode: StreamVariants.IsTranscoded(claims.Variant));
         if (registrationResult.Status != StreamRegistrationStatus.Registered
             || registrationResult.Registration is null)
         {
-            var reason = registrationResult.Status == StreamRegistrationStatus.UserLimitReached
-                ? StreamRelayError.UserLimitReached
-                : StreamRelayError.GlobalLimitReached;
+            var reason = registrationResult.Status switch
+            {
+                StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
+                StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
+                _ => StreamRelayError.GlobalLimitReached,
+            };
             await StreamRelay.WriteJsonAsync(
                 context,
                 StatusCodes.Status429TooManyRequests,
@@ -925,6 +965,68 @@ public static class GatewayEndpoints
             await relay.RelayAsync(context, claims, confirmedAccount!, registrationResult.Registration);
             return Results.Empty;
         }
+    }
+
+    private static async Task<IResult> RelayHlsPlaylistAsync(
+        string token,
+        HttpContext context,
+        [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] IStreamAccountDirectory accounts,
+        [FromServices] HlsRelay relay,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var claims = ValidateHlsToken(tokenCodec, token, clock);
+        var account = claims is null ? null : await accounts.FindAsync(claims.SiloUserId, cancellationToken);
+        if (claims is null || !IsAccountAuthorizedForToken(account, claims))
+        {
+            return GatewayProblem.Result(StatusCodes.Status401Unauthorized, SiloAuthFailureCodes.InvalidCredential);
+        }
+
+        await relay.RelayPlaylistAsync(context, token, claims, account!);
+        return Results.Empty;
+    }
+
+    private static async Task<IResult> RelayHlsSegmentAsync(
+        string token,
+        int sequence,
+        HttpContext context,
+        [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] IStreamAccountDirectory accounts,
+        [FromServices] HlsRelay relay,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var claims = ValidateHlsToken(tokenCodec, token, clock);
+        var account = claims is null ? null : await accounts.FindAsync(claims.SiloUserId, cancellationToken);
+        if (claims is null || !IsAccountAuthorizedForToken(account, claims) || sequence < 0)
+        {
+            return GatewayProblem.Result(StatusCodes.Status401Unauthorized, SiloAuthFailureCodes.InvalidCredential);
+        }
+
+        await relay.RelaySegmentAsync(context, token, claims, sequence);
+        return Results.Empty;
+    }
+
+    private static IResult EndHlsSessionAsync(
+        string token,
+        [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] HlsRelay relay,
+        [FromServices] TimeProvider clock)
+    {
+        if (ValidateHlsToken(tokenCodec, token, clock) is null)
+        {
+            return GatewayProblem.Result(StatusCodes.Status401Unauthorized, SiloAuthFailureCodes.InvalidCredential);
+        }
+
+        relay.EndSession(token);
+        return Results.NoContent();
+    }
+
+    private static StreamToken? ValidateHlsToken(StreamTokenCodec tokenCodec, string token, TimeProvider clock)
+    {
+        var validation = tokenCodec.Validate(token, clock.GetUtcNow().ToUnixTimeSeconds());
+        return validation.IsValid && validation.Token is { IsHls: true } claims ? claims : null;
     }
 
     private static bool IsAccountAuthorizedForToken(StreamAccount? account, StreamToken claims) =>
@@ -1080,7 +1182,8 @@ public sealed record SearchResponse(
 
 public sealed record StreamIssuanceResponse(
     string Url,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    string Variant = StreamVariants.Source);
 
 internal static class GatewayFeatures
 {
@@ -1088,7 +1191,7 @@ internal static class GatewayFeatures
     /// Capabilities the gateway currently implements. Later task batches append to this
     /// list as auth, channels, guide, sports, streams and DVR endpoints land.
     /// </summary>
-    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", "dvr"];
+    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", "dvr", "stream_variants", "stream_hls"];
 
     /// <summary>
     /// <see cref="All"/> plus the development-only fixture flag, so a client can tell a captured

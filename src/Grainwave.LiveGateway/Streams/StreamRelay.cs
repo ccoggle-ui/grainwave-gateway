@@ -85,7 +85,9 @@ public sealed class StreamRelay(
             registration.CancellationToken);
         var cancellationToken = linked.Token;
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, BuildUpstreamUri(backend, account, token.ChannelId));
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            BuildUpstreamUri(backend, account, token.ChannelId, token.Variant));
         var client = httpClientFactory.CreateClient(HttpClientName);
 
         HttpResponseMessage upstream;
@@ -243,12 +245,22 @@ public sealed class StreamRelay(
     internal static Uri BuildUpstreamUri(
         DispatcharrBackendConfig backend,
         StreamAccount account,
-        int channelId)
+        int channelId,
+        string variant = StreamVariants.Source)
     {
         var baseUri = new Uri(backend.BaseUrl.TrimEnd('/') + "/", UriKind.Absolute);
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"live/{Uri.EscapeDataString(account.DispatcharrUsername!)}/{Uri.EscapeDataString(account.XcPassword!)}/{channelId}.ts");
+
+        // Dispatcharr applies an Output Profile (a transcode before delivery) when the
+        // request names one; the id comes from this gateway's own config, never the client.
+        if (StreamVariants.IsTranscoded(variant)
+            && backend.OutputProfiles is { } profiles
+            && profiles.TryGetValue(variant, out var profileId))
+        {
+            path += string.Create(CultureInfo.InvariantCulture, $"?output_profile={profileId}");
+        }
 
         return new Uri(baseUri, path);
     }
@@ -262,5 +274,6 @@ public sealed record StreamRelayError(string Reason)
 {
     public const string UserLimitReached = "user_limit_reached";
     public const string GlobalLimitReached = "global_limit_reached";
+    public const string TranscodeLimitReached = "transcode_limit_reached";
     public const string BackendUnavailable = "backend_unavailable";
 }

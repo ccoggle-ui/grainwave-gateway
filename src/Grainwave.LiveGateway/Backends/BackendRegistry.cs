@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Grainwave.LiveGateway.Configuration;
 using Grainwave.LiveGateway.Provisioning;
+using Grainwave.LiveGateway.Streams;
 using Microsoft.Extensions.Options;
 
 namespace Grainwave.LiveGateway.Backends;
@@ -86,7 +87,10 @@ public sealed class FileBackendRegistry : IBackendRegistry
                 entry.Name?.Trim() ?? string.Empty,
                 entry.BaseUrl?.Trim() ?? string.Empty,
                 entry.AdminApiKeyFile?.Trim() ?? string.Empty,
-                entry.ChannelProfileId));
+                entry.ChannelProfileId,
+                entry.OutputProfiles is { Count: > 0 }
+                    ? new Dictionary<string, int>(entry.OutputProfiles, StringComparer.Ordinal)
+                    : null));
         }
 
         return result;
@@ -120,6 +124,24 @@ public sealed class FileBackendRegistry : IBackendRegistry
         {
             throw new InvalidOperationException($"Backend '{backend.Id}' must define 'channelProfileId' >= 1.");
         }
+
+        if (backend.OutputProfiles is { } profiles)
+        {
+            foreach (var (variant, profileId) in profiles)
+            {
+                if (!StreamVariants.Names.Contains(variant, StringComparer.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        $"Backend '{backend.Id}' maps unknown stream variant '{variant}' in 'outputProfiles'.");
+                }
+
+                if (profileId < 1)
+                {
+                    throw new InvalidOperationException(
+                        $"Backend '{backend.Id}' must map variant '{variant}' to an output profile id >= 1.");
+                }
+            }
+        }
     }
 
     private sealed class RawBackendEntry
@@ -133,5 +155,7 @@ public sealed class FileBackendRegistry : IBackendRegistry
         public string? AdminApiKeyFile { get; set; }
 
         public int ChannelProfileId { get; set; }
+
+        public Dictionary<string, int>? OutputProfiles { get; set; }
     }
 }

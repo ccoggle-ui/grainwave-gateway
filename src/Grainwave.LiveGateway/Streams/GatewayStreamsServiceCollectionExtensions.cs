@@ -16,6 +16,7 @@ public static class GatewayStreamsServiceCollectionExtensions
         services.TryAddSingleton<IStreamAccountDirectory, GatewayStoreStreamAccountDirectory>();
         services.TryAddSingleton<ActiveStreamRegistry>();
         services.TryAddSingleton<StreamRelay>();
+        services.TryAddSingleton<HlsRelay>();
 
         services.AddHttpClient(StreamRelay.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler

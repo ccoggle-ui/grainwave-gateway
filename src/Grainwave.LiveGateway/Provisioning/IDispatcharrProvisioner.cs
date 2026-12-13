@@ -10,7 +10,8 @@ public sealed record DispatcharrBackendConfig(
     string Name,
     string BaseUrl,
     string AdminApiKeyFile,
-    int ChannelProfileId);
+    int ChannelProfileId,
+    IReadOnlyDictionary<string, int>? OutputProfiles = null);
 
 public sealed record DispatcharrEnsureUserRequest(
     string SiloUserId,
