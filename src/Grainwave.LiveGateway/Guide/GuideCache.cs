@@ -597,7 +597,9 @@ public sealed class GuideCache : IGuideCache, IHostedService, IAsyncDisposable, 
                 raw.SubTitle,
                 raw.Description,
                 categories,
-                raw.IsLive);
+                raw.IsLive,
+                raw.IsNew,
+                raw.IsPremiere);
 
             foreach (var channelId in targetChannelIds)
             {
@@ -898,8 +900,13 @@ public sealed class GuideCache : IGuideCache, IHostedService, IAsyncDisposable, 
                     WriteString(hasher, cat);
                 }
 
-                Span<byte> liveByte = [programme.IsLive ? (byte)1 : (byte)0];
-                hasher.AppendData(liveByte);
+                Span<byte> flagBytes =
+                [
+                    programme.IsLive ? (byte)1 : (byte)0,
+                    programme.IsNew ? (byte)1 : (byte)0,
+                    programme.IsPremiere ? (byte)1 : (byte)0,
+                ];
+                hasher.AppendData(flagBytes);
             }
         }
 

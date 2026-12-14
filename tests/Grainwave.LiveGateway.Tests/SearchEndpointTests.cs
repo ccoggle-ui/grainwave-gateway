@@ -116,7 +116,9 @@ public sealed class SearchEndpointTests : IDisposable
                   "sub_title": "Debate",
                   "description": "Morning panel.",
                   "tvg_id": "espn.us",
-                  "is_live": true
+                  "is_new": true,
+                  "is_live": true,
+                  "is_premiere": true
                 },
                 {
                   "id": "p-tie-fs1",
@@ -168,6 +170,8 @@ public sealed class SearchEndpointTests : IDisposable
         Assert.Equal("p-earlier", programmes[0].GetProperty("programme").GetProperty("id").GetString());
         Assert.Equal(10, programmes[0].GetProperty("channelId").GetInt32());
         Assert.True(programmes[0].GetProperty("programme").GetProperty("isLive").GetBoolean());
+        Assert.True(programmes[0].GetProperty("programme").GetProperty("isNew").GetBoolean());
+        Assert.True(programmes[0].GetProperty("programme").GetProperty("isPremiere").GetBoolean());
 
         // Tie at 14:00Z breaks deterministically by channel number (206 < 207).
         Assert.Equal("p-tie-espn", programmes[1].GetProperty("programme").GetProperty("id").GetString());

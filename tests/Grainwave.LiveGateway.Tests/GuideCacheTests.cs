@@ -122,7 +122,9 @@ public sealed partial class GuideCacheTests(ITestOutputHelper output) : IDisposa
                   "description": "Studio preview.",
                   "tvg_id": "espn.us",
                   "categories": ["Sports", "Basketball"],
-                  "is_live": false
+                  "is_new": false,
+                  "is_live": false,
+                  "is_premiere": true
                 },
                 {
                   "id": "p-earlier",
@@ -133,7 +135,9 @@ public sealed partial class GuideCacheTests(ITestOutputHelper output) : IDisposa
                   "description": "Daily highlights.",
                   "tvg_id": "espn.us",
                   "category": "Sports",
-                  "is_live": true
+                  "is_new": true,
+                  "is_live": true,
+                  "is_premiere": false
                 },
                 {
                   "id": "dummy-12",
@@ -141,7 +145,9 @@ public sealed partial class GuideCacheTests(ITestOutputHelper output) : IDisposa
                   "end_time": "2026-12-03T16:00:00Z",
                   "title": "Dummy Block",
                   "tvg_id": "uuid-12",
-                  "is_live": false
+                  "is_new": false,
+                  "is_live": false,
+                  "is_premiere": false
                 }
               ]
             }
@@ -226,10 +232,14 @@ public sealed partial class GuideCacheTests(ITestOutputHelper output) : IDisposa
             Assert.Equal("Live Edition", ch10[0].GetProperty("subTitle").GetString());
             Assert.Equal("Daily highlights.", ch10[0].GetProperty("desc").GetString());
             Assert.True(ch10[0].GetProperty("isLive").GetBoolean());
+            Assert.True(ch10[0].GetProperty("isNew").GetBoolean());
+            Assert.False(ch10[0].TryGetProperty("isPremiere", out _));
             Assert.Equal(new[] { "Sports" }, ch10[0].GetProperty("category").EnumerateArray().Select(e => e.GetString()).ToArray());
 
             Assert.Equal("p-later", ch10[1].GetProperty("id").GetString());
             Assert.False(ch10[1].TryGetProperty("isLive", out _));
+            Assert.False(ch10[1].TryGetProperty("isNew", out _));
+            Assert.True(ch10[1].GetProperty("isPremiere").GetBoolean());
             Assert.Equal(new[] { "Sports", "Basketball" }, ch10[1].GetProperty("category").EnumerateArray().Select(e => e.GetString()).ToArray());
 
             var ch11 = programmes.GetProperty("11").EnumerateArray().ToList();
@@ -238,6 +248,9 @@ public sealed partial class GuideCacheTests(ITestOutputHelper output) : IDisposa
             var ch12 = programmes.GetProperty("12").EnumerateArray().ToList();
             Assert.Single(ch12);
             Assert.Equal("dummy-12", ch12[0].GetProperty("id").GetString());
+            Assert.False(ch12[0].TryGetProperty("isLive", out _));
+            Assert.False(ch12[0].TryGetProperty("isNew", out _));
+            Assert.False(ch12[0].TryGetProperty("isPremiere", out _));
             Assert.False(programmes.TryGetProperty("20", out _));
         }
 
