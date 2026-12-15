@@ -266,6 +266,51 @@ public sealed partial class GuideCacheTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    public async Task GuideCache_SuperscriptTitleMarkers_AreStrippedAndOrIntoFlags()
+    {
+        var (mainKey, _) = EnsureKeyFiles();
+        var backendsFile = WriteBackendsFile(
+            new DispatcharrBackendConfig("main", "Main", "http://127.0.0.1:19191", mainKey, 1));
+
+        var clock = new TestTimeProvider(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
+        var dispatcharr = new FakeDispatcharrHttp();
+        dispatcharr.SetBackend(
+            "main",
+            """[{"id":1,"name":"News","channel_count":1}]""",
+            """[{"id":201,"uuid":"u201","channel_number":206,"name":"ABC","tvg_id":"abc.us","channel_group_id":1}]""",
+            """
+            {"data":[
+              {"id":"p-news","start_time":"2026-12-03T12:00:00Z","end_time":"2026-12-03T12:30:00Z","title":"ABC World News Now  ᴺᵉʷ","tvg_id":"abc.us","is_new":false,"is_live":false},
+              {"id":"p-live","start_time":"2026-12-03T12:30:00Z","end_time":"2026-12-03T13:00:00Z","title":"Good Morning Tri-State at 6am  ᴸᶦᵛᵉ","tvg_id":"abc.us","is_live":false},
+              {"id":"p-plain","start_time":"2026-12-03T13:00:00Z","end_time":"2026-12-03T13:30:00Z","title":"Plain Show","tvg_id":"abc.us"}
+            ]}
+            """);
+
+        using var factory = CreateFactory(backendsFile, dispatcharr, clock);
+        await EnableUserAsync(factory, "42", "alice", "main");
+        using var aliceClient = CreateClientForPort(factory, PublicPort, AliceToken);
+
+        using var res = await aliceClient.GetAsync("/livetv/api/v1/guide?start=2026-12-03T12:00:00Z&end=2026-12-03T15:00:00Z&channelIds=201");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        var programmes = doc.RootElement.GetProperty("programmes").GetProperty("201").EnumerateArray().ToList();
+        Assert.Equal(3, programmes.Count);
+
+        Assert.Equal("ABC World News Now", programmes[0].GetProperty("title").GetString());
+        Assert.True(programmes[0].GetProperty("isNew").GetBoolean());
+        Assert.False(programmes[0].TryGetProperty("isLive", out _));
+
+        Assert.Equal("Good Morning Tri-State at 6am", programmes[1].GetProperty("title").GetString());
+        Assert.True(programmes[1].GetProperty("isLive").GetBoolean());
+        Assert.False(programmes[1].TryGetProperty("isNew", out _));
+
+        Assert.Equal("Plain Show", programmes[2].GetProperty("title").GetString());
+        Assert.False(programmes[2].TryGetProperty("isLive", out _));
+        Assert.False(programmes[2].TryGetProperty("isNew", out _));
+        Assert.False(programmes[2].TryGetProperty("isPremiere", out _));
+    }
+
+    [Fact]
     public async Task GuideEndpoint_BoundarySlicing_Enforces12hAnd400ChannelCaps_AndUsesFirst400ByNumberWhenOmitted()
     {
         var (mainKey, _) = EnsureKeyFiles();
