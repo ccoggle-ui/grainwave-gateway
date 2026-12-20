@@ -445,10 +445,20 @@ public static class AdminEndpoints
                                             UpdateGroupId: request.HasGroupId,
                                             GroupId: normalizedGroupId,
                                             ReportedActor: reportedActor),
-                                        cancellationToken);
+                                        CancellationToken.None);
                                 }
                                 catch
                                 {
+                                    activeStreams?.CancelUser(normalizedId);
+                                    await TryFailClosedLocallyAsync(
+                                        store,
+                                        activeStreams,
+                                        logger,
+                                        normalizedId,
+                                        request.Username,
+                                        metadataUpdated,
+                                        actor,
+                                        skipPendingRevocation: true);
                                     await TryRollbackProvisionedUserAsync(
                                         store,
                                         provisioner,
@@ -730,28 +740,99 @@ public static class AdminEndpoints
                 throw;
             }
 
+            var upsertCommand = new UpsertEnabledUserCommand(
+                normalizedId,
+                request.Username,
+                backend.Id,
+                effectiveStreamLimit,
+                provisioned.DispatcharrUserId,
+                provisioned.DispatcharrUsername,
+                provisioned.ApiKey,
+                provisioned.XcPassword,
+                actor,
+                IfMatch: ifMatch,
+                UpdateGroupId: request.HasGroupId,
+                GroupId: normalizedGroupId,
+                ReportedActor: reportedActor);
+
             StoredUserSummary updated;
             try
             {
-                updated = await store.UpsertEnabledUserAsync(
-                    new UpsertEnabledUserCommand(
-                        normalizedId,
-                        request.Username,
-                        backend.Id,
-                        effectiveStreamLimit,
-                        provisioned.DispatcharrUserId,
-                        provisioned.DispatcharrUsername,
-                        provisioned.ApiKey,
-                        provisioned.XcPassword,
-                        actor,
-                        IfMatch: ifMatch,
-                        UpdateGroupId: request.HasGroupId,
-                        GroupId: normalizedGroupId,
-                        ReportedActor: reportedActor),
-                    cancellationToken);
+                updated = await store.UpsertEnabledUserAsync(upsertCommand, cancellationToken);
             }
             catch (StorePreconditionFailedException)
             {
+                var current = existing is null
+                    ? null
+                    : await store.FindUserAsync(normalizedId, CancellationToken.None);
+
+                if (existing is not null && IsEquivalentExceptTimestampAndBackfill(existing, current))
+                {
+                    if (isBackendSwitch || newlyProvisionedOrRotated)
+                    {
+                        logger.LogWarning(
+                            "Stored row for user {SiloUserId} changed only in timestamp or username backfill during PUT after remote provisioning; completing commit without disabling user",
+                            normalizedId);
+                        try
+                        {
+                            updated = await store.UpsertEnabledUserAsync(
+                                upsertCommand with { IfMatch = IfMatchCondition.None },
+                                CancellationToken.None);
+                        }
+                        catch
+                        {
+                            if (existing.Enabled || existing.HasCredentials)
+                            {
+                                await TryFailClosedLocallyAsync(
+                                    store,
+                                    activeStreams,
+                                    logger,
+                                    normalizedId,
+                                    request.Username,
+                                    existing,
+                                    actor,
+                                    skipPendingRevocation: isBackendSwitch);
+                            }
+
+                            await TryRollbackProvisionedUserAsync(
+                                store,
+                                provisioner,
+                                logger,
+                                normalizedId,
+                                provisioned,
+                                backend);
+                            throw;
+                        }
+
+                        if (isBackendSwitch)
+                        {
+                            activeStreams?.CancelUser(normalizedId);
+                        }
+
+                        httpContext.Response.Headers.ETag = FormatETag(updated.UpdatedAt);
+                        return Results.Ok(ToResponse(updated));
+                    }
+
+                    if (canRecordPreCallIntent && !hadPriorPendingForTarget)
+                    {
+                        await store.ClearPendingBackendRevocationAsync(
+                            normalizedId,
+                            backend.Id,
+                            CancellationToken.None);
+                    }
+
+                    if (shouldRecordPendingAuth && !hadPriorPendingAuth)
+                    {
+                        await store.ClearPendingAuthRevocationAsync(
+                            normalizedId,
+                            CancellationToken.None);
+                    }
+
+                    return GatewayProblem.Result(
+                        StatusCodes.Status412PreconditionFailed,
+                        GatewayProblemCodes.PreconditionFailed);
+                }
+
                 if (existing is not null
                     && (existing.Enabled || existing.HasCredentials)
                     && (isBackendSwitch || newlyProvisionedOrRotated))
@@ -873,47 +954,14 @@ public static class AdminEndpoints
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        var pendingRevocations = await store.ListPendingBackendRevocationsAsync(siloUserId, cancellationToken);
-        Exception? firstFailure = null;
-
-        foreach (var pending in pendingRevocations)
-        {
-            if (excludeBackendId is not null
-                && string.Equals(pending.BackendId, excludeBackendId, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var backend = backendRegistry.Find(pending.BackendId);
-            if (backend is null)
-            {
-                logger.LogWarning(
-                    "Pending revocation backend {BackendId} for user {SiloUserId} is no longer configured; retaining record without remote revocation",
-                    pending.BackendId,
-                    siloUserId);
-                continue;
-            }
-
-            try
-            {
-                await provisioner.DisableUserAsync(
-                    new DispatcharrDisableUserRequest(
-                        siloUserId,
-                        pending.DispatcharrUserId,
-                        pending.DispatcharrUsername),
-                    backend,
-                    cancellationToken);
-
-                await store.ClearPendingBackendRevocationAsync(
-                    siloUserId,
-                    pending.BackendId,
-                    CancellationToken.None);
-            }
-            catch (Exception ex) when (ex is ProvisionerNotConfiguredException or ProvisionerUnavailableException)
-            {
-                firstFailure ??= ex;
-            }
-        }
+        var firstFailure = await AutoEnableService.RevokePendingBackendsAsync(
+            siloUserId,
+            excludeBackendId,
+            store,
+            backendRegistry,
+            provisioner,
+            logger,
+            cancellationToken);
 
         return firstFailure switch
         {
@@ -925,6 +973,30 @@ public static class AdminEndpoints
                 GatewayProblemCodes.ProvisionerUnavailable),
             _ => null,
         };
+    }
+
+    private static bool IsEquivalentExceptTimestampAndBackfill(
+        StoredUserSummary existing,
+        StoredUserSummary? current)
+    {
+        if (current is null)
+        {
+            return false;
+        }
+
+        var usernameCompatible =
+            string.Equals(existing.Username, current.Username, StringComparison.Ordinal)
+            || (string.IsNullOrWhiteSpace(existing.Username) && !string.IsNullOrWhiteSpace(current.Username));
+
+        return usernameCompatible
+            && existing.Enabled == current.Enabled
+            && string.Equals(existing.BackendId, current.BackendId, StringComparison.Ordinal)
+            && existing.DispatcharrUserId == current.DispatcharrUserId
+            && string.Equals(existing.DispatcharrUsername, current.DispatcharrUsername, StringComparison.Ordinal)
+            && existing.HasCredentials == current.HasCredentials
+            && existing.StreamLimit == current.StreamLimit
+            && string.Equals(existing.GroupId, current.GroupId, StringComparison.Ordinal)
+            && existing.RevocationEpoch == current.RevocationEpoch;
     }
 
     private static async Task<Exception?> TryFailClosedLocallyAsync(

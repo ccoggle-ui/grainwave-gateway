@@ -517,6 +517,281 @@ public sealed class AutoEnableTests : IDisposable
         Assert.Equal("system", entry.Actor);
     }
 
+    [Fact]
+    public async Task AutoEnable_DrainsPendingRevocationForOtherBackend_AndReadsFromStore()
+    {
+        var twoBackendsFile = Path.Combine(_tempDir, "two-backends.json");
+        File.WriteAllText(
+            twoBackendsFile,
+            """
+            [
+              {
+                "id": "main",
+                "name": "Primary Dispatcharr",
+                "baseUrl": "http://127.0.0.1:19191",
+                "adminApiKeyFile": "/secrets/synthetic-admin-key",
+                "channelProfileId": 1
+              },
+              {
+                "id": "backup",
+                "name": "Backup Dispatcharr",
+                "baseUrl": "http://127.0.0.1:19192",
+                "adminApiKeyFile": "/secrets/synthetic-admin-key",
+                "channelProfileId": 1
+              }
+            ]
+            """);
+
+        var provisioner = new FakeProvisioner
+        {
+            NextDisableException = new ProvisionerUnavailableException("backup down"),
+        };
+        using var factory = CreateFactory(provisioner, backendsFile: twoBackendsFile);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        using var user101Client = CreateClientForPort(factory, PublicPort, User101Token);
+        using var user102Client = CreateClientForPort(factory, PublicPort, User102Token);
+
+        using (var settings = await adminClient.PutAsJsonAsync(
+                   "/admin/api/settings",
+                   new
+                   {
+                       autoEnable = true,
+                       defaultStreamLimit = 2,
+                       defaultBackendId = "main",
+                       defaultGroupId = (string?)null,
+                       autoEnableAfterSiloUserId = 0,
+                   }))
+        {
+            Assert.Equal(HttpStatusCode.OK, settings.StatusCode);
+        }
+
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        await store.RecordPendingBackendRevocationAsync("101", "backup", 9001, "grainwave_101");
+
+        // While revoking the leftover backup entry fails, auto-enable returns 503 without provisioning main.
+        using (var failedDrain = await user101Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, failedDrain.StatusCode);
+            Assert.Equal(GatewayProblemCodes.BackendUnavailable, await ReadProblemCodeAsync(failedDrain));
+        }
+
+        Assert.Equal(0, provisioner.EnsureCalls);
+        Assert.Single(await store.ListPendingBackendRevocationsAsync("101"));
+        Assert.Null(await store.FindUserAsync("101"));
+
+        // Once backup responds, auto-enable drains the backup entry, clears it, and both requests succeed.
+        using (var firstOk = await user101Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.OK, firstOk.StatusCode);
+        }
+
+        Assert.Equal(2, provisioner.DisableCalls);
+        Assert.Equal("backup", provisioner.LastDisableBackendId);
+        Assert.Equal(9001, provisioner.LastDisableRequest?.DispatcharrUserId);
+        Assert.Equal(1, provisioner.EnsureCalls);
+        Assert.Empty(await store.ListPendingBackendRevocationsAsync("101"));
+
+        using (var secondOk = await user101Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.OK, secondOk.StatusCode);
+        }
+
+        // If a pending revocation references an unconfigured backend that must be retained,
+        // the first request reads through FindAsync and fails closed just like subsequent requests.
+        await store.RecordPendingBackendRevocationAsync("102", "removed-backend", 9002, "grainwave_102");
+        using (var firstUnconfigured = await user102Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, firstUnconfigured.StatusCode);
+            Assert.Equal(SiloAuthFailureCodes.LiveTvNotEnabled, await ReadProblemCodeAsync(firstUnconfigured));
+        }
+
+        using (var secondUnconfigured = await user102Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, secondUnconfigured.StatusCode);
+            Assert.Equal(SiloAuthFailureCodes.LiveTvNotEnabled, await ReadProblemCodeAsync(secondUnconfigured));
+        }
+    }
+
+    [Fact]
+    public async Task AutoEnable_ClientAbortDuringProvisioning_CompletesCommitWithoutRollback()
+    {
+        using var clientCts = new CancellationTokenSource();
+        CancellationToken? ensureToken = null;
+        CancellationToken? upsertToken = null;
+
+        var provisioner = new FakeProvisioner
+        {
+            OnEnsureWithTokenAsync = (_, ct) =>
+            {
+                ensureToken = ct;
+                // Simulate client disconnect right after remote provisioning starts.
+                clientCts.Cancel();
+                return Task.CompletedTask;
+            },
+        };
+
+        using var factory = CreateFactory(
+            provisioner,
+            wrapStore: inner => new UpsertTokenSpyStore(inner, ct => upsertToken = ct));
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+
+        using (var settings = await adminClient.PutAsJsonAsync(
+                   "/admin/api/settings",
+                   new
+                   {
+                       autoEnable = true,
+                       defaultStreamLimit = 2,
+                       defaultBackendId = "main",
+                       defaultGroupId = (string?)null,
+                       autoEnableAfterSiloUserId = 0,
+                   }))
+        {
+            Assert.Equal(HttpStatusCode.OK, settings.StatusCode);
+        }
+
+        var autoEnable = factory.Services.GetRequiredService<IAutoEnableService>();
+        var result = await autoEnable.TryAutoEnableAsync("101", "newbie", clientCts.Token);
+
+        Assert.Equal(AutoEnableStatus.Enabled, result.Status);
+        Assert.NotNull(result.User);
+        Assert.True(result.User!.Enabled);
+        Assert.NotNull(ensureToken);
+        Assert.False(ensureToken!.Value.IsCancellationRequested);
+        Assert.NotEqual(clientCts.Token, ensureToken.Value);
+        Assert.NotNull(upsertToken);
+        Assert.False(upsertToken!.Value.CanBeCanceled);
+        Assert.Equal(0, provisioner.DisableCalls);
+
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var row = await store.FindUserAsync("101");
+        Assert.NotNull(row);
+        Assert.True(row!.Enabled);
+        Assert.Empty(await store.ListPendingBackendRevocationsAsync("101"));
+    }
+
+    [Fact]
+    public async Task AutoEnable_DefaultGroupDeletedMidProvision_RetriesCommitOrRollsBackWithout500()
+    {
+        var dbPath = Path.Combine(_tempDir, "grainwave.db");
+        Action? onEnsureHook = null;
+        var provisioner = new FakeProvisioner
+        {
+            OnEnsureAsync = _ =>
+            {
+                onEnsureHook?.Invoke();
+                return Task.CompletedTask;
+            },
+        };
+
+        using var factory = CreateFactory(provisioner);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        using var user50Client = CreateClientForPort(factory, PublicPort, User50Token);
+        using var user101Client = CreateClientForPort(factory, PublicPort, User101Token);
+        using var user102Client = CreateClientForPort(factory, PublicPort, User102Token);
+
+        // Case 1: default group deleted mid-provision while auto_enable stays on -> reload cache, retry once without re-provisioning.
+        string group1Id;
+        using (var createGroup = await adminClient.PostAsJsonAsync(
+                   "/admin/api/groups",
+                   new { name = "Temp Pool 1", streamLimit = 3 }))
+        {
+            Assert.Equal(HttpStatusCode.Created, createGroup.StatusCode);
+            using var doc = JsonDocument.Parse(await createGroup.Content.ReadAsStringAsync());
+            group1Id = doc.RootElement.GetProperty("id").GetString()!;
+        }
+
+        using (var settings = await adminClient.PutAsJsonAsync(
+                   "/admin/api/settings",
+                   new
+                   {
+                       autoEnable = true,
+                       defaultStreamLimit = 2,
+                       defaultBackendId = "main",
+                       defaultGroupId = group1Id,
+                       autoEnableAfterSiloUserId = 100,
+                   }))
+        {
+            Assert.Equal(HttpStatusCode.OK, settings.StatusCode);
+        }
+
+        // Warm settings cache with a below-cutoff request.
+        using (var warm = await user50Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, warm.StatusCode);
+        }
+
+        onEnsureHook = () =>
+        {
+            using var conn = new SqliteConnection($"Data Source={dbPath}");
+            conn.Open();
+            conn.Execute("UPDATE gateway_settings SET default_group_id = NULL WHERE id = 1;");
+            conn.Execute("DELETE FROM stream_groups WHERE id = @Id;", new { Id = group1Id });
+        };
+
+        using (var me101 = await user101Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.OK, me101.StatusCode);
+        }
+
+        Assert.Equal(1, provisioner.EnsureCalls);
+        Assert.Equal(0, provisioner.DisableCalls);
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var row101 = await store.FindUserAsync("101");
+        Assert.NotNull(row101);
+        Assert.True(row101!.Enabled);
+        Assert.Null(row101.GroupId);
+
+        // Case 2: default group deleted AND auto_enable turned off mid-provision -> rollback and return 403 (not 500).
+        string group2Id;
+        using (var createGroup2 = await adminClient.PostAsJsonAsync(
+                   "/admin/api/groups",
+                   new { name = "Temp Pool 2", streamLimit = 3 }))
+        {
+            Assert.Equal(HttpStatusCode.Created, createGroup2.StatusCode);
+            using var doc = JsonDocument.Parse(await createGroup2.Content.ReadAsStringAsync());
+            group2Id = doc.RootElement.GetProperty("id").GetString()!;
+        }
+
+        using (var settings2 = await adminClient.PutAsJsonAsync(
+                   "/admin/api/settings",
+                   new
+                   {
+                       autoEnable = true,
+                       defaultStreamLimit = 2,
+                       defaultBackendId = "main",
+                       defaultGroupId = group2Id,
+                       autoEnableAfterSiloUserId = 100,
+                   }))
+        {
+            Assert.Equal(HttpStatusCode.OK, settings2.StatusCode);
+        }
+
+        // Warm settings cache again.
+        using (var warm2 = await user50Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, warm2.StatusCode);
+        }
+
+        onEnsureHook = () =>
+        {
+            using var conn = new SqliteConnection($"Data Source={dbPath}");
+            conn.Open();
+            conn.Execute("UPDATE gateway_settings SET auto_enable = 0, default_group_id = NULL WHERE id = 1;");
+            conn.Execute("DELETE FROM stream_groups WHERE id = @Id;", new { Id = group2Id });
+        };
+
+        using (var me102 = await user102Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, me102.StatusCode);
+            Assert.Equal(SiloAuthFailureCodes.LiveTvNotEnabled, await ReadProblemCodeAsync(me102));
+        }
+
+        Assert.Equal(2, provisioner.EnsureCalls);
+        Assert.Equal(1, provisioner.DisableCalls);
+        Assert.Null(await store.FindUserAsync("102"));
+        Assert.Empty(await store.ListPendingBackendRevocationsAsync("102"));
+    }
+
     public void Dispose()
     {
         try
@@ -534,7 +809,8 @@ public sealed class AutoEnableTests : IDisposable
 
     private WebApplicationFactory<Program> CreateFactory(
         IDispatcharrProvisioner provisioner,
-        Func<IGatewayStore, IGatewayStore>? wrapStore = null)
+        Func<IGatewayStore, IGatewayStore>? wrapStore = null,
+        string? backendsFile = null)
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -546,7 +822,7 @@ public sealed class AutoEnableTests : IDisposable
                     ["GRAINWAVE_ADMIN_URLS"] = $"http://127.0.0.1:{AdminPort}",
                     ["GRAINWAVE_DATA_DIR"] = _tempDir,
                     ["GRAINWAVE_DATA_KEY_FILE"] = Path.Combine(_tempDir, "data.key"),
-                    ["GRAINWAVE_BACKENDS_FILE"] = _backendsFile,
+                    ["GRAINWAVE_BACKENDS_FILE"] = backendsFile ?? _backendsFile,
                 }));
 
             builder.ConfigureTestServices(services =>
@@ -647,9 +923,17 @@ public sealed class AutoEnableTests : IDisposable
 
         public DispatcharrEnsureUserRequest? LastEnsureRequest { get; private set; }
 
+        public DispatcharrDisableUserRequest? LastDisableRequest { get; private set; }
+
+        public string? LastDisableBackendId { get; private set; }
+
         public Exception? NextEnsureException { get; set; }
 
+        public Exception? NextDisableException { get; set; }
+
         public Func<DispatcharrEnsureUserRequest, Task>? OnEnsureAsync { get; set; }
+
+        public Func<DispatcharrEnsureUserRequest, CancellationToken, Task>? OnEnsureWithTokenAsync { get; set; }
 
         public async Task<DispatcharrProvisionedAccount> EnsureUserAsync(
             DispatcharrEnsureUserRequest user,
@@ -661,6 +945,11 @@ public sealed class AutoEnableTests : IDisposable
             if (OnEnsureAsync is { } hook)
             {
                 await hook(user);
+            }
+
+            if (OnEnsureWithTokenAsync is { } tokenHook)
+            {
+                await tokenHook(user, cancellationToken);
             }
 
             if (NextEnsureException is { } ex)
@@ -684,8 +973,52 @@ public sealed class AutoEnableTests : IDisposable
             CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref _disableCalls);
+            LastDisableRequest = user;
+            LastDisableBackendId = backend.Id;
+            if (NextDisableException is { } ex)
+            {
+                NextDisableException = null;
+                throw ex;
+            }
+
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class UpsertTokenSpyStore(
+        IGatewayStore inner,
+        Action<CancellationToken> onUpsert) : IGatewayStore
+    {
+        public Task InitializeAsync(CancellationToken cancellationToken = default) => inner.InitializeAsync(cancellationToken);
+        public Task<LiveTvUser?> FindAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.FindAsync(siloUserId, cancellationToken);
+        public Task<bool> BackfillUsernameAsync(string siloUserId, string username, CancellationToken cancellationToken = default) => inner.BackfillUsernameAsync(siloUserId, username, cancellationToken);
+        public Task<IReadOnlyList<StoredUserSummary>> ListUsersAsync(CancellationToken cancellationToken = default) => inner.ListUsersAsync(cancellationToken);
+        public Task<StoredUserSummary?> FindUserAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.FindUserAsync(siloUserId, cancellationToken);
+        public Task<StoredUserSecrets?> GetUserSecretsAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.GetUserSecretsAsync(siloUserId, cancellationToken);
+        public Task<StoredUserSummary> UpsertEnabledUserAsync(UpsertEnabledUserCommand command, CancellationToken cancellationToken = default)
+        {
+            onUpsert(cancellationToken);
+            return inner.UpsertEnabledUserAsync(command, cancellationToken);
+        }
+        public Task<DisableUserResult> DisableUserAsync(DisableUserCommand command, CancellationToken cancellationToken = default) => inner.DisableUserAsync(command, cancellationToken);
+        public Task<int?> GetRevocationEpochAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.GetRevocationEpochAsync(siloUserId, cancellationToken);
+        public Task<IReadOnlyList<PendingBackendRevocation>> ListPendingBackendRevocationsAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.ListPendingBackendRevocationsAsync(siloUserId, cancellationToken);
+        public Task RecordPendingBackendRevocationAsync(string siloUserId, string backendId, int? dispatcharrUserId, string? dispatcharrUsername, CancellationToken cancellationToken = default) => inner.RecordPendingBackendRevocationAsync(siloUserId, backendId, dispatcharrUserId, dispatcharrUsername, cancellationToken);
+        public Task ClearPendingBackendRevocationAsync(string siloUserId, string backendId, CancellationToken cancellationToken = default) => inner.ClearPendingBackendRevocationAsync(siloUserId, backendId, cancellationToken);
+        public Task<bool> HasPendingAuthRevocationAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.HasPendingAuthRevocationAsync(siloUserId, cancellationToken);
+        public Task RecordPendingAuthRevocationAsync(string siloUserId, string reason, CancellationToken cancellationToken = default) => inner.RecordPendingAuthRevocationAsync(siloUserId, reason, cancellationToken);
+        public Task ClearPendingAuthRevocationAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.ClearPendingAuthRevocationAsync(siloUserId, cancellationToken);
+        public Task RecordAuditAsync(string actor, string action, string target, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, cancellationToken);
+        public Task RecordAuditAsync(string actor, string action, string target, string? reportedActor, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, reportedActor, cancellationToken);
+        public Task<IReadOnlyList<AuditEntry>> ListAuditAsync(int limit = 100, CancellationToken cancellationToken = default) => inner.ListAuditAsync(limit, cancellationToken);
+        public Task<StoredUserSummary?> SetUserGroupAsync(SetUserGroupCommand command, CancellationToken cancellationToken = default) => inner.SetUserGroupAsync(command, cancellationToken);
+        public Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(CancellationToken cancellationToken = default) => inner.ListGroupsAsync(cancellationToken);
+        public Task<StreamGroupSummary?> FindGroupAsync(string groupId, CancellationToken cancellationToken = default) => inner.FindGroupAsync(groupId, cancellationToken);
+        public Task<StreamGroupSummary> CreateGroupAsync(CreateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.CreateGroupAsync(command, cancellationToken);
+        public Task<StreamGroupSummary?> UpdateGroupAsync(UpdateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.UpdateGroupAsync(command, cancellationToken);
+        public Task<bool> DeleteGroupAsync(string groupId, string actor, string? reportedActor = null, CancellationToken cancellationToken = default) => inner.DeleteGroupAsync(groupId, actor, reportedActor, cancellationToken);
+        public Task<GatewaySettings> GetSettingsAsync(CancellationToken cancellationToken = default) => inner.GetSettingsAsync(cancellationToken);
+        public Task<GatewaySettings> UpdateSettingsAsync(UpdateGatewaySettingsCommand command, CancellationToken cancellationToken = default) => inner.UpdateSettingsAsync(command, cancellationToken);
     }
 
     private sealed class SettingsSpyStore(

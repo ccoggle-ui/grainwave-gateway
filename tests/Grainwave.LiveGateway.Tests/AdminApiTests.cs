@@ -621,6 +621,167 @@ public sealed class AdminApiTests : IDisposable
     }
 
     [Fact]
+    public async Task PutUser_MetadataOnly_WhenCredentialRotationWriteFails_FailsClosedCancelsStreamsAndRollsBack()
+    {
+        var provisioner = new FakeProvisioner
+        {
+            RotateOnExistingCredentials = true,
+        };
+        CancellationToken? rotationUpsertToken = null;
+        var failRotationWrite = false;
+        using var factory = CreateFactory(
+            provisioner,
+            wrapStore: inner => new UpsertInterceptStore(
+                inner,
+                (command, ct) =>
+                {
+                    if (failRotationWrite && !command.MetadataOnly && (command.ApiKey is not null || command.XcPassword is not null))
+                    {
+                        rotationUpsertToken = ct;
+                        throw new SqliteException("simulated write failure", 1);
+                    }
+                }));
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        using var alicePublicClient = CreateClientForPort(factory, PublicPort, UserToken);
+
+        using var enableResponse = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 2 });
+        Assert.Equal(HttpStatusCode.OK, enableResponse.StatusCode);
+
+        var streams = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        var registration = streams.TryRegister("42", userStreamLimit: 2);
+        Assert.Equal(StreamRegistrationStatus.Registered, registration.Status);
+        await using var activeStream = registration.Registration!;
+
+        failRotationWrite = true;
+        using var updateResponse = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 4 });
+        Assert.Equal(HttpStatusCode.InternalServerError, updateResponse.StatusCode);
+
+        Assert.NotNull(rotationUpsertToken);
+        Assert.False(rotationUpsertToken!.Value.CanBeCanceled);
+        Assert.True(activeStream.IsCancellationRequested);
+        Assert.Equal(1, provisioner.DisableCalls);
+
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var row = await store.FindUserAsync("42");
+        Assert.NotNull(row);
+        Assert.False(row!.Enabled);
+        Assert.False(row.HasCredentials);
+        Assert.Equal(4, row.StreamLimit);
+
+        using var meAfter = await alicePublicClient.GetAsync("/livetv/api/v1/me");
+        Assert.Equal(HttpStatusCode.Forbidden, meAfter.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutUser_IfMatch_SurvivesUsernameBackfillFromMe()
+    {
+        using var factory = CreateFactory(new FakeProvisioner());
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        using var newcomerPublicClient = CreateClientForPort(factory, PublicPort, NewcomerToken);
+
+        using var put = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/99",
+            new { username = "", enabled = true, backendId = "main", streamLimit = 2 });
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        var originalETag = put.Headers.ETag!.ToString();
+
+        string originalUpdatedAt;
+        using (var doc = JsonDocument.Parse(await put.Content.ReadAsStringAsync()))
+        {
+            originalUpdatedAt = doc.RootElement.GetProperty("updatedAt").GetString()!;
+        }
+
+        // Backfilling username from /me must not bump updated_at.
+        using (var me = await newcomerPublicClient.GetAsync("/livetv/api/v1/me"))
+        {
+            Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+        }
+
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var afterBackfill = await store.FindUserAsync("99");
+        Assert.NotNull(afterBackfill);
+        Assert.Equal("newcomer", afterBackfill!.Username);
+        Assert.Equal(originalUpdatedAt, afterBackfill.UpdatedAt);
+
+        // Concurrent admin PUT using the pre-backfill If-Match ETag still succeeds.
+        using var update = await SendPutWithIfMatchAsync(
+            adminClient,
+            "/admin/api/users/99",
+            new { enabled = true, backendId = "main", streamLimit = 4 },
+            originalETag);
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var afterUpdate = await store.FindUserAsync("99");
+        Assert.NotNull(afterUpdate);
+        Assert.True(afterUpdate!.Enabled);
+        Assert.Equal(4, afterUpdate.StreamLimit);
+        Assert.Equal("newcomer", afterUpdate.Username);
+    }
+
+    [Fact]
+    public async Task PutUser_IfMatch_TimestampDriftAfterCredentialRotation_DoesNotDisableUser()
+    {
+        var dbPath = Path.Combine(_tempDir, "grainwave.db");
+        var driftTimestamp = false;
+        var provisioner = new FakeProvisioner
+        {
+            RotateOnExistingCredentials = true,
+            OnEnsure = _ =>
+            {
+                if (!driftTimestamp)
+                {
+                    return;
+                }
+
+                // Simulate an out-of-lock updated_at bump (e.g. pre-fix BackfillUsernameAsync)
+                // after the initial If-Match check passed and Dispatcharr rotated credentials.
+                using var conn = new SqliteConnection($"Data Source={dbPath}");
+                conn.Open();
+                conn.Execute(
+                    "UPDATE users SET updated_at = '2099-01-01T00:00:00.0000000+00:00' WHERE silo_user_id = '42';");
+            },
+        };
+
+        using var factory = CreateFactory(provisioner);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        using var alicePublicClient = CreateClientForPort(factory, PublicPort, UserToken);
+
+        using var enableResponse = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 2 });
+        Assert.Equal(HttpStatusCode.OK, enableResponse.StatusCode);
+        var originalETag = enableResponse.Headers.ETag!.ToString();
+
+        // Force the non-metadata-only PUT path (final UpsertEnabledUserAsync enforces If-Match).
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        await store.RecordPendingAuthRevocationAsync("42", "test_force_full_path");
+
+        driftTimestamp = true;
+        using var update = await SendPutWithIfMatchAsync(
+            adminClient,
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 4 },
+            originalETag);
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        Assert.Equal(0, provisioner.DisableCalls);
+        var updated = await store.FindUserAsync("42");
+        Assert.NotNull(updated);
+        Assert.True(updated!.Enabled);
+        Assert.True(updated.HasCredentials);
+        Assert.Equal(4, updated.StreamLimit);
+        Assert.False(await store.HasPendingAuthRevocationAsync("42"));
+        Assert.Empty(await store.ListPendingBackendRevocationsAsync("42"));
+
+        using var me = await alicePublicClient.GetAsync("/livetv/api/v1/me");
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+    }
+
+    [Fact]
     public async Task PutUser_LimitOnlyEdit_WhenProvisionerFails_KeepsRowChangeAndReportsSyncPending()
     {
         var provisioner = new FakeProvisioner();
@@ -1120,6 +1281,10 @@ public sealed class AdminApiTests : IDisposable
 
         public Exception? NextEnsureException { get; set; }
 
+        public bool RotateOnExistingCredentials { get; set; }
+
+        public Action<DispatcharrEnsureUserRequest>? OnEnsure { get; set; }
+
         public Task<DispatcharrProvisionedAccount> EnsureUserAsync(
             DispatcharrEnsureUserRequest user,
             DispatcharrBackendConfig backend,
@@ -1127,6 +1292,7 @@ public sealed class AdminApiTests : IDisposable
         {
             var call = Interlocked.Increment(ref _ensureCalls);
             LastEnsureRequest = user;
+            OnEnsure?.Invoke(user);
             if (NextEnsureException is { } ex)
             {
                 NextEnsureException = null;
@@ -1135,7 +1301,7 @@ public sealed class AdminApiTests : IDisposable
 
             var daUserId = user.ExistingDispatcharrUserId ?? (2000 + call);
             var daUsername = user.ExistingDispatcharrUsername ?? $"grainwave_{user.SiloUserId}";
-            if (user.HasExistingCredentials)
+            if (user.HasExistingCredentials && !RotateOnExistingCredentials)
             {
                 return Task.FromResult(new DispatcharrProvisionedAccount(
                     daUserId,
@@ -1159,6 +1325,42 @@ public sealed class AdminApiTests : IDisposable
             Interlocked.Increment(ref _disableCalls);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class UpsertInterceptStore(
+        IGatewayStore inner,
+        Action<UpsertEnabledUserCommand, CancellationToken> onUpsert) : IGatewayStore
+    {
+        public Task InitializeAsync(CancellationToken cancellationToken = default) => inner.InitializeAsync(cancellationToken);
+        public Task<LiveTvUser?> FindAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.FindAsync(siloUserId, cancellationToken);
+        public Task<bool> BackfillUsernameAsync(string siloUserId, string username, CancellationToken cancellationToken = default) => inner.BackfillUsernameAsync(siloUserId, username, cancellationToken);
+        public Task<IReadOnlyList<StoredUserSummary>> ListUsersAsync(CancellationToken cancellationToken = default) => inner.ListUsersAsync(cancellationToken);
+        public Task<StoredUserSummary?> FindUserAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.FindUserAsync(siloUserId, cancellationToken);
+        public Task<StoredUserSecrets?> GetUserSecretsAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.GetUserSecretsAsync(siloUserId, cancellationToken);
+        public Task<StoredUserSummary> UpsertEnabledUserAsync(UpsertEnabledUserCommand command, CancellationToken cancellationToken = default)
+        {
+            onUpsert(command, cancellationToken);
+            return inner.UpsertEnabledUserAsync(command, cancellationToken);
+        }
+        public Task<DisableUserResult> DisableUserAsync(DisableUserCommand command, CancellationToken cancellationToken = default) => inner.DisableUserAsync(command, cancellationToken);
+        public Task<int?> GetRevocationEpochAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.GetRevocationEpochAsync(siloUserId, cancellationToken);
+        public Task<IReadOnlyList<PendingBackendRevocation>> ListPendingBackendRevocationsAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.ListPendingBackendRevocationsAsync(siloUserId, cancellationToken);
+        public Task RecordPendingBackendRevocationAsync(string siloUserId, string backendId, int? dispatcharrUserId, string? dispatcharrUsername, CancellationToken cancellationToken = default) => inner.RecordPendingBackendRevocationAsync(siloUserId, backendId, dispatcharrUserId, dispatcharrUsername, cancellationToken);
+        public Task ClearPendingBackendRevocationAsync(string siloUserId, string backendId, CancellationToken cancellationToken = default) => inner.ClearPendingBackendRevocationAsync(siloUserId, backendId, cancellationToken);
+        public Task<bool> HasPendingAuthRevocationAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.HasPendingAuthRevocationAsync(siloUserId, cancellationToken);
+        public Task RecordPendingAuthRevocationAsync(string siloUserId, string reason, CancellationToken cancellationToken = default) => inner.RecordPendingAuthRevocationAsync(siloUserId, reason, cancellationToken);
+        public Task ClearPendingAuthRevocationAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.ClearPendingAuthRevocationAsync(siloUserId, cancellationToken);
+        public Task RecordAuditAsync(string actor, string action, string target, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, cancellationToken);
+        public Task RecordAuditAsync(string actor, string action, string target, string? reportedActor, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, reportedActor, cancellationToken);
+        public Task<IReadOnlyList<AuditEntry>> ListAuditAsync(int limit = 100, CancellationToken cancellationToken = default) => inner.ListAuditAsync(limit, cancellationToken);
+        public Task<StoredUserSummary?> SetUserGroupAsync(SetUserGroupCommand command, CancellationToken cancellationToken = default) => inner.SetUserGroupAsync(command, cancellationToken);
+        public Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(CancellationToken cancellationToken = default) => inner.ListGroupsAsync(cancellationToken);
+        public Task<StreamGroupSummary?> FindGroupAsync(string groupId, CancellationToken cancellationToken = default) => inner.FindGroupAsync(groupId, cancellationToken);
+        public Task<StreamGroupSummary> CreateGroupAsync(CreateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.CreateGroupAsync(command, cancellationToken);
+        public Task<StreamGroupSummary?> UpdateGroupAsync(UpdateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.UpdateGroupAsync(command, cancellationToken);
+        public Task<bool> DeleteGroupAsync(string groupId, string actor, string? reportedActor = null, CancellationToken cancellationToken = default) => inner.DeleteGroupAsync(groupId, actor, reportedActor, cancellationToken);
+        public Task<GatewaySettings> GetSettingsAsync(CancellationToken cancellationToken = default) => inner.GetSettingsAsync(cancellationToken);
+        public Task<GatewaySettings> UpdateSettingsAsync(UpdateGatewaySettingsCommand command, CancellationToken cancellationToken = default) => inner.UpdateSettingsAsync(command, cancellationToken);
     }
 
     private sealed class RevocationSpyStore(

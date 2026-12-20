@@ -5,6 +5,7 @@ using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Endpoints;
 using Grainwave.LiveGateway.Storage;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Grainwave.LiveGateway.Provisioning;
@@ -69,6 +70,7 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
 
     public static readonly TimeSpan SettingsCacheDuration = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan NegativeCacheDuration = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan ProvisioningTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IGatewayStore _store;
     private readonly IBackendRegistry _backendRegistry;
@@ -76,6 +78,7 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
     private readonly UserAdminLockProvider _userLocks;
     private readonly TimeProvider _clock;
     private readonly ILogger<AutoEnableService> _logger;
+    private readonly CancellationToken _applicationStopping;
     private readonly MemoryCache _negativeCache = new(new MemoryCacheOptions
     {
         SizeLimit = MaxNegativeCacheEntries,
@@ -90,7 +93,8 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
         IDispatcharrProvisioner provisioner,
         UserAdminLockProvider userLocks,
         TimeProvider clock,
-        ILogger<AutoEnableService> logger)
+        ILogger<AutoEnableService> logger,
+        IHostApplicationLifetime? applicationLifetime = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _backendRegistry = backendRegistry ?? throw new ArgumentNullException(nameof(backendRegistry));
@@ -98,6 +102,7 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
         _userLocks = userLocks ?? throw new ArgumentNullException(nameof(userLocks));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _applicationStopping = applicationLifetime?.ApplicationStopping ?? CancellationToken.None;
     }
 
     public void InvalidateSettingsCache()
@@ -169,13 +174,52 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                 : AutoEnableResult.NotEnabled();
         }
 
+        // Once inside the lock and committed to provisioning, decouple remote work from
+        // RequestAborted with a bounded timeout linked to host shutdown so client aborts
+        // cannot interrupt CreateUser/GenerateApiKey or roll back a successful provision.
+        cancellationToken.ThrowIfCancellationRequested();
+        using var provisioningCts = CancellationTokenSource.CreateLinkedTokenSource(_applicationStopping);
+        provisioningCts.CancelAfter(ProvisioningTimeout);
+        var provisioningToken = provisioningCts.Token;
+
+        // Drain any leftover pending revocations on other backends before provisioning
+        // on the current backend so FindAsync won't permanently fail closed afterwards.
+        Exception? preRevokeFailure;
+        try
+        {
+            preRevokeFailure = await RevokePendingBackendsAsync(
+                siloUserId,
+                excludeBackendId: backend.Id,
+                _store,
+                _backendRegistry,
+                _provisioner,
+                _logger,
+                provisioningToken);
+        }
+        catch (OperationCanceledException) when (provisioningCts.IsCancellationRequested)
+        {
+            _logger.LogWarning(
+                "Auto-enable for Silo user {SiloUserId} canceled or timed out while draining pending revocations on other backends",
+                siloUserId);
+            return AutoEnableResult.BackendUnavailable();
+        }
+
+        if (preRevokeFailure is not null)
+        {
+            _logger.LogWarning(
+                "Auto-enable failed for Silo user {SiloUserId}: draining pending revocation on another backend failed ({ErrorType})",
+                siloUserId,
+                preRevokeFailure.GetType().Name);
+            return AutoEnableResult.BackendUnavailable();
+        }
+
         var canRecordPreCallIntent = DispatcharrProvisioner.TryBuildGrainwaveUsername(
             siloUserId,
             out var deterministicUsername);
         var hadPriorPendingForTarget = false;
         if (canRecordPreCallIntent)
         {
-            var priorPending = await _store.ListPendingBackendRevocationsAsync(siloUserId, cancellationToken);
+            var priorPending = await _store.ListPendingBackendRevocationsAsync(siloUserId, CancellationToken.None);
             hadPriorPendingForTarget = priorPending.Any(p =>
                 string.Equals(p.BackendId, backend.Id, StringComparison.Ordinal));
 
@@ -186,7 +230,7 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                 backend.Id,
                 dispatcharrUserId: null,
                 deterministicUsername,
-                cancellationToken);
+                CancellationToken.None);
         }
 
         DispatcharrProvisionedAccount provisioned;
@@ -201,7 +245,7 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                     ExistingDispatcharrUsername: null,
                     HasExistingCredentials: false),
                 backend,
-                cancellationToken);
+                provisioningToken);
         }
         catch (ProvisionerNotConfiguredException)
         {
@@ -247,6 +291,32 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                 ex.GetType().Name);
             return AutoEnableResult.BackendUnavailable();
         }
+        catch (OperationCanceledException) when (provisioningCts.IsCancellationRequested)
+        {
+            // Keep the durable pre-call pending revocation record because remote writes
+            // may have started before timeout or host shutdown.
+            _logger.LogWarning(
+                "Auto-enable timed out or was canceled by host shutdown for Silo user {SiloUserId} on backend {BackendId}; keeping pending revocation record",
+                siloUserId,
+                backend.Id);
+            return AutoEnableResult.BackendUnavailable();
+        }
+
+        UpsertEnabledUserCommand BuildUpsertCommand(string? groupId) =>
+            new(
+                siloUserId,
+                username,
+                backend.Id,
+                settings.DefaultStreamLimit,
+                provisioned.DispatcharrUserId,
+                provisioned.DispatcharrUsername,
+                provisioned.ApiKey,
+                provisioned.XcPassword,
+                Actor: SystemActor,
+                UpdateGroupId: groupId is not null,
+                GroupId: groupId,
+                AuditAction: AuditAction,
+                InsertOnly: true);
 
         StoredUserSummary created;
         try
@@ -259,22 +329,62 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                 provisioned.DispatcharrUsername,
                 CancellationToken.None);
 
-            created = await _store.UpsertEnabledUserAsync(
-                new UpsertEnabledUserCommand(
+            try
+            {
+                created = await _store.UpsertEnabledUserAsync(
+                    BuildUpsertCommand(settings.DefaultGroupId),
+                    CancellationToken.None);
+            }
+            catch (StoreGroupNotFoundException)
+            {
+                InvalidateSettingsCache();
+                var refreshedSettings = await _store.GetSettingsAsync(CancellationToken.None);
+                if (!refreshedSettings.AutoEnable)
+                {
+                    _logger.LogWarning(
+                        "Auto-enable for Silo user {SiloUserId} aborted after default group {GroupId} disappeared because auto_enable was disabled; rolling back Dispatcharr user {DispatcharrUserId}",
+                        siloUserId,
+                        settings.DefaultGroupId ?? "(none)",
+                        provisioned.DispatcharrUserId);
+                    await TryRollbackProvisionedUserAsync(
+                        _store,
+                        _provisioner,
+                        _logger,
+                        siloUserId,
+                        provisioned,
+                        backend);
+                    return AutoEnableResult.NotEnabled();
+                }
+
+                _logger.LogWarning(
+                    "Default group {OldGroupId} disappeared while auto-enabling Silo user {SiloUserId}; retrying commit once with refreshed group {NewGroupId}",
+                    settings.DefaultGroupId ?? "(none)",
                     siloUserId,
-                    username,
-                    backend.Id,
-                    settings.DefaultStreamLimit,
-                    provisioned.DispatcharrUserId,
-                    provisioned.DispatcharrUsername,
-                    provisioned.ApiKey,
-                    provisioned.XcPassword,
-                    Actor: SystemActor,
-                    UpdateGroupId: settings.DefaultGroupId is not null,
-                    GroupId: settings.DefaultGroupId,
-                    AuditAction: AuditAction,
-                    InsertOnly: true),
-                cancellationToken);
+                    refreshedSettings.DefaultGroupId ?? "(none)");
+
+                try
+                {
+                    created = await _store.UpsertEnabledUserAsync(
+                        BuildUpsertCommand(refreshedSettings.DefaultGroupId),
+                        CancellationToken.None);
+                }
+                catch (StoreGroupNotFoundException)
+                {
+                    _logger.LogWarning(
+                        "Auto-enable commit retry for Silo user {SiloUserId} failed because refreshed default group {GroupId} does not exist; rolling back Dispatcharr user {DispatcharrUserId}",
+                        siloUserId,
+                        refreshedSettings.DefaultGroupId ?? "(none)",
+                        provisioned.DispatcharrUserId);
+                    await TryRollbackProvisionedUserAsync(
+                        _store,
+                        _provisioner,
+                        _logger,
+                        siloUserId,
+                        provisioned,
+                        backend);
+                    return AutoEnableResult.BackendUnavailable();
+                }
+            }
         }
         catch (StoreUserAlreadyExistsException)
         {
@@ -310,15 +420,66 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
             created.StreamLimit,
             created.GroupId ?? "(none)");
 
-        return AutoEnableResult.Enabled(
-            new LiveTvUser(
-                created.SiloUserId,
-                created.Username,
-                created.Enabled,
-                created.BackendId,
-                created.StreamLimit,
-                created.GroupId,
-                created.GroupLimit));
+        // Read through the auth query (which checks pending_auth_revocations and
+        // pending_backend_revocations) so the first request cannot disagree with later ones.
+        var enabledUser = await _store.FindAsync(siloUserId, CancellationToken.None);
+        return enabledUser is { Enabled: true }
+            ? AutoEnableResult.Enabled(enabledUser)
+            : AutoEnableResult.NotEnabled();
+    }
+
+    internal static async Task<Exception?> RevokePendingBackendsAsync(
+        string siloUserId,
+        string? excludeBackendId,
+        IGatewayStore store,
+        IBackendRegistry backendRegistry,
+        IDispatcharrProvisioner provisioner,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var pendingRevocations = await store.ListPendingBackendRevocationsAsync(siloUserId, cancellationToken);
+        Exception? firstFailure = null;
+
+        foreach (var pending in pendingRevocations)
+        {
+            if (excludeBackendId is not null
+                && string.Equals(pending.BackendId, excludeBackendId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var backend = backendRegistry.Find(pending.BackendId);
+            if (backend is null)
+            {
+                logger.LogWarning(
+                    "Pending revocation backend {BackendId} for user {SiloUserId} is no longer configured; retaining record without remote revocation",
+                    pending.BackendId,
+                    siloUserId);
+                continue;
+            }
+
+            try
+            {
+                await provisioner.DisableUserAsync(
+                    new DispatcharrDisableUserRequest(
+                        siloUserId,
+                        pending.DispatcharrUserId,
+                        pending.DispatcharrUsername),
+                    backend,
+                    cancellationToken);
+
+                await store.ClearPendingBackendRevocationAsync(
+                    siloUserId,
+                    pending.BackendId,
+                    CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is ProvisionerNotConfiguredException or ProvisionerUnavailableException)
+            {
+                firstFailure ??= ex;
+            }
+        }
+
+        return firstFailure;
     }
 
     internal static async Task TryRollbackProvisionedUserAsync(

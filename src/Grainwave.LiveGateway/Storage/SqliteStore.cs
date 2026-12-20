@@ -204,8 +204,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             new CommandDefinition(
                 """
                 UPDATE users
-                SET username   = @Username,
-                    updated_at = @UpdatedAt
+                SET username = @Username
                 WHERE silo_user_id = @SiloUserId
                   AND trim(username) = '';
                 """,
@@ -213,7 +212,6 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                 {
                     SiloUserId = siloUserId,
                     Username = username.Trim(),
-                    UpdatedAt = NowIso(),
                 },
                 cancellationToken: cancellationToken));
 
