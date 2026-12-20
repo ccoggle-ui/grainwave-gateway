@@ -14,6 +14,7 @@ public enum StreamRegistrationStatus
 {
     Registered,
     UserLimitReached,
+    GroupLimitReached,
     GlobalLimitReached,
     TranscodeLimitReached,
     Rejected,
@@ -44,7 +45,8 @@ public sealed class StreamRegistration : IAsyncDisposable
         CancellationTokenSource cancellation,
         int? dispatcharrRecordingId = null,
         StreamRegistrationKind kind = StreamRegistrationKind.Stream,
-        bool isTranscode = false)
+        bool isTranscode = false,
+        string? groupId = null)
     {
         _registry = registry;
         _cancellation = cancellation;
@@ -53,9 +55,13 @@ public sealed class StreamRegistration : IAsyncDisposable
         DispatcharrRecordingId = dispatcharrRecordingId;
         Kind = kind;
         IsTranscode = isTranscode;
+        GroupId = groupId;
     }
 
     public string SiloUserId { get; }
+
+    /// <summary>The stream group id this registration was counted under at admit time, if any.</summary>
+    public string? GroupId { get; }
 
     /// <summary>True when the relay carries a transcoded variant, which counts against the transcode cap.</summary>
     public bool IsTranscode { get; }
@@ -97,16 +103,24 @@ public sealed class StreamRegistration : IAsyncDisposable
 }
 
 /// <summary>
-/// Counts live relays per user and globally. Registration, the per-user
-/// <c>stream_limit</c> check and the global <c>GRAINWAVE_MAX_STREAMS</c> check happen
-/// under one lock, so concurrent tunes can never overshoot either limit.
+/// Counts live relays per user, per stream group, and globally. Registration, the per-user
+/// <c>stream_limit</c> check, the optional per-group stream cap, the global
+/// <c>GRAINWAVE_MAX_STREAMS</c> check, and the transcode cap check happen under one lock,
+/// so concurrent tunes can never overshoot any limit.
+/// <para>
+/// All limits are tracked in memory per gateway process (not distributed across processes).
+/// </para>
 /// </summary>
 public sealed class ActiveStreamRegistry : IDisposable
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, Dictionary<Guid, StreamRegistration>> _byUser =
         new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _byGroup =
+        new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<Guid, StreamRegistration>> _segmentsByUser =
+        new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _segmentsByGroup =
         new(StringComparer.Ordinal);
     private readonly int _maxStreams;
     private readonly int _maxTranscodes;
@@ -153,35 +167,106 @@ public sealed class ActiveStreamRegistry : IDisposable
         }
     }
 
+    public int ActiveCountForGroup(string groupId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(groupId);
+
+        lock (_gate)
+        {
+            return _byGroup.TryGetValue(groupId, out var count) ? count : 0;
+        }
+    }
+
+    internal int ActiveSegmentCountForGroup(string groupId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(groupId);
+
+        lock (_gate)
+        {
+            return _segmentsByGroup.TryGetValue(groupId, out var count) ? count : 0;
+        }
+    }
+
+    internal int TrackedGroupCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _byGroup.Count;
+            }
+        }
+    }
+
+    internal int TrackedSegmentGroupCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _segmentsByGroup.Count;
+            }
+        }
+    }
+
     public StreamRegistrationResult TryRegister(string siloUserId, int userStreamLimit) =>
         TryRegister(siloUserId, userStreamLimit, dispatcharrRecordingId: null);
 
     public StreamRegistrationResult TryRegister(string siloUserId, int userStreamLimit, int? dispatcharrRecordingId) =>
         TryRegister(siloUserId, userStreamLimit, dispatcharrRecordingId, isTranscode: false);
 
+    public StreamRegistrationResult TryRegister(
+        string siloUserId,
+        int userStreamLimit,
+        int? dispatcharrRecordingId,
+        bool isTranscode) =>
+        TryRegister(
+            siloUserId,
+            userStreamLimit,
+            dispatcharrRecordingId,
+            isTranscode,
+            groupId: null,
+            groupStreamLimit: null);
+
     /// <summary>
-    /// Registers a live relay. A transcoded relay also counts against the transcode cap,
-    /// because every one runs an encoder on the Dispatcharr host.
+    /// Registers a live or DVR playback relay. Enforcement order is strictly:
+    /// per-user limit → per-group limit (when in a group) → global <c>GRAINWAVE_MAX_STREAMS</c>
+    /// → transcode cap (for transcoded variants).
     /// </summary>
     public StreamRegistrationResult TryRegister(
         string siloUserId,
         int userStreamLimit,
         int? dispatcharrRecordingId,
-        bool isTranscode)
+        bool isTranscode,
+        string? groupId,
+        int? groupStreamLimit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
         ArgumentOutOfRangeException.ThrowIfLessThan(userStreamLimit, 1);
+        var (countedGroupId, countedGroupLimit) = NormalizeGroupLimit(
+            groupId,
+            groupStreamLimit,
+            nameof(groupId),
+            nameof(groupStreamLimit));
 
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            // The per-user limit is checked first so a user over their own limit gets the
-            // specific reason even when the gateway is also at its global cap.
+            // The per-user limit is checked first, then the group total, then the global
+            // gateway cap, then the transcode cap so the most specific failing limit decides the 429 reason.
             if (_byUser.TryGetValue(siloUserId, out var existing)
                 && existing.Count >= userStreamLimit)
             {
                 return StreamRegistrationResult.Rejected(StreamRegistrationStatus.UserLimitReached);
+            }
+
+            var groupActive = 0;
+            if (countedGroupId is not null
+                && _byGroup.TryGetValue(countedGroupId, out groupActive)
+                && groupActive >= countedGroupLimit)
+            {
+                return StreamRegistrationResult.Rejected(StreamRegistrationStatus.GroupLimitReached);
             }
 
             if (_activeCount >= _maxStreams)
@@ -202,7 +287,8 @@ public sealed class ActiveStreamRegistry : IDisposable
                 new CancellationTokenSource(),
                 dispatcharrRecordingId,
                 StreamRegistrationKind.Stream,
-                isTranscode);
+                isTranscode,
+                countedGroupId);
 
             if (existing is null)
             {
@@ -217,24 +303,36 @@ public sealed class ActiveStreamRegistry : IDisposable
                 _activeTranscodes++;
             }
 
+            if (countedGroupId is not null)
+            {
+                _byGroup[countedGroupId] = groupActive + 1;
+            }
+
             return new StreamRegistrationResult(StreamRegistrationStatus.Registered, registration);
         }
     }
 
     /// <summary>
-    /// Admits a short-lived DVR HLS segment transfer under a separate per-user and global
-    /// concurrent-segment cap without consuming a long-lived live/file stream slot, while
-    /// reusing <see cref="StreamRegistration"/> so user/recording revocation cancels it.
+    /// Admits a short-lived DVR HLS segment transfer under a separate per-user, optional
+    /// per-group, and global concurrent-segment cap without consuming a long-lived live/file
+    /// stream slot, while reusing <see cref="StreamRegistration"/> so user/recording revocation cancels it.
     /// </summary>
     public StreamRegistrationResult TryRegisterDvrSegment(
         string siloUserId,
         int dispatcharrRecordingId,
         int perUserSegmentLimit,
-        int globalSegmentLimit)
+        int globalSegmentLimit,
+        string? groupId = null,
+        int? groupSegmentLimit = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
         ArgumentOutOfRangeException.ThrowIfLessThan(perUserSegmentLimit, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(globalSegmentLimit, 1);
+        var (countedGroupId, countedGroupLimit) = NormalizeGroupLimit(
+            groupId,
+            groupSegmentLimit,
+            nameof(groupId),
+            nameof(groupSegmentLimit));
 
         lock (_gate)
         {
@@ -244,6 +342,14 @@ public sealed class ActiveStreamRegistry : IDisposable
                 && existing.Count >= perUserSegmentLimit)
             {
                 return StreamRegistrationResult.Rejected(StreamRegistrationStatus.UserLimitReached);
+            }
+
+            var groupActive = 0;
+            if (countedGroupId is not null
+                && _segmentsByGroup.TryGetValue(countedGroupId, out groupActive)
+                && groupActive >= countedGroupLimit)
+            {
+                return StreamRegistrationResult.Rejected(StreamRegistrationStatus.GroupLimitReached);
             }
 
             if (_activeSegmentCount >= globalSegmentLimit)
@@ -258,7 +364,9 @@ public sealed class ActiveStreamRegistry : IDisposable
                 connectionId,
                 new CancellationTokenSource(),
                 dispatcharrRecordingId,
-                StreamRegistrationKind.DvrSegment);
+                StreamRegistrationKind.DvrSegment,
+                isTranscode: false,
+                groupId: countedGroupId);
 
             if (existing is null)
             {
@@ -268,6 +376,10 @@ public sealed class ActiveStreamRegistry : IDisposable
 
             existing[connectionId] = registration;
             _activeSegmentCount++;
+            if (countedGroupId is not null)
+            {
+                _segmentsByGroup[countedGroupId] = groupActive + 1;
+            }
 
             return new StreamRegistrationResult(StreamRegistrationStatus.Registered, registration);
         }
@@ -376,12 +488,13 @@ public sealed class ActiveStreamRegistry : IDisposable
             if (kind == StreamRegistrationKind.DvrSegment)
             {
                 if (!_segmentsByUser.TryGetValue(siloUserId, out var activeSegments)
-                    || !activeSegments.Remove(connectionId))
+                    || !activeSegments.Remove(connectionId, out var segmentRegistration))
                 {
                     return;
                 }
 
                 _activeSegmentCount--;
+                DecrementGroupCount(_segmentsByGroup, segmentRegistration.GroupId);
                 if (activeSegments.Count == 0)
                 {
                     _segmentsByUser.Remove(siloUserId);
@@ -391,21 +504,66 @@ public sealed class ActiveStreamRegistry : IDisposable
             }
 
             if (!_byUser.TryGetValue(siloUserId, out var active)
-                || !active.Remove(connectionId))
+                || !active.Remove(connectionId, out var registration))
             {
                 return;
             }
 
             _activeCount--;
-            if (isTranscode)
+            if (registration.IsTranscode)
             {
                 _activeTranscodes--;
             }
+
+            DecrementGroupCount(_byGroup, registration.GroupId);
 
             if (active.Count == 0)
             {
                 _byUser.Remove(siloUserId);
             }
+        }
+    }
+
+    private static (string? GroupId, int GroupLimit) NormalizeGroupLimit(
+        string? groupId,
+        int? groupLimit,
+        string groupIdParamName,
+        string groupLimitParamName)
+    {
+        if (groupId is null)
+        {
+            if (groupLimit is not null)
+            {
+                throw new ArgumentException("A group id is required when a group limit is provided.", groupIdParamName);
+            }
+
+            return (null, 0);
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(groupId, groupIdParamName);
+        if (groupLimit is null)
+        {
+            throw new ArgumentException("A group limit is required when a group id is provided.", groupLimitParamName);
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(groupLimit.Value, 1, groupLimitParamName);
+        return (groupId, groupLimit.Value);
+    }
+
+    private static void DecrementGroupCount(Dictionary<string, int> counts, string? groupId)
+    {
+        if (groupId is null || !counts.TryGetValue(groupId, out var current))
+        {
+            return;
+        }
+
+        if (current <= 1)
+        {
+            counts.Remove(groupId);
+        }
+        else
+        {
+            counts[groupId] = current - 1;
         }
     }
 

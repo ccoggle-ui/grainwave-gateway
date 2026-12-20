@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
+using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Provisioning;
 using Microsoft.Extensions.Logging;
@@ -29,11 +30,14 @@ public sealed class HlsRelay : IDisposable
 
     private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(10);
 
+    private const int MaxRegistrationAttempts = 3;
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IBackendRegistry _backends;
     private readonly ActiveStreamRegistry _activeStreams;
     private readonly TimeProvider _clock;
     private readonly ILogger<HlsRelay> _logger;
+    private readonly IStreamAccountDirectory? _accounts;
     private readonly ConcurrentDictionary<string, HlsSession> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _ended = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _createGate = new(1, 1);
@@ -44,13 +48,15 @@ public sealed class HlsRelay : IDisposable
         IBackendRegistry backends,
         ActiveStreamRegistry activeStreams,
         TimeProvider clock,
-        ILogger<HlsRelay> logger)
+        ILogger<HlsRelay> logger,
+        IStreamAccountDirectory? accounts = null)
     {
         _httpClientFactory = httpClientFactory;
         _backends = backends;
         _activeStreams = activeStreams;
         _clock = clock;
         _logger = logger;
+        _accounts = accounts;
         _sweeper = new Timer(_ => Sweep(), state: null, SweepInterval, SweepInterval);
     }
 
@@ -135,30 +141,87 @@ public sealed class HlsRelay : IDisposable
                 return existing;
             }
 
-            var registered = _activeStreams.TryRegister(
-                account.SiloUserId,
-                account.StreamLimit,
-                dispatcharrRecordingId: null,
-                isTranscode: StreamVariants.IsTranscoded(token.Variant));
-            if (registered.Status != StreamRegistrationStatus.Registered || registered.Registration is null)
+            StreamRegistration? registration = null;
+            var currentAccount = account;
+            var lastChangeWasGroup = false;
+
+            for (var attempt = 0; attempt < MaxRegistrationAttempts; attempt++)
             {
-                var reason = registered.Status switch
+                var registered = _activeStreams.TryRegister(
+                    currentAccount.SiloUserId,
+                    currentAccount.StreamLimit,
+                    dispatcharrRecordingId: null,
+                    isTranscode: StreamVariants.IsTranscoded(token.Variant),
+                    groupId: currentAccount.GroupId,
+                    groupStreamLimit: currentAccount.GroupLimit);
+                if (registered.Status != StreamRegistrationStatus.Registered || registered.Registration is null)
                 {
-                    StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
-                    StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
-                    _ => StreamRelayError.GlobalLimitReached,
-                };
+                    var reason = registered.Status switch
+                    {
+                        StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
+                        StreamRegistrationStatus.GroupLimitReached => StreamRelayError.GroupLimitReached,
+                        StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
+                        _ => StreamRelayError.GlobalLimitReached,
+                    };
+                    await StreamRelay.WriteJsonAsync(
+                        context,
+                        StatusCodes.Status429TooManyRequests,
+                        new StreamRelayError(reason));
+                    return null;
+                }
+
+                if (_accounts is null)
+                {
+                    registration = registered.Registration;
+                    break;
+                }
+
+                // Post-registration re-check closes the race between account read and TryRegister
+                // for both revocations and concurrent group membership / limit changes.
+                var confirmedAccount = await _accounts.FindAsync(token.SiloUserId, context.RequestAborted);
+                if (confirmedAccount is null
+                    || !confirmedAccount.Enabled
+                    || !string.Equals(confirmedAccount.BackendId, token.BackendId, StringComparison.Ordinal)
+                    || confirmedAccount.RevocationEpoch != token.RevocationEpoch
+                    || registered.Registration.IsCancellationRequested)
+                {
+                    await registered.Registration.DisposeAsync();
+                    await GatewayProblem.WriteAsync(
+                        context,
+                        StatusCodes.Status401Unauthorized,
+                        SiloAuthFailureCodes.InvalidCredential,
+                        context.RequestAborted);
+                    return null;
+                }
+
+                if (HasSameEnforcementLimits(currentAccount, confirmedAccount))
+                {
+                    currentAccount = confirmedAccount;
+                    registration = registered.Registration;
+                    break;
+                }
+
+                lastChangeWasGroup = !string.Equals(currentAccount.GroupId, confirmedAccount.GroupId, StringComparison.Ordinal)
+                    || currentAccount.GroupLimit != confirmedAccount.GroupLimit;
+                await registered.Registration.DisposeAsync();
+                currentAccount = confirmedAccount;
+            }
+
+            if (registration is null)
+            {
                 await StreamRelay.WriteJsonAsync(
                     context,
                     StatusCodes.Status429TooManyRequests,
-                    new StreamRelayError(reason));
+                    new StreamRelayError(lastChangeWasGroup
+                        ? StreamRelayError.GroupLimitReached
+                        : StreamRelayError.UserLimitReached));
                 return null;
             }
 
-            var upstreamToken = await OpenUpstreamAsync(backend, account, token, registered.Registration, context);
+            var upstreamToken = await OpenUpstreamAsync(backend, currentAccount, token, registration, context);
             if (upstreamToken is null)
             {
-                await registered.Registration.DisposeAsync();
+                await registration.DisposeAsync();
                 await StreamRelay.WriteJsonAsync(
                     context,
                     StatusCodes.Status503ServiceUnavailable,
@@ -166,7 +229,7 @@ public sealed class HlsRelay : IDisposable
                 return null;
             }
 
-            var session = new HlsSession(upstreamToken, registered.Registration, _clock.GetUtcNow(), token.ExpiresAtUnixSeconds);
+            var session = new HlsSession(upstreamToken, registration, _clock.GetUtcNow(), token.ExpiresAtUnixSeconds);
             _sessions[sessionToken] = session;
             return session;
         }
@@ -374,6 +437,11 @@ public sealed class HlsRelay : IDisposable
         _sessions.Clear();
         _createGate.Dispose();
     }
+
+    private static bool HasSameEnforcementLimits(StreamAccount initial, StreamAccount confirmed) =>
+        string.Equals(initial.GroupId, confirmed.GroupId, StringComparison.Ordinal)
+        && initial.GroupLimit == confirmed.GroupLimit
+        && initial.StreamLimit == confirmed.StreamLimit;
 
     private sealed class HlsSession(
         string upstreamToken,

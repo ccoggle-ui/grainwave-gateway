@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Provisioning;
+using Grainwave.LiveGateway.Streams;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -17,18 +19,50 @@ namespace Grainwave.LiveGateway.Dvr;
 /// <para>
 /// The underlying <see cref="HttpClient"/> has <c>AllowAutoRedirect = false</c>. Dispatcharr
 /// 302s between <c>/file/</c> and <c>/hls/index.m3u8</c>; the relay validates any redirect
-/// target stays on the same backend origin and recording path, follows it server-side, and
-/// never forwards a backend <c>Location</c> header, API key, or caller <c>Authorization</c>.
+/// target stays on the same backend origin and recording path, follows it server-side under
+/// an active <see cref="StreamRegistration"/>, and never forwards a backend <c>Location</c>
+/// header, API key, or caller <c>Authorization</c>.
+/// </para>
+/// <para>
+/// In-progress DVR HLS sessions hold one stream slot per session token until idle for
+/// <see cref="HlsIdleSeconds"/> (mirroring <see cref="HlsRelay"/>), expired, or cancelled.
 /// </para>
 /// </summary>
-public sealed partial class RecordingRelay(
-    IHttpClientFactory httpClientFactory,
-    IBackendRegistry backendRegistry,
-    IOptions<DvrOptions> options,
-    ILogger<RecordingRelay> logger)
+public sealed partial class RecordingRelay : IDisposable
 {
     public const string HttpClientName = "grainwave-dvr";
     public const int CopyBufferBytes = 64 * 1024;
+
+    /// <summary>How long a DVR HLS session may go without a playlist or segment request before its slot is freed.</summary>
+    public const int HlsIdleSeconds = HlsRelay.IdleSeconds;
+
+    private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(10);
+
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IBackendRegistry _backendRegistry;
+    private readonly IOptions<DvrOptions> _options;
+    private readonly ILogger<RecordingRelay> _logger;
+    private readonly TimeProvider _clock;
+    private readonly ConcurrentDictionary<string, DvrHlsSession> _hlsSessions = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _hlsCreateGate = new(1, 1);
+    private readonly Timer _sweeper;
+
+    public RecordingRelay(
+        IHttpClientFactory httpClientFactory,
+        IBackendRegistry backendRegistry,
+        IOptions<DvrOptions> options,
+        ILogger<RecordingRelay> logger,
+        TimeProvider? clock = null)
+    {
+        _httpClientFactory = httpClientFactory;
+        _backendRegistry = backendRegistry;
+        _options = options;
+        _logger = logger;
+        _clock = clock ?? TimeProvider.System;
+        _sweeper = new Timer(_ => Sweep(), state: null, SweepInterval, SweepInterval);
+    }
+
+    internal int HlsSessionCount => _hlsSessions.Count;
 
     [GeneratedRegex("^bytes=(?:(?<start>\\d+)-(?<end>\\d*)|-(?<suffix>\\d+))$", RegexOptions.CultureInvariant)]
     private static partial Regex SingleByteRangeRegex();
@@ -39,17 +73,23 @@ public sealed partial class RecordingRelay(
     [GeneratedRegex("^bytes\\s+\\*/(?<total>\\d+)$", RegexOptions.CultureInvariant)]
     private static partial Regex UnsatisfiableContentRangeRegex();
 
-    public async Task RelayFileAsync(
+    /// <summary>
+    /// Relays a recording file. Returns <c>true</c> if Dispatcharr redirected <c>/file/</c> to
+    /// <c>/hls/index.m3u8</c> and <paramref name="registration"/> was adopted into the DVR HLS
+    /// session table (so the caller must not dispose it on return); otherwise <c>false</c>.
+    /// </summary>
+    public async Task<bool> RelayFileAsync(
         HttpContext context,
         RecordingToken token,
         string rawToken,
+        StreamRegistration registration,
         CancellationToken cancellationToken)
     {
-        var backend = backendRegistry.Find(token.BackendId);
+        var backend = _backendRegistry.Find(token.BackendId);
         if (backend is null)
         {
             await WriteStatusAsync(context, StatusCodes.Status503ServiceUnavailable);
-            return;
+            return false;
         }
 
         string? sanitizedRange = null;
@@ -58,7 +98,7 @@ public sealed partial class RecordingRelay(
             if (rangeValues.Count != 1 || !TryValidateSingleByteRange(rangeValues[0], out sanitizedRange))
             {
                 await WriteRangeNotSatisfiableAsync(context, totalLength: null);
-                return;
+                return false;
             }
         }
 
@@ -67,7 +107,7 @@ public sealed partial class RecordingRelay(
             backendBaseUri,
             string.Create(CultureInfo.InvariantCulture, $"api/channels/recordings/{token.DispatcharrRecordingId}/file/"));
 
-        await FetchAndRelayFileAsync(
+        var servedHlsPlaylist = await FetchAndRelayFileAsync(
             context,
             backend,
             backendBaseUri,
@@ -77,19 +117,74 @@ public sealed partial class RecordingRelay(
             sanitizedRange,
             allowRedirectToHls: true,
             cancellationToken);
+
+        if (!servedHlsPlaylist)
+        {
+            return false;
+        }
+
+        return await TryAdoptHlsSessionAsync(rawToken, registration, token.ExpiresAtUnixSeconds, cancellationToken);
     }
 
     public async Task RelayPlaylistAsync(
         HttpContext context,
         RecordingToken token,
         string rawToken,
+        Func<CancellationToken, Task<(StreamRegistration? Registration, IResult? Error)>> acquireRegistration,
         CancellationToken cancellationToken)
     {
-        var backend = backendRegistry.Find(token.BackendId);
+        var backend = _backendRegistry.Find(token.BackendId);
         if (backend is null)
         {
             await WriteStatusAsync(context, StatusCodes.Status503ServiceUnavailable);
             return;
+        }
+
+        DvrHlsSession session;
+        var createdNewSession = false;
+
+        if (_hlsSessions.TryGetValue(rawToken, out var existing) && existing.TryEnter())
+        {
+            session = existing;
+        }
+        else
+        {
+            await _hlsCreateGate.WaitAsync(cancellationToken);
+            try
+            {
+                if (_hlsSessions.TryGetValue(rawToken, out existing) && existing.TryEnter())
+                {
+                    session = existing;
+                }
+                else
+                {
+                    var (registration, errorResult) = await acquireRegistration(cancellationToken);
+                    if (registration is null)
+                    {
+                        if (errorResult is not null && !ReferenceEquals(errorResult, Results.Empty))
+                        {
+                            await errorResult.ExecuteAsync(context);
+                        }
+
+                        return;
+                    }
+
+                    if (_hlsSessions.TryRemove(rawToken, out var stale))
+                    {
+                        await stale.DetachAsync();
+                    }
+
+                    var newSession = CreateHlsSession(rawToken, registration, token.ExpiresAtUnixSeconds);
+                    newSession.TryEnter();
+                    _hlsSessions[rawToken] = newSession;
+                    session = newSession;
+                    createdNewSession = true;
+                }
+            }
+            finally
+            {
+                _hlsCreateGate.Release();
+            }
         }
 
         var backendBaseUri = DispatcharrClient.BuildBaseUri(backend);
@@ -97,15 +192,94 @@ public sealed partial class RecordingRelay(
             backendBaseUri,
             string.Create(CultureInfo.InvariantCulture, $"api/channels/recordings/{token.DispatcharrRecordingId}/hls/index.m3u8"));
 
-        await FetchAndRelayPlaylistAsync(
-            context,
-            backend,
-            backendBaseUri,
-            hlsUri,
-            token,
-            rawToken,
-            allowRedirectToFile: true,
-            cancellationToken);
+        var keepSession = false;
+        try
+        {
+            session.Touch(_clock.GetUtcNow());
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                session.Registration.CancellationToken);
+
+            var outcome = await FetchAndRelayPlaylistAsync(
+                context,
+                backend,
+                backendBaseUri,
+                hlsUri,
+                token,
+                rawToken,
+                allowRedirectToFile: true,
+                hlsSession: session,
+                acquireFileRegistration: acquireRegistration,
+                requestCancellationToken: cancellationToken,
+                linked.Token);
+
+            if (outcome == PlaylistRelayOutcome.PlaylistServed)
+            {
+                session.Touch(_clock.GetUtcNow());
+                keepSession = true;
+            }
+            else if (outcome == PlaylistRelayOutcome.RedirectedToFile)
+            {
+                // The HLS session was detached before streaming the file body; ExitAsync frees the slot now.
+                keepSession = false;
+            }
+            else if (createdNewSession)
+            {
+                // Roll back a brand-new session if the initial playlist fetch failed so errors do not leak a slot.
+                _hlsSessions.TryRemove(KeyValuePair.Create(rawToken, session));
+                await session.DetachAsync();
+            }
+            else
+            {
+                keepSession = true;
+            }
+        }
+        finally
+        {
+            if (!keepSession && createdNewSession)
+            {
+                _hlsSessions.TryRemove(KeyValuePair.Create(rawToken, session));
+                await session.DetachAsync();
+            }
+
+            await session.ExitAsync();
+        }
+    }
+
+    /// <summary>Updates the last-activity timestamp of an active DVR HLS session when a segment is fetched.</summary>
+    public void TouchHlsSession(string rawToken)
+    {
+        if (_hlsSessions.TryGetValue(rawToken, out var session))
+        {
+            session.Touch(_clock.GetUtcNow());
+        }
+    }
+
+    internal void Sweep()
+    {
+        var now = _clock.GetUtcNow();
+        foreach (var (key, session) in _hlsSessions)
+        {
+            if (session.IsIdleOrExpired(now, HlsIdleSeconds)
+                && _hlsSessions.TryRemove(KeyValuePair.Create(key, session)))
+            {
+                _ = session.DetachAsync();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _sweeper.Dispose();
+        foreach (var (key, session) in _hlsSessions)
+        {
+            if (_hlsSessions.TryRemove(KeyValuePair.Create(key, session)))
+            {
+                _ = session.DetachAsync();
+            }
+        }
+
+        _hlsCreateGate.Dispose();
     }
 
     public async Task RelaySegmentAsync(
@@ -120,7 +294,7 @@ public sealed partial class RecordingRelay(
             return;
         }
 
-        var backend = backendRegistry.Find(token.BackendId);
+        var backend = _backendRegistry.Find(token.BackendId);
         if (backend is null)
         {
             await WriteStatusAsync(context, StatusCodes.Status503ServiceUnavailable);
@@ -168,7 +342,7 @@ public sealed partial class RecordingRelay(
         await StreamBodyUnbufferedAsync(context, upstream, cancellationToken);
     }
 
-    private async Task FetchAndRelayFileAsync(
+    private async Task<bool> FetchAndRelayFileAsync(
         HttpContext context,
         DispatcharrBackendConfig backend,
         Uri backendBaseUri,
@@ -183,7 +357,7 @@ public sealed partial class RecordingRelay(
         if (upstream is null)
         {
             await WriteStatusAsync(context, StatusCodes.Status503ServiceUnavailable);
-            return;
+            return false;
         }
 
         if (IsRedirect(upstream.StatusCode))
@@ -192,15 +366,15 @@ public sealed partial class RecordingRelay(
                 || !TryResolveSafeRedirect(backendBaseUri, requestUri, upstream, out var redirectUri)
                 || !IsExpectedHlsPlaylistPath(backendBaseUri, token.DispatcharrRecordingId, redirectUri))
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Refused unsafe DVR file redirect for backend {BackendId} recording {RecordingId}",
                     backend.Id,
                     token.DispatcharrRecordingId);
                 await WriteStatusAsync(context, StatusCodes.Status502BadGateway);
-                return;
+                return false;
             }
 
-            await FetchAndRelayPlaylistAsync(
+            var outcome = await FetchAndRelayPlaylistAsync(
                 context,
                 backend,
                 backendBaseUri,
@@ -208,21 +382,24 @@ public sealed partial class RecordingRelay(
                 token,
                 rawToken,
                 allowRedirectToFile: false,
+                hlsSession: null,
+                acquireFileRegistration: null,
+                requestCancellationToken: cancellationToken,
                 cancellationToken);
-            return;
+            return outcome == PlaylistRelayOutcome.PlaylistServed;
         }
 
         if (upstream.StatusCode == HttpStatusCode.NotFound)
         {
             await WriteStatusAsync(context, StatusCodes.Status404NotFound);
-            return;
+            return false;
         }
 
         if (upstream.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
         {
             var total = TryParseUnsatisfiableTotal(upstream);
             await WriteRangeNotSatisfiableAsync(context, total);
-            return;
+            return false;
         }
 
         if (upstream.StatusCode == HttpStatusCode.PartialContent)
@@ -230,7 +407,7 @@ public sealed partial class RecordingRelay(
             if (!TryValidateContentRange(upstream, out var contentRangeHeader, out var expectedLength, out var totalLength))
             {
                 await WriteRangeNotSatisfiableAsync(context, totalLength);
-                return;
+                return false;
             }
 
             context.Response.StatusCode = StatusCodes.Status206PartialContent;
@@ -242,13 +419,13 @@ public sealed partial class RecordingRelay(
             context.Response.Headers["X-Accel-Buffering"] = "no";
 
             await StreamBodyUnbufferedAsync(context, upstream, cancellationToken);
-            return;
+            return false;
         }
 
         if (upstream.StatusCode != HttpStatusCode.OK)
         {
             await WriteStatusAsync(context, StatusCodes.Status502BadGateway);
-            return;
+            return false;
         }
 
         context.Response.StatusCode = StatusCodes.Status200OK;
@@ -262,9 +439,10 @@ public sealed partial class RecordingRelay(
         }
 
         await StreamBodyUnbufferedAsync(context, upstream, cancellationToken);
+        return false;
     }
 
-    private async Task FetchAndRelayPlaylistAsync(
+    private async Task<PlaylistRelayOutcome> FetchAndRelayPlaylistAsync(
         HttpContext context,
         DispatcharrBackendConfig backend,
         Uri backendBaseUri,
@@ -272,13 +450,16 @@ public sealed partial class RecordingRelay(
         RecordingToken token,
         string rawToken,
         bool allowRedirectToFile,
+        DvrHlsSession? hlsSession,
+        Func<CancellationToken, Task<(StreamRegistration? Registration, IResult? Error)>>? acquireFileRegistration,
+        CancellationToken requestCancellationToken,
         CancellationToken cancellationToken)
     {
         using var upstream = await SendBackendRequestAsync(backend, requestUri, rangeHeader: null, cancellationToken);
         if (upstream is null)
         {
             await WriteStatusAsync(context, StatusCodes.Status503ServiceUnavailable);
-            return;
+            return PlaylistRelayOutcome.Failed;
         }
 
         if (IsRedirect(upstream.StatusCode))
@@ -287,12 +468,12 @@ public sealed partial class RecordingRelay(
                 || !TryResolveSafeRedirect(backendBaseUri, requestUri, upstream, out var redirectUri)
                 || !IsExpectedFilePath(backendBaseUri, token.DispatcharrRecordingId, redirectUri))
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Refused unsafe DVR HLS redirect for backend {BackendId} recording {RecordingId}",
                     backend.Id,
                     token.DispatcharrRecordingId);
                 await WriteStatusAsync(context, StatusCodes.Status502BadGateway);
-                return;
+                return PlaylistRelayOutcome.Failed;
             }
 
             string? sanitizedRange = null;
@@ -301,40 +482,84 @@ public sealed partial class RecordingRelay(
                 if (rangeValues.Count != 1 || !TryValidateSingleByteRange(rangeValues[0], out sanitizedRange))
                 {
                     await WriteRangeNotSatisfiableAsync(context, totalLength: null);
-                    return;
+                    return PlaylistRelayOutcome.Failed;
                 }
             }
 
-            await FetchAndRelayFileAsync(
-                context,
-                backend,
-                backendBaseUri,
-                redirectUri,
-                token,
-                rawToken,
-                sanitizedRange,
-                allowRedirectToHls: false,
-                cancellationToken);
-            return;
+            // Follow the validated /hls -> /file/ redirect server-side under a counted slot:
+            // the first request to observe the transition claims and detaches the HLS session's
+            // slot so the idle sweeper cannot release it mid-download and completion frees it
+            // immediately. Any concurrent request on the same token acquires its own slot.
+            if (hlsSession is not null && hlsSession.TryClaimForFileTransfer())
+            {
+                _hlsSessions.TryRemove(KeyValuePair.Create(rawToken, hlsSession));
+                await FetchAndRelayFileAsync(
+                    context,
+                    backend,
+                    backendBaseUri,
+                    redirectUri,
+                    token,
+                    rawToken,
+                    sanitizedRange,
+                    allowRedirectToHls: false,
+                    cancellationToken);
+                return PlaylistRelayOutcome.RedirectedToFile;
+            }
+
+            if (acquireFileRegistration is null)
+            {
+                await WriteStatusAsync(context, StatusCodes.Status502BadGateway);
+                return PlaylistRelayOutcome.Failed;
+            }
+
+            var (fileRegistration, errorResult) = await acquireFileRegistration(requestCancellationToken);
+            if (fileRegistration is null)
+            {
+                if (errorResult is not null && !ReferenceEquals(errorResult, Results.Empty))
+                {
+                    await errorResult.ExecuteAsync(context);
+                }
+
+                return PlaylistRelayOutcome.RedirectedToFile;
+            }
+
+            await using (fileRegistration)
+            {
+                using var fileLinked = CancellationTokenSource.CreateLinkedTokenSource(
+                    requestCancellationToken,
+                    fileRegistration.CancellationToken);
+                await FetchAndRelayFileAsync(
+                    context,
+                    backend,
+                    backendBaseUri,
+                    redirectUri,
+                    token,
+                    rawToken,
+                    sanitizedRange,
+                    allowRedirectToHls: false,
+                    fileLinked.Token);
+            }
+
+            return PlaylistRelayOutcome.RedirectedToFile;
         }
 
         if (upstream.StatusCode == HttpStatusCode.NotFound)
         {
             await WriteStatusAsync(context, StatusCodes.Status404NotFound);
-            return;
+            return PlaylistRelayOutcome.Failed;
         }
 
         if (upstream.StatusCode != HttpStatusCode.OK)
         {
             await WriteStatusAsync(context, StatusCodes.Status502BadGateway);
-            return;
+            return PlaylistRelayOutcome.Failed;
         }
 
-        var playlistText = await ReadBoundedTextAsync(upstream, options.Value.MaxPlaylistBytes, cancellationToken);
+        var playlistText = await ReadBoundedTextAsync(upstream, _options.Value.MaxPlaylistBytes, cancellationToken);
         if (playlistText is null)
         {
             await WriteStatusAsync(context, StatusCodes.Status502BadGateway);
-            return;
+            return PlaylistRelayOutcome.Failed;
         }
 
         var pathBase = context.Request.PathBase.Value?.TrimEnd('/') ?? string.Empty;
@@ -347,12 +572,12 @@ public sealed partial class RecordingRelay(
                 segmentPrefix,
                 out var rewritten))
         {
-            logger.LogWarning(
+            _logger.LogWarning(
                 "Refused HLS playlist with unsafe or off-origin URI for backend {BackendId} recording {RecordingId}",
                 backend.Id,
                 token.DispatcharrRecordingId);
             await WriteStatusAsync(context, StatusCodes.Status502BadGateway);
-            return;
+            return PlaylistRelayOutcome.Failed;
         }
 
         var bytes = Encoding.UTF8.GetBytes(rewritten);
@@ -362,6 +587,61 @@ public sealed partial class RecordingRelay(
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers["X-Accel-Buffering"] = "no";
         await context.Response.Body.WriteAsync(bytes, cancellationToken);
+        return PlaylistRelayOutcome.PlaylistServed;
+    }
+
+    private async Task<bool> TryAdoptHlsSessionAsync(
+        string rawToken,
+        StreamRegistration registration,
+        long expiresAtUnixSeconds,
+        CancellationToken cancellationToken)
+    {
+        if (registration.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        await _hlsCreateGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (registration.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            if (_hlsSessions.TryGetValue(rawToken, out var existing) && !existing.IsDetachedOrCancelled)
+            {
+                existing.Touch(_clock.GetUtcNow());
+                return false;
+            }
+
+            if (_hlsSessions.TryRemove(rawToken, out var stale))
+            {
+                await stale.DetachAsync();
+            }
+
+            _hlsSessions[rawToken] = CreateHlsSession(rawToken, registration, expiresAtUnixSeconds);
+            return true;
+        }
+        finally
+        {
+            _hlsCreateGate.Release();
+        }
+    }
+
+    private DvrHlsSession CreateHlsSession(
+        string rawToken,
+        StreamRegistration registration,
+        long expiresAtUnixSeconds)
+    {
+        var session = new DvrHlsSession(registration, _clock.GetUtcNow(), expiresAtUnixSeconds);
+        var cancelRegistration = registration.CancellationToken.Register(() =>
+        {
+            _hlsSessions.TryRemove(KeyValuePair.Create(rawToken, session));
+            _ = session.DetachAsync();
+        });
+        session.AttachCancellationRegistration(cancelRegistration);
+        return session;
     }
 
     private async Task<HttpResponseMessage?> SendBackendRequestAsync(
@@ -377,7 +657,7 @@ public sealed partial class RecordingRelay(
         }
         catch (DispatcharrClientException ex)
         {
-            logger.LogWarning(
+            _logger.LogWarning(
                 "Unable to read admin API key for backend {BackendId}: {ErrorType}",
                 backend.Id,
                 ex.GetType().Name);
@@ -392,7 +672,7 @@ public sealed partial class RecordingRelay(
             request.Headers.TryAddWithoutValidation("Range", rangeHeader);
         }
 
-        var client = httpClientFactory.CreateClient(HttpClientName);
+        var client = _httpClientFactory.CreateClient(HttpClientName);
         try
         {
             return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -403,7 +683,7 @@ public sealed partial class RecordingRelay(
         }
         catch (HttpRequestException ex)
         {
-            logger.LogWarning(
+            _logger.LogWarning(
                 "Upstream DVR request failed for backend {BackendId}: {ErrorType}",
                 backend.Id,
                 ex.GetType().Name);
@@ -715,5 +995,164 @@ public sealed partial class RecordingRelay(
         context.Response.StatusCode = statusCode;
         context.Response.Headers.CacheControl = "no-store";
         return context.Response.CompleteAsync();
+    }
+
+    private enum PlaylistRelayOutcome
+    {
+        PlaylistServed,
+        RedirectedToFile,
+        Failed,
+    }
+
+    private sealed class DvrHlsSession(
+        StreamRegistration registration,
+        DateTimeOffset createdAt,
+        long expiresAtUnixSeconds)
+    {
+        private readonly object _gate = new();
+        private long _lastTouchTicks = createdAt.UtcTicks;
+        private int _activeUsers;
+        private bool _detached;
+        private bool _claimedForFile;
+        private bool _disposed;
+        private CancellationTokenRegistration _cancelRegistration;
+
+        public StreamRegistration Registration { get; } = registration;
+
+        public long ExpiresAtUnixSeconds { get; } = expiresAtUnixSeconds;
+
+        public bool IsDetachedOrCancelled
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _detached || _disposed || Registration.IsCancellationRequested;
+                }
+            }
+        }
+
+        public void AttachCancellationRegistration(CancellationTokenRegistration registration)
+        {
+            bool unregisterNow;
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    unregisterNow = true;
+                }
+                else
+                {
+                    _cancelRegistration = registration;
+                    unregisterNow = false;
+                }
+            }
+
+            if (unregisterNow)
+            {
+                registration.Unregister();
+            }
+        }
+
+        public void Touch(DateTimeOffset now) => Interlocked.Exchange(ref _lastTouchTicks, now.UtcTicks);
+
+        public bool TryEnter()
+        {
+            lock (_gate)
+            {
+                if (_detached || _disposed || Registration.IsCancellationRequested)
+                {
+                    return false;
+                }
+
+                _activeUsers++;
+                return true;
+            }
+        }
+
+        public bool TryClaimForFileTransfer()
+        {
+            lock (_gate)
+            {
+                if (_claimedForFile || _disposed)
+                {
+                    return false;
+                }
+
+                _claimedForFile = true;
+                _detached = true;
+                return true;
+            }
+        }
+
+        public ValueTask ExitAsync()
+        {
+            var shouldDispose = false;
+            CancellationTokenRegistration cancelReg = default;
+            lock (_gate)
+            {
+                _activeUsers--;
+                if (_detached && _activeUsers == 0 && !_disposed)
+                {
+                    _disposed = true;
+                    shouldDispose = true;
+                    cancelReg = _cancelRegistration;
+                    _cancelRegistration = default;
+                }
+            }
+
+            if (!shouldDispose)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            cancelReg.Unregister();
+            return Registration.DisposeAsync();
+        }
+
+        public ValueTask DetachAsync()
+        {
+            var shouldDispose = false;
+            CancellationTokenRegistration cancelReg = default;
+            lock (_gate)
+            {
+                _detached = true;
+                if (_activeUsers == 0 && !_disposed)
+                {
+                    _disposed = true;
+                    shouldDispose = true;
+                    cancelReg = _cancelRegistration;
+                    _cancelRegistration = default;
+                }
+            }
+
+            if (!shouldDispose)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            cancelReg.Unregister();
+            return Registration.DisposeAsync();
+        }
+
+        public bool IsIdleOrExpired(DateTimeOffset now, int idleSeconds)
+        {
+            lock (_gate)
+            {
+                if (Registration.IsCancellationRequested)
+                {
+                    return true;
+                }
+
+                if (_activeUsers > 0)
+                {
+                    return false;
+                }
+
+                var lastTouch = new DateTimeOffset(Interlocked.Read(ref _lastTouchTicks), TimeSpan.Zero);
+                return now - lastTouch > TimeSpan.FromSeconds(idleSeconds)
+                    || now.ToUnixTimeSeconds() >= ExpiresAtUnixSeconds;
+            }
+        }
     }
 }

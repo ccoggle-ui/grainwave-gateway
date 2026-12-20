@@ -148,6 +148,8 @@ public static class DvrEndpoints
         return Results.Ok(result.Value);
     }
 
+    private const int MaxRegistrationAttempts = 3;
+
     private static async Task<IResult> RelayFileAsync(
         string token,
         HttpContext context,
@@ -172,36 +174,35 @@ public static class DvrEndpoints
         }
 
         // Recording file transfers (full-file or Range) are long-lived relays and count as one
-        // stream against the user's stream_limit and the global GRAINWAVE_MAX_STREAMS cap.
-        var registrationResult = activeStreams.TryRegister(
-            account.SiloUserId,
-            account.StreamLimit,
-            claims.DispatcharrRecordingId);
-        if (registrationResult.Status != StreamRegistrationStatus.Registered
-            || registrationResult.Registration is null)
+        // stream against the user, stream group, and global GRAINWAVE_MAX_STREAMS limits.
+        var (registration, acquireError) = await TryAcquireRecordingStreamAsync(
+            context,
+            claims,
+            account,
+            accounts,
+            ownerStore,
+            activeStreams,
+            cancellationToken);
+        if (registration is null)
         {
-            await WriteLimitReachedAsync(context, registrationResult.Status);
-            return Results.Empty;
+            return acquireError!;
         }
 
-        await using (registrationResult.Registration)
+        var promotedToHlsSession = false;
+        try
         {
-            var postCheckError = await ConfirmPlaybackAuthorizationAsync(
-                claims,
-                accounts,
-                ownerStore,
-                registrationResult.Registration,
-                cancellationToken);
-            if (postCheckError is not null)
-            {
-                return postCheckError;
-            }
-
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken,
-                registrationResult.Registration.CancellationToken);
-            await relay.RelayFileAsync(context, claims, token, linked.Token);
+                registration.CancellationToken);
+            promotedToHlsSession = await relay.RelayFileAsync(context, claims, token, registration, linked.Token);
             return Results.Empty;
+        }
+        finally
+        {
+            if (!promotedToHlsSession)
+            {
+                await registration.DisposeAsync();
+            }
         }
     }
 
@@ -211,24 +212,38 @@ public static class DvrEndpoints
         [FromServices] RecordingTokenCodec tokenCodec,
         [FromServices] IStreamAccountDirectory accounts,
         [FromServices] IRecordingOwnerStore ownerStore,
+        [FromServices] ActiveStreamRegistry activeStreams,
         [FromServices] RecordingRelay relay,
         [FromServices] TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        // HLS playlist fetches are short, bounded text reads and do not consume a stream slot.
-        var (error, claims, _) = await ValidatePlaybackTokenAsync(
+        // DVR HLS sessions hold one stream slot per recording session token until idle sweep,
+        // and follow a /hls -> /file/ redirect under that counted slot.
+        var (error, claims, account) = await ValidatePlaybackTokenAsync(
             token,
             tokenCodec,
             accounts,
             ownerStore,
             clock,
             cancellationToken);
-        if (error is not null || claims is null)
+        if (error is not null || claims is null || account is null)
         {
             return error!;
         }
 
-        await relay.RelayPlaylistAsync(context, claims, token, cancellationToken);
+        await relay.RelayPlaylistAsync(
+            context,
+            claims,
+            token,
+            ct => TryAcquireRecordingStreamAsync(
+                context,
+                claims,
+                account,
+                accounts,
+                ownerStore,
+                activeStreams,
+                ct),
+            cancellationToken);
         return Results.Empty;
     }
 
@@ -256,43 +271,157 @@ public static class DvrEndpoints
             return error!;
         }
 
-        // HLS segments are short-lived transfers: admit them under a separate per-user and
-        // global concurrent-segment cap (reusing StreamRegistration for revocation and disposal)
-        // so players fetching segments concurrently neither exhaust upstream connections nor
-        // consume long-lived stream slots.
-        var perUserSegmentLimit = (int)Math.Min(int.MaxValue, Math.Max(4L, account.StreamLimit * 4L));
-        var globalSegmentLimit = (int)Math.Min(int.MaxValue, Math.Max(16L, activeStreams.MaxStreams * 4L));
-        var registrationResult = activeStreams.TryRegisterDvrSegment(
-            account.SiloUserId,
-            claims.DispatcharrRecordingId,
-            perUserSegmentLimit,
-            globalSegmentLimit);
-        if (registrationResult.Status != StreamRegistrationStatus.Registered
-            || registrationResult.Registration is null)
+        // HLS segments are short-lived transfers: admit them under a separate per-user,
+        // per-group, and global concurrent-segment cap (reusing StreamRegistration for
+        // revocation and disposal) so players fetching segments concurrently neither exhaust
+        // upstream connections nor consume additional long-lived stream slots.
+        var (registration, acquireError) = await TryAcquireRecordingSegmentAsync(
+            context,
+            claims,
+            account,
+            accounts,
+            ownerStore,
+            activeStreams,
+            cancellationToken);
+        if (registration is null)
         {
-            await WriteLimitReachedAsync(context, registrationResult.Status);
-            return Results.Empty;
+            return acquireError!;
         }
 
-        await using (registrationResult.Registration)
+        await using (registration)
         {
-            var postCheckError = await ConfirmPlaybackAuthorizationAsync(
+            relay.TouchHlsSession(token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                registration.CancellationToken);
+            await relay.RelaySegmentAsync(context, claims, segment, linked.Token);
+            relay.TouchHlsSession(token);
+            return Results.Empty;
+        }
+    }
+
+    private static async Task<(StreamRegistration? Registration, IResult? Error)> TryAcquireRecordingStreamAsync(
+        HttpContext context,
+        RecordingToken claims,
+        StreamAccount initialAccount,
+        IStreamAccountDirectory accounts,
+        IRecordingOwnerStore ownerStore,
+        ActiveStreamRegistry activeStreams,
+        CancellationToken cancellationToken)
+    {
+        var currentAccount = initialAccount;
+        var lastChangeWasGroup = false;
+
+        for (var attempt = 0; attempt < MaxRegistrationAttempts; attempt++)
+        {
+            var registrationResult = activeStreams.TryRegister(
+                currentAccount.SiloUserId,
+                currentAccount.StreamLimit,
+                claims.DispatcharrRecordingId,
+                isTranscode: false,
+                groupId: currentAccount.GroupId,
+                groupStreamLimit: currentAccount.GroupLimit);
+            if (registrationResult.Status != StreamRegistrationStatus.Registered
+                || registrationResult.Registration is null)
+            {
+                await WriteLimitReachedAsync(context, registrationResult.Status);
+                return (null, Results.Empty);
+            }
+
+            var (postCheckError, confirmedAccount) = await ConfirmPlaybackAuthorizationAsync(
                 claims,
                 accounts,
                 ownerStore,
                 registrationResult.Registration,
                 cancellationToken);
-            if (postCheckError is not null)
+            if (postCheckError is not null || confirmedAccount is null)
             {
-                return postCheckError;
+                await registrationResult.Registration.DisposeAsync();
+                return (null, postCheckError!);
             }
 
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken,
-                registrationResult.Registration.CancellationToken);
-            await relay.RelaySegmentAsync(context, claims, segment, linked.Token);
-            return Results.Empty;
+            if (HasSameEnforcementLimits(currentAccount, confirmedAccount))
+            {
+                return (registrationResult.Registration, null);
+            }
+
+            lastChangeWasGroup = !string.Equals(currentAccount.GroupId, confirmedAccount.GroupId, StringComparison.Ordinal)
+                || currentAccount.GroupLimit != confirmedAccount.GroupLimit;
+            await registrationResult.Registration.DisposeAsync();
+            currentAccount = confirmedAccount;
         }
+
+        await WriteLimitReachedAsync(
+            context,
+            lastChangeWasGroup
+                ? StreamRegistrationStatus.GroupLimitReached
+                : StreamRegistrationStatus.UserLimitReached);
+        return (null, Results.Empty);
+    }
+
+    private static async Task<(StreamRegistration? Registration, IResult? Error)> TryAcquireRecordingSegmentAsync(
+        HttpContext context,
+        RecordingToken claims,
+        StreamAccount initialAccount,
+        IStreamAccountDirectory accounts,
+        IRecordingOwnerStore ownerStore,
+        ActiveStreamRegistry activeStreams,
+        CancellationToken cancellationToken)
+    {
+        var currentAccount = initialAccount;
+        var lastChangeWasGroup = false;
+        var globalSegmentLimit = (int)Math.Min(int.MaxValue, Math.Max(16L, activeStreams.MaxStreams * 4L));
+
+        for (var attempt = 0; attempt < MaxRegistrationAttempts; attempt++)
+        {
+            var perUserSegmentLimit = (int)Math.Min(int.MaxValue, Math.Max(4L, currentAccount.StreamLimit * 4L));
+            int? groupSegmentLimit = currentAccount.GroupId is not null && currentAccount.GroupLimit is int groupLimit
+                ? (int)Math.Min(int.MaxValue, Math.Max(4L, groupLimit * 4L))
+                : null;
+
+            var registrationResult = activeStreams.TryRegisterDvrSegment(
+                currentAccount.SiloUserId,
+                claims.DispatcharrRecordingId,
+                perUserSegmentLimit,
+                globalSegmentLimit,
+                currentAccount.GroupId,
+                groupSegmentLimit);
+            if (registrationResult.Status != StreamRegistrationStatus.Registered
+                || registrationResult.Registration is null)
+            {
+                await WriteLimitReachedAsync(context, registrationResult.Status);
+                return (null, Results.Empty);
+            }
+
+            var (postCheckError, confirmedAccount) = await ConfirmPlaybackAuthorizationAsync(
+                claims,
+                accounts,
+                ownerStore,
+                registrationResult.Registration,
+                cancellationToken);
+            if (postCheckError is not null || confirmedAccount is null)
+            {
+                await registrationResult.Registration.DisposeAsync();
+                return (null, postCheckError!);
+            }
+
+            if (HasSameEnforcementLimits(currentAccount, confirmedAccount))
+            {
+                return (registrationResult.Registration, null);
+            }
+
+            lastChangeWasGroup = !string.Equals(currentAccount.GroupId, confirmedAccount.GroupId, StringComparison.Ordinal)
+                || currentAccount.GroupLimit != confirmedAccount.GroupLimit;
+            await registrationResult.Registration.DisposeAsync();
+            currentAccount = confirmedAccount;
+        }
+
+        await WriteLimitReachedAsync(
+            context,
+            lastChangeWasGroup
+                ? StreamRegistrationStatus.GroupLimitReached
+                : StreamRegistrationStatus.UserLimitReached);
+        return (null, Results.Empty);
     }
 
     private static async Task<(IResult? Error, RecordingToken? Claims, StreamAccount? Account)> ValidatePlaybackTokenAsync(
@@ -337,7 +466,7 @@ public static class DvrEndpoints
         return (null, claims, account);
     }
 
-    private static async Task<IResult?> ConfirmPlaybackAuthorizationAsync(
+    private static async Task<(IResult? Error, StreamAccount? Account)> ConfirmPlaybackAuthorizationAsync(
         RecordingToken claims,
         IStreamAccountDirectory accounts,
         IRecordingOwnerStore ownerStore,
@@ -345,14 +474,15 @@ public static class DvrEndpoints
         CancellationToken cancellationToken)
     {
         // Post-registration re-check closes the race between ValidatePlaybackTokenAsync and
-        // TryRegister: if an admin disabled/switched the user or the owner deleted the
-        // recording before registration entered the registry, this read observes it; if after,
-        // CancelUser/CancelRecording already cancelled or will cancel this registration.
+        // TryRegister: if an admin disabled/switched the user, changed their group/limits,
+        // or the owner deleted the recording before registration entered the registry, this
+        // read observes it; if after, CancelUser/CancelRecording already cancelled or will
+        // cancel this registration.
         var confirmedAccount = await accounts.FindAsync(claims.SiloUserId, cancellationToken);
         if (!IsAccountAuthorizedForRecordingToken(confirmedAccount, claims)
             || registration.IsCancellationRequested)
         {
-            return GatewayProblem.Result(StatusCodes.Status401Unauthorized, SiloAuthFailureCodes.InvalidCredential);
+            return (GatewayProblem.Result(StatusCodes.Status401Unauthorized, SiloAuthFailureCodes.InvalidCredential), null);
         }
 
         var confirmedOwner = await ownerStore.FindUserRecordingByDispatcharrIdAsync(
@@ -362,10 +492,10 @@ public static class DvrEndpoints
             cancellationToken);
         if (confirmedOwner is null || registration.IsCancellationRequested)
         {
-            return GatewayProblem.Result(StatusCodes.Status404NotFound, GatewayProblemCodes.NotFound);
+            return (GatewayProblem.Result(StatusCodes.Status404NotFound, GatewayProblemCodes.NotFound), null);
         }
 
-        return null;
+        return (null, confirmedAccount);
     }
 
     private static bool IsAccountAuthorizedForRecordingToken(StreamAccount? account, RecordingToken claims) =>
@@ -374,11 +504,20 @@ public static class DvrEndpoints
         && string.Equals(account.BackendId, claims.BackendId, StringComparison.Ordinal)
         && account.RevocationEpoch == claims.RevocationEpoch;
 
+    private static bool HasSameEnforcementLimits(StreamAccount initial, StreamAccount confirmed) =>
+        string.Equals(initial.GroupId, confirmed.GroupId, StringComparison.Ordinal)
+        && initial.GroupLimit == confirmed.GroupLimit
+        && initial.StreamLimit == confirmed.StreamLimit;
+
     private static Task WriteLimitReachedAsync(HttpContext context, StreamRegistrationStatus status)
     {
-        var reason = status == StreamRegistrationStatus.UserLimitReached
-            ? StreamRelayError.UserLimitReached
-            : StreamRelayError.GlobalLimitReached;
+        var reason = status switch
+        {
+            StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
+            StreamRegistrationStatus.GroupLimitReached => StreamRelayError.GroupLimitReached,
+            StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
+            _ => StreamRelayError.GlobalLimitReached,
+        };
         return StreamRelay.WriteJsonAsync(
             context,
             StatusCodes.Status429TooManyRequests,
