@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Net.Http.Headers;
 using Grainwave.LiveGateway.Configuration;
+using Grainwave.LiveGateway.Provisioning;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -20,6 +21,7 @@ public static class GatewayAuthServiceCollectionExtensions
 
         // Fail closed until task 13 registers the SQLite-backed store.
         services.TryAddSingleton<IUserStore, EmptyUserStore>();
+        services.TryAddSingleton<IAutoEnableService, NoOpAutoEnableService>();
 
         services.AddHttpClient<ISiloAccountApi, SiloAccountApi>((provider, client) =>
         {

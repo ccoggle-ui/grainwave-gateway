@@ -348,6 +348,11 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             throw new StorePreconditionFailedException();
         }
 
+        if (command.InsertOnly && existing is not null)
+        {
+            throw new StoreUserAlreadyExistsException();
+        }
+
         var effectiveGroupId = command.UpdateGroupId
             ? NormalizeNullableGroupId(command.GroupId)
             : existing?.GroupId;
@@ -450,7 +455,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         var createdAt = existing?.CreatedAt ?? now;
         var epoch = existing?.RevocationEpoch ?? 0;
         var effectiveUsername = ResolveUsername(command.Username, existing?.Username);
-        var action = existing is { Enabled: 1 } ? "user.update" : "user.enable";
+        var action = command.AuditAction ?? (existing is { Enabled: 1 } ? "user.update" : "user.enable");
 
         try
         {
@@ -530,7 +535,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             cancellationToken,
             command.ReportedActor);
 
-        if (groupChanged)
+        if (groupChanged && !command.InsertOnly)
         {
             await InsertAuditAsync(
                 connection,

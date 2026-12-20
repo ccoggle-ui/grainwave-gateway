@@ -40,7 +40,9 @@ public sealed record UpsertEnabledUserCommand(
     bool MetadataOnly = false,
     bool UpdateGroupId = false,
     string? GroupId = null,
-    string? ReportedActor = null);
+    string? ReportedActor = null,
+    string? AuditAction = null,
+    bool InsertOnly = false);
 
 public sealed record DisableUserCommand(
     string SiloUserId,
@@ -306,6 +308,9 @@ public interface IUserSyncStore : IUserFollows
 
 public sealed class StorePreconditionFailedException()
     : InvalidOperationException("The stored row changed since the supplied If-Match precondition.");
+
+public sealed class StoreUserAlreadyExistsException()
+    : InvalidOperationException("A user row already exists for that Silo user id.");
 
 public sealed class StoreGroupNotFoundException()
     : InvalidOperationException("The referenced stream group does not exist.");

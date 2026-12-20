@@ -101,9 +101,15 @@ public sealed class SiloAuthHandler : AuthenticationHandler<AuthenticationScheme
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
     {
         var code = SiloAuthFailure.Get(Context) ?? SiloAuthFailureCodes.PermissionDenied;
+        var status = code switch
+        {
+            SiloAuthFailureCodes.BackendUnavailable => StatusCodes.Status503ServiceUnavailable,
+            _ => StatusCodes.Status403Forbidden,
+        };
+
         return GatewayProblem.WriteAsync(
             Context,
-            StatusCodes.Status403Forbidden,
+            status,
             code,
             Context.RequestAborted);
     }

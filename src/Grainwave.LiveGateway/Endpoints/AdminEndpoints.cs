@@ -967,46 +967,14 @@ public static class AdminEndpoints
         ILogger logger,
         string siloUserId,
         DispatcharrProvisionedAccount provisioned,
-        DispatcharrBackendConfig backend)
-    {
-        try
-        {
-            await provisioner.DisableUserAsync(
-                new DispatcharrDisableUserRequest(
-                    siloUserId,
-                    provisioned.DispatcharrUserId,
-                    provisioned.DispatcharrUsername),
-                backend,
-                CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is ProvisionerUnavailableException or ProvisionerNotConfiguredException or OperationCanceledException)
-        {
-            logger.LogWarning(
-                "Failed to roll back newly provisioned Dispatcharr user {DispatcharrUserId} on backend {BackendId} for user {SiloUserId}: {ErrorType}; keeping pending revocation record",
-                provisioned.DispatcharrUserId,
-                backend.Id,
-                siloUserId,
-                ex.GetType().Name);
-            return;
-        }
-
-        try
-        {
-            await store.ClearPendingBackendRevocationAsync(
-                siloUserId,
-                backend.Id,
-                CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(
-                ex,
-                "Rolled back Dispatcharr user {DispatcharrUserId} on backend {BackendId} for user {SiloUserId}, but failed to clear pending revocation record",
-                provisioned.DispatcharrUserId,
-                backend.Id,
-                siloUserId);
-        }
-    }
+        DispatcharrBackendConfig backend) =>
+        await AutoEnableService.TryRollbackProvisionedUserAsync(
+            store,
+            provisioner,
+            logger,
+            siloUserId,
+            provisioned,
+            backend);
 
     private static IResult GetBackendsAsync(
         IBackendRegistry registry,
@@ -1240,6 +1208,7 @@ public static class AdminEndpoints
         HttpContext httpContext,
         IGatewayStore store,
         IBackendRegistry backendRegistry,
+        IAutoEnableService autoEnable,
         CancellationToken cancellationToken)
     {
         if (request.DefaultStreamLimit is < 1 or > GatewayOptionsValidator.MaxAllowedStreams
@@ -1302,6 +1271,8 @@ public static class AdminEndpoints
                 actor,
                 reportedActor),
             cancellationToken);
+
+        autoEnable.InvalidateSettingsCache();
 
         return Results.Ok(saved);
     }
