@@ -461,6 +461,7 @@
           <h2 id="users-heading">Allowlisted users</h2>
           <span id="users-count" class="muted">0 users</span>
         </div>
+        <p class="muted" style="margin: 0;">Groups and new-user defaults are managed in Silo → Admin → Live TV.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -470,12 +471,14 @@
                 <th scope="col">Enabled</th>
                 <th scope="col">Backend</th>
                 <th scope="col">Stream limit</th>
+                <th scope="col">Group</th>
+                <th scope="col">Effective limit</th>
                 <th scope="col">Credentials / Epoch</th>
                 <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody id="users-tbody">
-              <tr><td colspan="7" class="empty-state">Connect with a Silo admin token to load users.</td></tr>
+              <tr><td colspan="9" class="empty-state">Connect with a Silo admin token to load users.</td></tr>
             </tbody>
           </table>
         </div>
@@ -842,7 +845,7 @@
         usersCount.textContent = currentUsers.length + (currentUsers.length === 1 ? " user" : " users");
 
         if (currentUsers.length === 0) {
-          renderEmptyRow(usersTbody, 7, "No users in the allowlist yet. Use Add Silo user above.");
+          renderEmptyRow(usersTbody, 9, "No users in the allowlist yet. Use Add Silo user above.");
           return;
         }
 
@@ -898,6 +901,29 @@
           tdLimit.appendChild(limitInput);
           tr.appendChild(tdLimit);
 
+          const tdGroup = document.createElement("td");
+          const groupName = typeof user.groupName === "string" ? user.groupName.trim() : "";
+          if (groupName) {
+            if (user.groupStreamLimit !== null && user.groupStreamLimit !== undefined) {
+              tdGroup.textContent =
+                groupName +
+                " (" +
+                String(user.groupStreamLimit) +
+                (user.groupStreamLimit === 1 ? " stream)" : " streams)");
+            } else {
+              tdGroup.textContent = groupName;
+            }
+          } else {
+            tdGroup.className = "muted";
+            tdGroup.textContent = "—";
+          }
+          tr.appendChild(tdGroup);
+
+          const tdEffectiveLimit = document.createElement("td");
+          tdEffectiveLimit.className = "mono";
+          tdEffectiveLimit.textContent = String(user.effectiveStreamLimit ?? user.streamLimit ?? 1);
+          tr.appendChild(tdEffectiveLimit);
+
           const tdMeta = document.createElement("td");
           const credBadge = user.hasCredentials
             ? createBadge("Provisioned", "ok")
@@ -934,7 +960,7 @@
 
             saveBtn.disabled = true;
             try {
-              await apiFetch("/admin/api/users/" + encodeURIComponent(user.siloUserId), {
+              const saved = await apiFetch("/admin/api/users/" + encodeURIComponent(user.siloUserId), {
                 method: "PUT",
                 body: JSON.stringify({
                   username: usernameInput.value.trim(),
@@ -943,7 +969,11 @@
                   streamLimit: parsedLimit,
                 }),
               });
-              showStatus("Saved user " + user.siloUserId + ".");
+              showStatus(
+                saved && saved.syncPending === true
+                  ? "Saved; Dispatcharr sync pending."
+                  : "Saved user " + user.siloUserId + "."
+              );
               await loadAll();
             } catch (err) {
               showError(err.message);
@@ -1050,7 +1080,7 @@
         usersCount.textContent = "0 users";
         backendsCount.textContent = "0 backends";
         auditCount.textContent = "Latest 100 entries";
-        renderEmptyRow(usersTbody, 7, "Connect with a Silo admin token to load users.");
+        renderEmptyRow(usersTbody, 9, "Connect with a Silo admin token to load users.");
         renderEmptyRow(backendsTbody, 8, "Connect with a Silo admin token to load backends.");
         renderEmptyRow(auditTbody, 4, "Connect with a Silo admin token to load audit entries.");
       });
@@ -1084,7 +1114,7 @@
 
         addUserSubmit.disabled = true;
         try {
-          await apiFetch("/admin/api/users/" + encodeURIComponent(siloUserId), {
+          const saved = await apiFetch("/admin/api/users/" + encodeURIComponent(siloUserId), {
             method: "PUT",
             body: JSON.stringify({
               username: addUsernameInput.value.trim(),
@@ -1095,7 +1125,11 @@
           });
           addUserIdInput.value = "";
           addUsernameInput.value = "";
-          showStatus("Updated user " + siloUserId + ".");
+          showStatus(
+            saved && saved.syncPending === true
+              ? "Saved; Dispatcharr sync pending."
+              : "Updated user " + siloUserId + "."
+          );
           await loadAll();
         } catch (err) {
           showError(err.message);
