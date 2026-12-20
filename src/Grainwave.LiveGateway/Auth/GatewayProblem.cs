@@ -65,6 +65,10 @@ public static class GatewayProblem
         GatewayProblemCodes.CsrfRejected => "Cross-site request rejected",
         GatewayProblemCodes.RecordingLimitReached => "Recording limit reached",
         GatewayProblemCodes.RecordingConflict => "Recording time conflict",
+        GatewayProblemCodes.GroupNotFound => "Stream group not found",
+        GatewayProblemCodes.GroupNameTaken => "Stream group name already taken",
+        GatewayProblemCodes.GroupHasMembers => "Stream group is in use",
+        GatewayProblemCodes.Conflict => "Resource conflict",
         _ => "Permission denied",
     };
 
@@ -114,6 +118,14 @@ public static class GatewayProblem
             "The per-user recording limit has been reached; delete an existing recording first.",
         GatewayProblemCodes.RecordingConflict =>
             "This recording overlaps one of your existing scheduled or active recordings.",
+        GatewayProblemCodes.GroupNotFound =>
+            "The specified stream group does not exist.",
+        GatewayProblemCodes.GroupNameTaken =>
+            "Another stream group already uses that name.",
+        GatewayProblemCodes.GroupHasMembers =>
+            "The stream group cannot be deleted while users or default settings reference it.",
+        GatewayProblemCodes.Conflict =>
+            "The operation conflicts with an existing resource constraint.",
         _ => "The request was not authorized.",
     };
 
@@ -141,6 +153,10 @@ public static class GatewayProblemCodes
     public const string CsrfRejected = "csrf_rejected";
     public const string RecordingLimitReached = "recording_limit_reached";
     public const string RecordingConflict = "recording_conflict";
+    public const string GroupNotFound = "group_not_found";
+    public const string GroupNameTaken = "group_name_taken";
+    public const string GroupHasMembers = "group_has_members";
+    public const string Conflict = "conflict";
 }
 
 public sealed record GatewayProblemBody(

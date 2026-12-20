@@ -668,6 +668,323 @@ public sealed class AdminApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
     }
 
+    [Fact]
+    public async Task Groups_CrudAndDeleteConstraints_EnforcedByForeignKeys()
+    {
+        using var factory = CreateFactory(new FakeProvisioner());
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+
+        // Create group -> 201 Created.
+        using var createResponse = await adminClient.PostAsJsonAsync(
+            "/admin/api/groups",
+            new { name = "  Smith household  ", streamLimit = 2 });
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        using var createDoc = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
+        var groupId = createDoc.RootElement.GetProperty("id").GetString()!;
+        Assert.False(string.IsNullOrWhiteSpace(groupId));
+        Assert.Equal("Smith household", createDoc.RootElement.GetProperty("name").GetString());
+        Assert.Equal(2, createDoc.RootElement.GetProperty("streamLimit").GetInt32());
+        Assert.Equal(0, createDoc.RootElement.GetProperty("memberCount").GetInt32());
+        Assert.Equal(0, createDoc.RootElement.GetProperty("enabledMemberCount").GetInt32());
+        Assert.Equal($"/admin/api/groups/{groupId}", createResponse.Headers.Location?.ToString());
+
+        // Duplicate name (case-insensitive) -> 409 group_name_taken.
+        using var dupResponse = await adminClient.PostAsJsonAsync(
+            "/admin/api/groups",
+            new { name = "smith household", streamLimit = 3 });
+        Assert.Equal(HttpStatusCode.Conflict, dupResponse.StatusCode);
+        Assert.Equal(GatewayProblemCodes.GroupNameTaken, await ReadProblemCodeAsync(dupResponse));
+
+        // Update missing group -> 404 group_not_found.
+        using var updateMissing = await adminClient.PutAsJsonAsync(
+            "/admin/api/groups/does-not-exist",
+            new { name = "Other", streamLimit = 2 });
+        Assert.Equal(HttpStatusCode.NotFound, updateMissing.StatusCode);
+        Assert.Equal(GatewayProblemCodes.GroupNotFound, await ReadProblemCodeAsync(updateMissing));
+
+        // Assign user 42 to the group.
+        using var enableResponse = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 4, groupId });
+        Assert.Equal(HttpStatusCode.OK, enableResponse.StatusCode);
+
+        // Non-empty group delete -> 409 group_has_members.
+        using var deleteWithMember = await adminClient.DeleteAsync($"/admin/api/groups/{groupId}");
+        Assert.Equal(HttpStatusCode.Conflict, deleteWithMember.StatusCode);
+        Assert.Equal(GatewayProblemCodes.GroupHasMembers, await ReadProblemCodeAsync(deleteWithMember));
+
+        // Remove user from group, then set as default group in settings -> still 409 group_has_members.
+        using var clearGroup = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42/group",
+            new { groupId = (string?)null });
+        Assert.Equal(HttpStatusCode.OK, clearGroup.StatusCode);
+
+        using var setDefault = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new
+            {
+                autoEnable = false,
+                defaultStreamLimit = 1,
+                defaultBackendId = "main",
+                defaultGroupId = groupId,
+                autoEnableAfterSiloUserId = 0,
+            });
+        Assert.Equal(HttpStatusCode.OK, setDefault.StatusCode);
+
+        using var deleteDefaultGroup = await adminClient.DeleteAsync($"/admin/api/groups/{groupId}");
+        Assert.Equal(HttpStatusCode.Conflict, deleteDefaultGroup.StatusCode);
+        Assert.Equal(GatewayProblemCodes.GroupHasMembers, await ReadProblemCodeAsync(deleteDefaultGroup));
+
+        // Clear default group -> delete succeeds with 204.
+        using var clearDefault = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new
+            {
+                autoEnable = false,
+                defaultStreamLimit = 1,
+                defaultBackendId = "main",
+                defaultGroupId = (string?)null,
+                autoEnableAfterSiloUserId = 0,
+            });
+        Assert.Equal(HttpStatusCode.OK, clearDefault.StatusCode);
+
+        using var deleteEmpty = await adminClient.DeleteAsync($"/admin/api/groups/{groupId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteEmpty.StatusCode);
+
+        // Deleting again -> 404 group_not_found.
+        using var deleteAgain = await adminClient.DeleteAsync($"/admin/api/groups/{groupId}");
+        Assert.Equal(HttpStatusCode.NotFound, deleteAgain.StatusCode);
+        Assert.Equal(GatewayProblemCodes.GroupNotFound, await ReadProblemCodeAsync(deleteAgain));
+    }
+
+    [Fact]
+    public async Task PutUser_TriStateGroupId_AndEffectiveStreamLimit()
+    {
+        var provisioner = new FakeProvisioner();
+        using var factory = CreateFactory(provisioner);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+
+        using var createGroup = await adminClient.PostAsJsonAsync(
+            "/admin/api/groups",
+            new { name = "Household A", streamLimit = 2 });
+        Assert.Equal(HttpStatusCode.Created, createGroup.StatusCode);
+        using var groupDoc = JsonDocument.Parse(await createGroup.Content.ReadAsStringAsync());
+        var groupId = groupDoc.RootElement.GetProperty("id").GetString()!;
+
+        // Bad group on enable -> 400 group_not_found without provisioning user.
+        using var badGroup = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 4, groupId = "missing-group" });
+        Assert.Equal(HttpStatusCode.BadRequest, badGroup.StatusCode);
+        Assert.Equal(GatewayProblemCodes.GroupNotFound, await ReadProblemCodeAsync(badGroup));
+        Assert.Equal(0, provisioner.EnsureCalls);
+
+        // Enable + assign group atomically in one PUT.
+        using var enableWithGroup = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 4, groupId });
+        Assert.Equal(HttpStatusCode.OK, enableWithGroup.StatusCode);
+        Assert.Equal(1, provisioner.EnsureCalls);
+        using (var doc = JsonDocument.Parse(await enableWithGroup.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(groupId, doc.RootElement.GetProperty("groupId").GetString());
+            Assert.Equal("Household A", doc.RootElement.GetProperty("groupName").GetString());
+            Assert.Equal(2, doc.RootElement.GetProperty("groupStreamLimit").GetInt32());
+            Assert.Equal(2, doc.RootElement.GetProperty("effectiveStreamLimit").GetInt32());
+        }
+
+        // Absent groupId keeps existing group.
+        using var absentKeep = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 5 });
+        Assert.Equal(HttpStatusCode.OK, absentKeep.StatusCode);
+        using (var doc = JsonDocument.Parse(await absentKeep.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(groupId, doc.RootElement.GetProperty("groupId").GetString());
+            Assert.Equal(2, doc.RootElement.GetProperty("effectiveStreamLimit").GetInt32());
+        }
+
+        // GET /users exposes groupName, groupStreamLimit, and effectiveStreamLimit = min(user, group).
+        using var listResponse = await adminClient.GetAsync("/admin/api/users");
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+        using (var doc = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync()))
+        {
+            var user = doc.RootElement.GetProperty("users")[0];
+            Assert.Equal(groupId, user.GetProperty("groupId").GetString());
+            Assert.Equal("Household A", user.GetProperty("groupName").GetString());
+            Assert.Equal(2, user.GetProperty("groupStreamLimit").GetInt32());
+            Assert.Equal(2, user.GetProperty("effectiveStreamLimit").GetInt32());
+        }
+
+        // Explicit null groupId clears group without calling Dispatcharr (groupId-only metadata change).
+        var callsBeforeClear = provisioner.EnsureCalls;
+        using var clearNull = await adminClient.PutAsync(
+            "/admin/api/users/42",
+            new StringContent(
+                """{"username":"alice","enabled":true,"backendId":"main","streamLimit":5,"groupId":null}""",
+                Encoding.UTF8,
+                "application/json"));
+        Assert.Equal(HttpStatusCode.OK, clearNull.StatusCode);
+        Assert.Equal(callsBeforeClear, provisioner.EnsureCalls);
+        using (var doc = JsonDocument.Parse(await clearNull.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("groupId").ValueKind);
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("groupName").ValueKind);
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("groupStreamLimit").ValueKind);
+            Assert.Equal(5, doc.RootElement.GetProperty("effectiveStreamLimit").GetInt32());
+        }
+    }
+
+    [Fact]
+    public async Task PutUserGroup_DoesNotBumpEpochCallDispatcharrOrCancelStreams_AndHonorsIfMatch()
+    {
+        var provisioner = new FakeProvisioner();
+        using var factory = CreateFactory(provisioner);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+
+        // Missing user -> 404.
+        using var missingUser = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/999/group",
+            new { groupId = (string?)null });
+        Assert.Equal(HttpStatusCode.NotFound, missingUser.StatusCode);
+
+        using var createGroup = await adminClient.PostAsJsonAsync(
+            "/admin/api/groups",
+            new { name = "Pool", streamLimit = 3 });
+        Assert.Equal(HttpStatusCode.Created, createGroup.StatusCode);
+        using var groupDoc = JsonDocument.Parse(await createGroup.Content.ReadAsStringAsync());
+        var groupId = groupDoc.RootElement.GetProperty("id").GetString()!;
+
+        using var enableResponse = await adminClient.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 2 });
+        Assert.Equal(HttpStatusCode.OK, enableResponse.StatusCode);
+        var originalETag = enableResponse.Headers.ETag!.ToString();
+
+        var streams = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        var registration = streams.TryRegister("42", userStreamLimit: 2);
+        Assert.Equal(StreamRegistrationStatus.Registered, registration.Status);
+        await using var activeStream = registration.Registration!;
+
+        var ensureCallsBefore = provisioner.EnsureCalls;
+        var disableCallsBefore = provisioner.DisableCalls;
+
+        // Stale If-Match -> 412.
+        using var staleResponse = await SendPutWithIfMatchAsync(
+            adminClient,
+            "/admin/api/users/42/group",
+            new { groupId },
+            "\"2020-01-01T00:00:00.0000000+00:00\"");
+        Assert.Equal(HttpStatusCode.PreconditionFailed, staleResponse.StatusCode);
+        Assert.Equal(GatewayProblemCodes.PreconditionFailed, await ReadProblemCodeAsync(staleResponse));
+
+        // Matching If-Match with X-Grainwave-Actor -> 200 OK, no Dispatcharr call, no epoch bump, no stream cancel.
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/admin/api/users/42/group")
+        {
+            Content = JsonContent.Create(new { groupId }),
+        };
+        request.Headers.TryAddWithoutValidation("If-Match", originalETag);
+        request.Headers.TryAddWithoutValidation(AdminEndpoints.AdminActorHeaderName, "  plugin\u0007-admin  ");
+        using var setResponse = await adminClient.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, setResponse.StatusCode);
+        Assert.NotEqual(originalETag, setResponse.Headers.ETag?.ToString());
+
+        using var doc = JsonDocument.Parse(await setResponse.Content.ReadAsStringAsync());
+        Assert.Equal(groupId, doc.RootElement.GetProperty("groupId").GetString());
+        Assert.Equal(0, doc.RootElement.GetProperty("revocationEpoch").GetInt32());
+        Assert.Equal(2, doc.RootElement.GetProperty("effectiveStreamLimit").GetInt32());
+
+        Assert.Equal(ensureCallsBefore, provisioner.EnsureCalls);
+        Assert.Equal(disableCallsBefore, provisioner.DisableCalls);
+        Assert.Equal(1, streams.ActiveCountForUser("42"));
+        Assert.False(activeStream.IsCancellationRequested);
+
+        // Verify sanitized actor header was stored in audit row.
+        using var auditResponse = await adminClient.GetAsync("/admin/api/audit?limit=5");
+        Assert.Equal(HttpStatusCode.OK, auditResponse.StatusCode);
+        using var auditDoc = JsonDocument.Parse(await auditResponse.Content.ReadAsStringAsync());
+        var latest = auditDoc.RootElement.GetProperty("entries")[0];
+        Assert.Equal("user.group_set", latest.GetProperty("action").GetString());
+        Assert.Equal("plugin-admin", latest.GetProperty("reportedActor").GetString());
+    }
+
+    [Fact]
+    public async Task Settings_ValidationAndPersistence()
+    {
+        using var factory = CreateFactory(new FakeProvisioner());
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+
+        // Initial defaults.
+        using var getInitial = await adminClient.GetAsync("/admin/api/settings");
+        Assert.Equal(HttpStatusCode.OK, getInitial.StatusCode);
+        using (var doc = JsonDocument.Parse(await getInitial.Content.ReadAsStringAsync()))
+        {
+            Assert.False(doc.RootElement.GetProperty("autoEnable").GetBoolean());
+            Assert.Equal(1, doc.RootElement.GetProperty("defaultStreamLimit").GetInt32());
+            Assert.Equal(0, doc.RootElement.GetProperty("autoEnableAfterSiloUserId").GetInt64());
+        }
+
+        // Bad backend -> 400 unknown_backend.
+        using var badBackend = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new { autoEnable = false, defaultStreamLimit = 1, defaultBackendId = "nope", defaultGroupId = (string?)null, autoEnableAfterSiloUserId = 0 });
+        Assert.Equal(HttpStatusCode.BadRequest, badBackend.StatusCode);
+        Assert.Equal(GatewayProblemCodes.UnknownBackend, await ReadProblemCodeAsync(badBackend));
+
+        // autoEnable without backend -> 400 invalid_request.
+        using var autoEnableNoBackend = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new { autoEnable = true, defaultStreamLimit = 1, defaultBackendId = (string?)null, defaultGroupId = (string?)null, autoEnableAfterSiloUserId = 0 });
+        Assert.Equal(HttpStatusCode.BadRequest, autoEnableNoBackend.StatusCode);
+        Assert.Equal(GatewayProblemCodes.InvalidRequest, await ReadProblemCodeAsync(autoEnableNoBackend));
+
+        // Bad group -> 400 group_not_found.
+        using var badGroup = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new { autoEnable = false, defaultStreamLimit = 1, defaultBackendId = "main", defaultGroupId = "missing", autoEnableAfterSiloUserId = 0 });
+        Assert.Equal(HttpStatusCode.BadRequest, badGroup.StatusCode);
+        Assert.Equal(GatewayProblemCodes.GroupNotFound, await ReadProblemCodeAsync(badGroup));
+
+        // Limit out of range -> 400 invalid_request.
+        using var badLimitLow = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new { autoEnable = false, defaultStreamLimit = 0, defaultBackendId = "main", defaultGroupId = (string?)null, autoEnableAfterSiloUserId = 0 });
+        Assert.Equal(HttpStatusCode.BadRequest, badLimitLow.StatusCode);
+        Assert.Equal(GatewayProblemCodes.InvalidRequest, await ReadProblemCodeAsync(badLimitLow));
+
+        using var badLimitHigh = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new { autoEnable = false, defaultStreamLimit = 65, defaultBackendId = "main", defaultGroupId = (string?)null, autoEnableAfterSiloUserId = 0 });
+        Assert.Equal(HttpStatusCode.BadRequest, badLimitHigh.StatusCode);
+        Assert.Equal(GatewayProblemCodes.InvalidRequest, await ReadProblemCodeAsync(badLimitHigh));
+
+        // Negative cutoff -> 400 invalid_request.
+        using var badCutoff = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new { autoEnable = false, defaultStreamLimit = 1, defaultBackendId = "main", defaultGroupId = (string?)null, autoEnableAfterSiloUserId = -1 });
+        Assert.Equal(HttpStatusCode.BadRequest, badCutoff.StatusCode);
+        Assert.Equal(GatewayProblemCodes.InvalidRequest, await ReadProblemCodeAsync(badCutoff));
+
+        // Valid save round-trips with updatedAt.
+        using var createGroup = await adminClient.PostAsJsonAsync(
+            "/admin/api/groups",
+            new { name = "Default Pool", streamLimit = 4 });
+        using var groupDoc = JsonDocument.Parse(await createGroup.Content.ReadAsStringAsync());
+        var groupId = groupDoc.RootElement.GetProperty("id").GetString()!;
+
+        using var saveOk = await adminClient.PutAsJsonAsync(
+            "/admin/api/settings",
+            new { autoEnable = true, defaultStreamLimit = 2, defaultBackendId = "main", defaultGroupId = groupId, autoEnableAfterSiloUserId = 10 });
+        Assert.Equal(HttpStatusCode.OK, saveOk.StatusCode);
+        using var savedDoc = JsonDocument.Parse(await saveOk.Content.ReadAsStringAsync());
+        Assert.True(savedDoc.RootElement.GetProperty("autoEnable").GetBoolean());
+        Assert.Equal(2, savedDoc.RootElement.GetProperty("defaultStreamLimit").GetInt32());
+        Assert.Equal("main", savedDoc.RootElement.GetProperty("defaultBackendId").GetString());
+        Assert.Equal(groupId, savedDoc.RootElement.GetProperty("defaultGroupId").GetString());
+        Assert.Equal(10, savedDoc.RootElement.GetProperty("autoEnableAfterSiloUserId").GetInt64());
+        Assert.False(string.IsNullOrWhiteSpace(savedDoc.RootElement.GetProperty("updatedAt").GetString()));
+    }
+
     private WebApplicationFactory<Program> CreateFactory(
         IDispatcharrProvisioner provisioner,
         Func<IGatewayStore, IGatewayStore>? wrapStore = null)
@@ -872,6 +1189,15 @@ public sealed class AdminApiTests : IDisposable
         }
         public Task ClearPendingAuthRevocationAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.ClearPendingAuthRevocationAsync(siloUserId, cancellationToken);
         public Task RecordAuditAsync(string actor, string action, string target, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, cancellationToken);
+        public Task RecordAuditAsync(string actor, string action, string target, string? reportedActor, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, reportedActor, cancellationToken);
         public Task<IReadOnlyList<AuditEntry>> ListAuditAsync(int limit = 100, CancellationToken cancellationToken = default) => inner.ListAuditAsync(limit, cancellationToken);
+        public Task<StoredUserSummary?> SetUserGroupAsync(SetUserGroupCommand command, CancellationToken cancellationToken = default) => inner.SetUserGroupAsync(command, cancellationToken);
+        public Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(CancellationToken cancellationToken = default) => inner.ListGroupsAsync(cancellationToken);
+        public Task<StreamGroupSummary?> FindGroupAsync(string groupId, CancellationToken cancellationToken = default) => inner.FindGroupAsync(groupId, cancellationToken);
+        public Task<StreamGroupSummary> CreateGroupAsync(CreateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.CreateGroupAsync(command, cancellationToken);
+        public Task<StreamGroupSummary?> UpdateGroupAsync(UpdateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.UpdateGroupAsync(command, cancellationToken);
+        public Task<bool> DeleteGroupAsync(string groupId, string actor, string? reportedActor = null, CancellationToken cancellationToken = default) => inner.DeleteGroupAsync(groupId, actor, reportedActor, cancellationToken);
+        public Task<GatewaySettings> GetSettingsAsync(CancellationToken cancellationToken = default) => inner.GetSettingsAsync(cancellationToken);
+        public Task<GatewaySettings> UpdateSettingsAsync(UpdateGatewaySettingsCommand command, CancellationToken cancellationToken = default) => inner.UpdateSettingsAsync(command, cancellationToken);
     }
 }

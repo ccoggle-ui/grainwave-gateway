@@ -56,6 +56,8 @@ public sealed class SqliteStoreTests : IDisposable
                      "audit",
                      "pending_backend_revocations",
                      "pending_auth_revocations",
+                     "stream_groups",
+                     "gateway_settings",
                  })
         {
             Assert.Contains(expected, tables);
@@ -79,6 +81,7 @@ public sealed class SqliteStoreTests : IDisposable
                      "revocation_epoch",
                      "created_at",
                      "updated_at",
+                     "group_id",
                  })
         {
             Assert.Contains(expectedColumn, userColumns);
@@ -110,6 +113,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "002_pending_backend_revocations.sql",
                 "003_pending_backend_revocations_nullable_id.sql",
                 "004_pending_auth_revocations.sql",
+                "005_stream_groups.sql",
             ],
             migrationIds);
     }
@@ -180,6 +184,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "002_pending_backend_revocations.sql",
                 "003_pending_backend_revocations_nullable_id.sql",
                 "004_pending_auth_revocations.sql",
+                "005_stream_groups.sql",
             ],
             migrationIds);
     }
@@ -246,6 +251,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "002_pending_backend_revocations.sql",
                 "003_pending_backend_revocations_nullable_id.sql",
                 "004_pending_auth_revocations.sql",
+                "005_stream_groups.sql",
             ],
             migrationIds);
     }
@@ -529,6 +535,98 @@ public sealed class SqliteStoreTests : IDisposable
         Assert.Equal(2, audit.Count);
         Assert.Equal("user.disable", audit[0].Action);
         Assert.Equal("user.enable", audit[1].Action);
+    }
+
+    [Fact]
+    public async Task Migrations_UpgradeExistingV4DatabasePreservesUsersWithNullGroupIdAndSeedsSettings()
+    {
+        var dbPath = Path.Combine(_tempDir, "upgrade-v4.db");
+        var keyPath = Path.Combine(_tempDir, "upgrade-v4.key");
+        using var protector = CreateProtector(keyPath);
+
+        await using (var seedConn = new SqliteConnection($"Data Source={dbPath}"))
+        {
+            await seedConn.OpenAsync();
+            await seedConn.ExecuteAsync(
+                """
+                CREATE TABLE schema_migrations (
+                    id         TEXT PRIMARY KEY,
+                    applied_at TEXT NOT NULL
+                );
+                """);
+            foreach (var id in new[]
+                     {
+                         "001_initial.sql",
+                         "002_pending_backend_revocations.sql",
+                         "003_pending_backend_revocations_nullable_id.sql",
+                         "004_pending_auth_revocations.sql",
+                     })
+            {
+                await seedConn.ExecuteAsync(ReadEmbeddedMigrationSql(id));
+                await seedConn.ExecuteAsync(
+                    "INSERT INTO schema_migrations (id, applied_at) VALUES (@Id, '2026-12-01T00:00:00Z');",
+                    new { Id = id });
+            }
+
+            await seedConn.ExecuteAsync(
+                """
+                INSERT INTO users (
+                    silo_user_id, username, enabled, backend_id, dispatcharr_user_id,
+                    dispatcharr_username, api_key_enc, xc_password_enc, stream_limit,
+                    revocation_epoch, created_at, updated_at)
+                VALUES (
+                    '42', 'alice', 1, 'main', 501,
+                    'grainwave_42', @ApiEnc, @XcEnc, 3,
+                    2, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');
+                """,
+                new
+                {
+                    ApiEnc = protector.Protect("legacy-api-key", "42:api_key"),
+                    XcEnc = protector.Protect("legacy-xc-pass", "42:xc_password"),
+                });
+        }
+
+        using var store = new SqliteStore(dbPath, protector, TimeProvider.System);
+        await store.InitializeAsync();
+        await store.InitializeAsync();
+
+        var summary = await store.FindUserAsync("42");
+        Assert.NotNull(summary);
+        Assert.True(summary.Enabled);
+        Assert.Equal(3, summary.StreamLimit);
+        Assert.Null(summary.GroupId);
+        Assert.Null(summary.GroupName);
+        Assert.Null(summary.GroupLimit);
+
+        var liveUser = await store.FindAsync("42");
+        Assert.NotNull(liveUser);
+        Assert.Null(liveUser.GroupId);
+        Assert.Null(liveUser.GroupLimit);
+
+        var settings = await store.GetSettingsAsync();
+        Assert.False(settings.AutoEnable);
+        Assert.Equal(1, settings.DefaultStreamLimit);
+        Assert.Null(settings.DefaultBackendId);
+        Assert.Null(settings.DefaultGroupId);
+        Assert.Equal(0, settings.AutoEnableAfterSiloUserId);
+        Assert.False(string.IsNullOrWhiteSpace(settings.UpdatedAt));
+
+        // Assigning a group populates GroupId and GroupLimit on both LiveTvUser and StoredUserSummary.
+        var group = await store.CreateGroupAsync(new CreateStreamGroupCommand("Smith household", 2, "root"));
+        var updated = await store.SetUserGroupAsync(new SetUserGroupCommand("42", group.Id, "root", ReportedActor: "alice-admin"));
+        Assert.NotNull(updated);
+        Assert.Equal(group.Id, updated.GroupId);
+        Assert.Equal("Smith household", updated.GroupName);
+        Assert.Equal(2, updated.GroupLimit);
+
+        var liveWithGroup = await store.FindAsync("42");
+        Assert.NotNull(liveWithGroup);
+        Assert.Equal(group.Id, liveWithGroup.GroupId);
+        Assert.Equal(2, liveWithGroup.GroupLimit);
+
+        var audit = await store.ListAuditAsync(5);
+        Assert.Equal("user.group_set", audit[0].Action);
+        Assert.Equal("alice-admin", audit[0].ReportedActor);
     }
 
     public void Dispose()
