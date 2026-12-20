@@ -44,3 +44,14 @@ Verified against `Dispatcharr/Dispatcharr` tag `v0.34.1`:
 ### Series / Recurring Rules (Not Exposed)
 
 - Dispatcharr's `recurring-rules/` and `series-rules/` endpoints are admin-only and are **not** exposed to users by the gateway.
+
+## Playback Counting & Segment Caps
+
+- **Stream slots**: Completed recording file transfers (`/rec/{token}`) and in-progress DVR HLS sessions (`/rec/{token}/index.m3u8`) each hold one stream slot, counted against the user limit, optional group limit, and `GRAINWAVE_MAX_STREAMS` (in that order).
+- **Idle release**: A DVR HLS session holds one slot per session token until it goes about 45 seconds without a playlist or segment request (`RecordingRelay.HlsIdleSeconds`, matching `HlsRelay.IdleSeconds = 45`, swept every 10 seconds), expires, or is cancelled.
+- **Redirects stay counted**: When Dispatcharr responds to `/hls/index.m3u8` with a `302` to `/file/`, the relay checks that the target stays on the same backend origin and recording path and follows it server-side. The first request to observe the transition claims and detaches the HLS session's slot so the idle sweeper cannot drop it mid-download and frees it immediately when the transfer ends; concurrent requests on the same token acquire their own slot. A `302` from `/file/` to `/hls/index.m3u8` adopts the active slot into the DVR HLS session table.
+- **Segment caps**: Short-lived DVR HLS segment fetches (`/rec/{token}/seg/{segment}`) do not take extra stream slots. They use separate concurrent-segment caps while reusing `StreamRegistration` for revocation and cancellation:
+  - Per user: `max(4, streamLimit * 4)`
+  - Per group (when grouped): `max(4, groupLimit * 4)`
+  - Global: `max(16, GRAINWAVE_MAX_STREAMS * 4)`
+- **Capture stays uncounted**: Background recordings captured by Dispatcharr are intentionally excluded from stream and group limits; only client playback consumes slots.

@@ -142,7 +142,7 @@ ports:
   - "127.0.0.1:8997:8997"
 ```
 
-The container listens on all interfaces, and the host ports decide what is reachable. Keep the admin port published on `127.0.0.1` unless you have a reason to change it.
+The container listens on all interfaces, and the host ports decide what is reachable. Keep the admin port published on `127.0.0.1` unless you only expose it on a private Docker network (for example, to the Silo container for the Grainwave Live TV plugin; see [Keep these ports off the internet and off the LAN](#keep-these-ports-off-the-internet-and-off-the-lan)). The example file `compose.example.yaml` stays conservative and publishes `127.0.0.1:8997:8997` for host-only access; drop that host port mapping if you switch to a private Docker network.
 
 ## Per-user provisioning
 
@@ -184,7 +184,9 @@ Set your proxy to bypass its cache for `/livetv/*`, so live and recorded respons
 - **9191**, Dispatcharr's API. Only the gateway needs to reach it.
 - **9195**, Teamarr's API.
 
-Never publish any of these to a public address or a VPN address. The admin page is for trusted operators on the Docker host.
+Never publish any of these to a public address, the LAN, or a VPN address. The admin page is for trusted operators on the Docker host.
+
+If you run the Silo plugin "Grainwave Live TV" (repo `silo-plugin-grainwave`), connect the gateway and Silo containers on a private Docker network so the plugin can reach `http://grainwave-gateway:8997` without publishing port 8997 on the host or LAN. Give the plugin a dedicated Silo admin API key rather than reusing a personal token.
 
 ### Cloudflare and video
 
@@ -208,7 +210,7 @@ Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
 | `GET /healthz` | Health check. |
 | `GET /api/v1/info` | Version, feature list and advertised URLs. Public. |
 | `GET /source` | Redirect to the source URL. |
-| `GET /api/v1/me` | The caller's gateway status and stream limit. |
+| `GET /api/v1/me` | The caller's gateway status, effective `streamLimit` (`min(user, group)` when grouped), and fixed `groupStreamLimit` cap (or `null`). |
 | `GET /api/v1/channels`, `/guide`, `/now`, `/search` | Channels, guide window, current programmes, search. |
 | `POST /api/v1/streams/{channelId}`, `GET /stream/{token}.ts` | Issue a signed stream URL, then relay the stream. `?variant=p720_60` asks for a transcoded version (the response says which variant it carries, `source` when none is available). Advertised as the `stream_variants` feature. |
 | `POST /api/v1/streams/{channelId}?format=hls`, `GET /hls/{token}/index.m3u8`, `GET /hls/{token}/{n}.ts` | An HLS session for a device that cannot play progressive MPEG-TS, such as a Google Cast receiver. The token lasts 8 hours, sessions hold one stream slot until 45 seconds without a request, and responses carry `Access-Control-Allow-Origin: *`. Advertised as `stream_hls`. |
@@ -217,16 +219,71 @@ Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
 | `/api/v1/me/favorites`, `channel-order`, `follows`, `reminders` | Per-user sync. |
 | `/api/v1/recordings`, `GET /rec/{token}` | Recording list, scheduling, deletion, playback and relay. |
 
-Admin listener (`GRAINWAVE_ADMIN_URLS`):
+Admin listener (`GRAINWAVE_ADMIN_URLS`; all `/admin/api/*` requests require a Silo admin token and `X-Grainwave-Admin: 1`, plus a matching `Origin` if sent):
 
 | Path | Purpose |
 |---|---|
 | `GET /admin` | The admin page. |
-| `GET /admin/api/users`, `PUT /admin/api/users/{siloUserId}` | List users, enable or disable them, set backend and stream limit. |
+| `GET /admin/api/users` | List users with group and effective-limit fields. Sets a collection `ETag` covering user timestamps and group assignments. |
+| `PUT /admin/api/users/{siloUserId}` | Enable or disable a user, set backend, username, stream limit, and optionally group. Supports `If-Match` and tri-state `groupId`. |
+| `PUT /admin/api/users/{siloUserId}/group` | Assign or clear a user's stream group (`groupId` is required: string id to assign, or `null` to clear). Supports `If-Match`. Returns `404` if the user does not exist. |
+| `GET /admin/api/groups`, `POST /admin/api/groups` | List stream groups or create one (`name`, `streamLimit` 1–64). Returns `409` (`group_name_taken`) on duplicate names (case-insensitive). |
+| `PUT /admin/api/groups/{groupId}`, `DELETE /admin/api/groups/{groupId}` | Update or delete a stream group. `DELETE` returns `409` (`group_has_members`) while users or `defaultGroupId` reference it. |
+| `GET /admin/api/settings`, `PUT /admin/api/settings` | Read or update gateway auto-enable settings. |
 | `GET /admin/api/backends` | Backend status: catalog and guide age, stale flags, parse errors. |
-| `GET /admin/api/audit` | Recent admin actions. |
+| `GET /admin/api/audit` | Recent admin actions (including optional `reportedActor`). |
+
+Admin API notes:
+
+- **`GET /admin/api/users` fields**: In addition to `siloUserId`, `username`, `enabled`, `backendId`, `dispatcharrUserId`, `dispatcharrUsername`, `hasCredentials`, `streamLimit`, `revocationEpoch`, `createdAt`, and `updatedAt`, each user returns `syncPending` (always `false` on `GET`), `groupId`, `groupName`, `groupStreamLimit`, and `effectiveStreamLimit` (`min(streamLimit, groupStreamLimit)` when grouped, otherwise `streamLimit`).
+- **`If-Match` on user writes**: `PUT /admin/api/users/{siloUserId}` and `PUT /admin/api/users/{siloUserId}/group` accept `If-Match` using the user row's `updatedAt` value (returned in the `ETag` response header on `PUT`). Comparison is strong (weak ETags never match). A stale tag—or supplying `If-Match` for a user row that does not exist—returns `412` (`precondition_failed`). Omitting `If-Match` skips the check.
+- **Tri-state `groupId` on `PUT /admin/api/users/{siloUserId}`**: Omit `groupId` to leave the group unchanged, pass `null` to clear it, or pass a group id string to assign it (`400` `group_not_found` if it does not exist). The group change commits in the same transaction as the user update.
+- **Non-disruptive metadata edits**: On an already-enabled user with valid credentials, a `PUT` that only changes `streamLimit`, `username`, or `groupId` does not write pending revocations, cancel active streams, fail the user closed, or rotate Dispatcharr credentials. Group-only edits do not call Dispatcharr. If Dispatcharr metadata sync fails during a `streamLimit` or `username` edit, the gateway keeps the local row update and returns `syncPending: true`.
+- **`X-Grainwave-Actor` header**: Admin callers (such as the Silo plugin) may pass this optional header to record the acting user or system label. The gateway strips control characters, trims it to 128 characters, and stores it in `audit.reported_actor`. It is informational only and is never used for authentication or authorization.
 
 Stream and recording URLs carry a signed token instead of a bearer token. Tokens expire after five minutes.
+
+## Stream limits
+
+`ActiveStreamRegistry` checks and registers every live stream (TS and HLS) and recording playback session under one lock in this order, so the most specific failing limit sets the `429` JSON `reason`:
+
+1. Per-user limit (`streamLimit`) → `user_limit_reached`
+2. Per-group limit (when the user belongs to a group) → `group_limit_reached`
+3. Gateway total (`GRAINWAVE_MAX_STREAMS`, default `6`) → `global_limit_reached`
+4. Transcode cap (`GRAINWAVE_MAX_TRANSCODES`, default `2`, transcoded variants only) → `transcode_limit_reached`
+
+TS, HLS, and DVR playback routes recheck group membership and limits after registering (up to 3 attempts) to avoid races with concurrent admin edits. A stream released later frees the count for the group it was admitted under.
+
+On `GET /api/v1/me`, `streamLimit` reports `min(user.streamLimit, groupStreamLimit)` when the user is in a group (otherwise `user.streamLimit`). `groupStreamLimit` is the group's fixed cap (or `null` when ungrouped), not the number of free slots currently available.
+
+DVR HLS segment limits and redirect handling are documented in [src/Grainwave.LiveGateway/Dvr/README.md](src/Grainwave.LiveGateway/Dvr/README.md).
+
+## Auto-enable
+
+Auto-enable provisions new Silo users on their first Live TV request when no gateway row exists yet. Configure it through `GET/PUT /admin/api/settings`:
+
+| Field | Default | Notes |
+|---|---|---|
+| `autoEnable` | `false` | Turns automatic provisioning on or off. |
+| `defaultStreamLimit` | `1` | Per-user stream limit (`1`–`64`) for newly provisioned users. |
+| `defaultBackendId` | `null` | Backend id to assign. Required when `autoEnable` is `true` and must match a configured backend. |
+| `defaultGroupId` | `null` | Optional stream group id to assign. Must exist when set. |
+| `autoEnableAfterSiloUserId` | `0` | Cutoff id (`>= 0`). Only numeric Silo user ids strictly greater than this value qualify. |
+
+Cutoff and row rules:
+
+- Auto-enable runs inside the `LiveTvUser` authorization policy only when the Silo user id parses as a non-negative integer strictly greater than `autoEnableAfterSiloUserId` and no row exists in the gateway store.
+- Existing rows—including disabled ones—are never modified or re-enabled.
+- Provisioning runs under the per-user admin lock and records an audit row with action `user.auto_enable` and actor `system`.
+- Settings are cached for 30 seconds (cleared immediately by `PUT /admin/api/settings`). Below-cutoff or non-numeric ids are negatively cached for 5 minutes (up to 4,096 entries).
+- If Dispatcharr is unreachable or provisioning is not configured during auto-enable, the request returns `503` with code `backend_unavailable`. (If `defaultBackendId` is missing or no longer configured, auto-enable is skipped and the request returns `403` `livetv_not_enabled`.)
+
+## Known limits
+
+- Background recordings captured by Dispatcharr do not count toward stream or group limits; only client playback (live channels and recording playback) consumes slots.
+- Two family members watching the same channel use two stream slots (and two group slots if they share a group).
+- All stream, group, and DVR segment limits are tracked in memory per gateway process. One gateway instance is deployed; limits are not shared across multiple processes.
+- `groupStreamLimit` on `/api/v1/me` (and `GET /admin/api/users`) is a fixed cap, not live remaining availability.
 
 ## Recordings
 
