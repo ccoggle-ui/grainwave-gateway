@@ -3771,7 +3771,16 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         public Task RecordPendingAuthRevocationAsync(string siloUserId, string reason, CancellationToken cancellationToken = default) => inner.RecordPendingAuthRevocationAsync(siloUserId, reason, cancellationToken);
         public Task ClearPendingAuthRevocationAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.ClearPendingAuthRevocationAsync(siloUserId, cancellationToken);
         public Task RecordAuditAsync(string actor, string action, string target, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, cancellationToken);
+        public Task RecordAuditAsync(string actor, string action, string target, string? reportedActor, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, reportedActor, cancellationToken);
         public Task<IReadOnlyList<AuditEntry>> ListAuditAsync(int limit = 100, CancellationToken cancellationToken = default) => inner.ListAuditAsync(limit, cancellationToken);
+        public Task<StoredUserSummary?> SetUserGroupAsync(SetUserGroupCommand command, CancellationToken cancellationToken = default) => inner.SetUserGroupAsync(command, cancellationToken);
+        public Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(CancellationToken cancellationToken = default) => inner.ListGroupsAsync(cancellationToken);
+        public Task<StreamGroupSummary?> FindGroupAsync(string groupId, CancellationToken cancellationToken = default) => inner.FindGroupAsync(groupId, cancellationToken);
+        public Task<StreamGroupSummary> CreateGroupAsync(CreateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.CreateGroupAsync(command, cancellationToken);
+        public Task<StreamGroupSummary?> UpdateGroupAsync(UpdateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.UpdateGroupAsync(command, cancellationToken);
+        public Task<bool> DeleteGroupAsync(string groupId, string actor, string? reportedActor = null, CancellationToken cancellationToken = default) => inner.DeleteGroupAsync(groupId, actor, reportedActor, cancellationToken);
+        public Task<GatewaySettings> GetSettingsAsync(CancellationToken cancellationToken = default) => inner.GetSettingsAsync(cancellationToken);
+        public Task<GatewaySettings> UpdateSettingsAsync(UpdateGatewaySettingsCommand command, CancellationToken cancellationToken = default) => inner.UpdateSettingsAsync(command, cancellationToken);
     }
 
     private sealed class FaultInjectingStoreDecorator(
@@ -3803,6 +3812,15 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         public Task RecordPendingAuthRevocationAsync(string siloUserId, string reason, CancellationToken cancellationToken = default) => inner.RecordPendingAuthRevocationAsync(siloUserId, reason, cancellationToken);
         public Task ClearPendingAuthRevocationAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.ClearPendingAuthRevocationAsync(siloUserId, cancellationToken);
         public Task RecordAuditAsync(string actor, string action, string target, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, cancellationToken);
+        public Task RecordAuditAsync(string actor, string action, string target, string? reportedActor, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, reportedActor, cancellationToken);
         public Task<IReadOnlyList<AuditEntry>> ListAuditAsync(int limit = 100, CancellationToken cancellationToken = default) => inner.ListAuditAsync(limit, cancellationToken);
+        public Task<StoredUserSummary?> SetUserGroupAsync(SetUserGroupCommand command, CancellationToken cancellationToken = default) => inner.SetUserGroupAsync(command, cancellationToken);
+        public Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(CancellationToken cancellationToken = default) => inner.ListGroupsAsync(cancellationToken);
+        public Task<StreamGroupSummary?> FindGroupAsync(string groupId, CancellationToken cancellationToken = default) => inner.FindGroupAsync(groupId, cancellationToken);
+        public Task<StreamGroupSummary> CreateGroupAsync(CreateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.CreateGroupAsync(command, cancellationToken);
+        public Task<StreamGroupSummary?> UpdateGroupAsync(UpdateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.UpdateGroupAsync(command, cancellationToken);
+        public Task<bool> DeleteGroupAsync(string groupId, string actor, string? reportedActor = null, CancellationToken cancellationToken = default) => inner.DeleteGroupAsync(groupId, actor, reportedActor, cancellationToken);
+        public Task<GatewaySettings> GetSettingsAsync(CancellationToken cancellationToken = default) => inner.GetSettingsAsync(cancellationToken);
+        public Task<GatewaySettings> UpdateSettingsAsync(UpdateGatewaySettingsCommand command, CancellationToken cancellationToken = default) => inner.UpdateSettingsAsync(command, cancellationToken);
     }
 }

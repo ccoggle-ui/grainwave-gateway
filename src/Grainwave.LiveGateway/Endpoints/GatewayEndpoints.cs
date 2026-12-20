@@ -926,45 +926,73 @@ public static class GatewayEndpoints
                 SiloAuthFailureCodes.InvalidCredential);
         }
 
-        var registrationResult = activeStreams.TryRegister(
-            account!.SiloUserId,
-            account.StreamLimit,
-            dispatcharrRecordingId: null,
-            isTranscode: StreamVariants.IsTranscoded(claims.Variant));
-        if (registrationResult.Status != StreamRegistrationStatus.Registered
-            || registrationResult.Registration is null)
-        {
-            var reason = registrationResult.Status switch
-            {
-                StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
-                StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
-                _ => StreamRelayError.GlobalLimitReached,
-            };
-            await StreamRelay.WriteJsonAsync(
-                context,
-                StatusCodes.Status429TooManyRequests,
-                new StreamRelayError(reason));
-            return Results.Empty;
-        }
+        var currentAccount = account!;
+        var lastChangeWasGroup = false;
+        const int MaxRegistrationAttempts = 3;
 
-        await using (registrationResult.Registration)
+        for (var attempt = 0; attempt < MaxRegistrationAttempts; attempt++)
         {
-            // Post-registration validation closes the race between account read and
-            // TryRegister: if an admin disabled/switched/held the user before registration
-            // entered the registry, this read observes the committed state; if after,
-            // CancelUser already cancelled or will cancel this registration.
-            var confirmedAccount = await accounts.FindAsync(claims.SiloUserId, cancellationToken);
-            if (!IsAccountAuthorizedForToken(confirmedAccount, claims)
-                || registrationResult.Registration.IsCancellationRequested)
+            var registrationResult = activeStreams.TryRegister(
+                currentAccount.SiloUserId,
+                currentAccount.StreamLimit,
+                dispatcharrRecordingId: null,
+                isTranscode: StreamVariants.IsTranscoded(claims.Variant),
+                groupId: currentAccount.GroupId,
+                groupStreamLimit: currentAccount.GroupLimit);
+            if (registrationResult.Status != StreamRegistrationStatus.Registered
+                || registrationResult.Registration is null)
             {
-                return GatewayProblem.Result(
-                    StatusCodes.Status401Unauthorized,
-                    SiloAuthFailureCodes.InvalidCredential);
+                var reason = registrationResult.Status switch
+                {
+                    StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
+                    StreamRegistrationStatus.GroupLimitReached => StreamRelayError.GroupLimitReached,
+                    StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
+                    _ => StreamRelayError.GlobalLimitReached,
+                };
+                await StreamRelay.WriteJsonAsync(
+                    context,
+                    StatusCodes.Status429TooManyRequests,
+                    new StreamRelayError(reason));
+                return Results.Empty;
             }
 
-            await relay.RelayAsync(context, claims, confirmedAccount!, registrationResult.Registration);
-            return Results.Empty;
+            await using (registrationResult.Registration)
+            {
+                // Post-registration validation closes the race between account read and
+                // TryRegister: if an admin disabled/switched/held the user or changed their
+                // group membership/limits before registration entered the registry, this read
+                // observes the committed state; if after, CancelUser already cancelled or will
+                // cancel this registration.
+                var confirmedAccount = await accounts.FindAsync(claims.SiloUserId, cancellationToken);
+                if (!IsAccountAuthorizedForToken(confirmedAccount, claims)
+                    || registrationResult.Registration.IsCancellationRequested)
+                {
+                    return GatewayProblem.Result(
+                        StatusCodes.Status401Unauthorized,
+                        SiloAuthFailureCodes.InvalidCredential);
+                }
+
+                if (HasSameEnforcementLimits(currentAccount, confirmedAccount!))
+                {
+                    await relay.RelayAsync(context, claims, confirmedAccount!, registrationResult.Registration);
+                    return Results.Empty;
+                }
+
+                // Group membership or stream limits changed concurrently before TryRegister
+                // entered the registry: release this slot and retry under the committed limits.
+                lastChangeWasGroup = !string.Equals(currentAccount.GroupId, confirmedAccount!.GroupId, StringComparison.Ordinal)
+                    || currentAccount.GroupLimit != confirmedAccount.GroupLimit;
+                currentAccount = confirmedAccount;
+            }
         }
+
+        await StreamRelay.WriteJsonAsync(
+            context,
+            StatusCodes.Status429TooManyRequests,
+            new StreamRelayError(lastChangeWasGroup
+                ? StreamRelayError.GroupLimitReached
+                : StreamRelayError.UserLimitReached));
+        return Results.Empty;
     }
 
     private static async Task<IResult> RelayHlsPlaylistAsync(
@@ -1034,6 +1062,11 @@ public static class GatewayEndpoints
         && account.Enabled
         && string.Equals(account.BackendId, claims.BackendId, StringComparison.Ordinal)
         && account.RevocationEpoch == claims.RevocationEpoch;
+
+    private static bool HasSameEnforcementLimits(StreamAccount initial, StreamAccount confirmed) =>
+        string.Equals(initial.GroupId, confirmed.GroupId, StringComparison.Ordinal)
+        && initial.GroupLimit == confirmed.GroupLimit
+        && initial.StreamLimit == confirmed.StreamLimit;
 
     private static async Task<IResult> GetLogoAsync(
         string backendId,
@@ -1151,8 +1184,19 @@ public static class GatewayEndpoints
         return Me(user);
     }
 
-    private static IResult Me(LiveTvUser user) =>
-        Results.Ok(new MeResponse(user.Enabled, user.BackendId, user.StreamLimit, GatewayFeatures.All));
+    private static IResult Me(LiveTvUser user)
+    {
+        var groupStreamLimit = user.GroupId is not null ? user.GroupLimit : null;
+        var effectiveStreamLimit = groupStreamLimit is int groupLimit
+            ? Math.Min(user.StreamLimit, groupLimit)
+            : user.StreamLimit;
+        return Results.Ok(new MeResponse(
+            user.Enabled,
+            user.BackendId,
+            effectiveStreamLimit,
+            GatewayFeatures.All,
+            groupStreamLimit));
+    }
 }
 
 public sealed record HealthResponse(string Status, int GuideParseErrors = 0);
@@ -1168,7 +1212,8 @@ public sealed record MeResponse(
     bool Enabled,
     string BackendId,
     int StreamLimit,
-    IReadOnlyList<string> Features);
+    IReadOnlyList<string> Features,
+    int? GroupStreamLimit = null);
 
 public sealed record SearchProgrammeHitDto(
     int ChannelId,

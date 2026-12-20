@@ -31,6 +31,7 @@ public static class GatewayStorageServiceCollectionExtensions
         services.TryAddSingleton<IBackendStatusTracker, BackendStatusTracker>();
         services.TryAddSingleton<IDispatcharrProvisioner, UnconfiguredDispatcharrProvisioner>();
         services.TryAddSingleton<UserAdminLockProvider>();
+        services.Replace(ServiceDescriptor.Singleton<IAutoEnableService, AutoEnableService>());
 
         return services;
     }

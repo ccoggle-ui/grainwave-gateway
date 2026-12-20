@@ -10,7 +10,9 @@ public sealed record LiveTvUser(
     string Username,
     bool Enabled,
     string BackendId,
-    int StreamLimit);
+    int StreamLimit,
+    string? GroupId = null,
+    int? GroupLimit = null);
 
 /// <summary>
 /// Lookup for the Live TV allowlist. Implemented by the SQLite store in task 13; this

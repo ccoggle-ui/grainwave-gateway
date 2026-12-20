@@ -14,7 +14,10 @@ public sealed record StoredUserSummary(
     int StreamLimit,
     int RevocationEpoch,
     string CreatedAt,
-    string UpdatedAt);
+    string UpdatedAt,
+    string? GroupId = null,
+    string? GroupName = null,
+    int? GroupLimit = null);
 
 public sealed record StoredUserSecrets(
     string SiloUserId,
@@ -32,7 +35,14 @@ public sealed record UpsertEnabledUserCommand(
     string DispatcharrUsername,
     string? ApiKey,
     string? XcPassword,
-    string Actor);
+    string Actor,
+    IfMatchCondition? IfMatch = null,
+    bool MetadataOnly = false,
+    bool UpdateGroupId = false,
+    string? GroupId = null,
+    string? ReportedActor = null,
+    string? AuditAction = null,
+    bool InsertOnly = false);
 
 public sealed record DisableUserCommand(
     string SiloUserId,
@@ -40,7 +50,57 @@ public sealed record DisableUserCommand(
     string? BackendId,
     int? StreamLimit,
     string Actor,
-    bool SkipPendingRevocation = false);
+    bool SkipPendingRevocation = false,
+    IfMatchCondition? IfMatch = null,
+    bool UpdateGroupId = false,
+    string? GroupId = null,
+    string? ReportedActor = null);
+
+public sealed record SetUserGroupCommand(
+    string SiloUserId,
+    string? GroupId,
+    string Actor,
+    IfMatchCondition? IfMatch = null,
+    string? ReportedActor = null);
+
+public sealed record StreamGroupSummary(
+    string Id,
+    string Name,
+    int StreamLimit,
+    int MemberCount,
+    int EnabledMemberCount,
+    string CreatedAt,
+    string UpdatedAt);
+
+public sealed record CreateStreamGroupCommand(
+    string Name,
+    int StreamLimit,
+    string Actor,
+    string? ReportedActor = null);
+
+public sealed record UpdateStreamGroupCommand(
+    string Id,
+    string Name,
+    int StreamLimit,
+    string Actor,
+    string? ReportedActor = null);
+
+public sealed record GatewaySettings(
+    bool AutoEnable,
+    int DefaultStreamLimit,
+    string? DefaultBackendId,
+    string? DefaultGroupId,
+    long AutoEnableAfterSiloUserId,
+    string UpdatedAt);
+
+public sealed record UpdateGatewaySettingsCommand(
+    bool AutoEnable,
+    int DefaultStreamLimit,
+    string? DefaultBackendId,
+    string? DefaultGroupId,
+    long AutoEnableAfterSiloUserId,
+    string Actor,
+    string? ReportedActor = null);
 
 public sealed record DisableUserResult(
     StoredUserSummary User,
@@ -54,7 +114,8 @@ public sealed record AuditEntry(
     string Ts,
     string Actor,
     string Action,
-    string Target);
+    string Target,
+    string? ReportedActor = null);
 
 public sealed record PendingBackendRevocation(
     string SiloUserId,
@@ -135,6 +196,10 @@ public sealed class IfMatchCondition
         return new(isRequired: true, isAny: false, tags: tags);
     }
 
+    public bool IsRequired => _isRequired;
+
+    public bool IsAny => _isAny;
+
     public bool Matches(string currentETag)
     {
         if (!_isRequired || _isAny)
@@ -151,6 +216,21 @@ public sealed class IfMatchCondition
         }
 
         return false;
+    }
+
+    public bool MatchesExisting(string? currentETag)
+    {
+        if (!_isRequired)
+        {
+            return true;
+        }
+
+        if (currentETag is null)
+        {
+            return false;
+        }
+
+        return Matches(currentETag);
     }
 }
 
@@ -226,6 +306,24 @@ public interface IUserSyncStore : IUserFollows
         CancellationToken cancellationToken = default);
 }
 
+public sealed class StorePreconditionFailedException()
+    : InvalidOperationException("The stored row changed since the supplied If-Match precondition.");
+
+public sealed class StoreUserAlreadyExistsException()
+    : InvalidOperationException("A user row already exists for that Silo user id.");
+
+public sealed class StoreGroupNotFoundException()
+    : InvalidOperationException("The referenced stream group does not exist.");
+
+public sealed class StoreGroupNameTakenException()
+    : InvalidOperationException("A stream group with that name already exists.");
+
+public sealed class StoreGroupInUseException()
+    : InvalidOperationException("The stream group is still referenced by users or gateway settings.");
+
+public sealed class StoreForeignKeyViolationException(string message, Exception innerException)
+    : InvalidOperationException(message, innerException);
+
 public interface IGatewayStore : IUserStore, IUserUsernameBackfill
 {
     Task InitializeAsync(CancellationToken cancellationToken = default);
@@ -281,8 +379,47 @@ public interface IGatewayStore : IUserStore, IUserUsernameBackfill
         string target,
         CancellationToken cancellationToken = default);
 
+    Task RecordAuditAsync(
+        string actor,
+        string action,
+        string target,
+        string? reportedActor,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AuditEntry>> ListAuditAsync(
         int limit = 100,
+        CancellationToken cancellationToken = default);
+
+    Task<StoredUserSummary?> SetUserGroupAsync(
+        SetUserGroupCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<StreamGroupSummary?> FindGroupAsync(
+        string groupId,
+        CancellationToken cancellationToken = default);
+
+    Task<StreamGroupSummary> CreateGroupAsync(
+        CreateStreamGroupCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<StreamGroupSummary?> UpdateGroupAsync(
+        UpdateStreamGroupCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteGroupAsync(
+        string groupId,
+        string actor,
+        string? reportedActor = null,
+        CancellationToken cancellationToken = default);
+
+    Task<GatewaySettings> GetSettingsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<GatewaySettings> UpdateSettingsAsync(
+        UpdateGatewaySettingsCommand command,
         CancellationToken cancellationToken = default);
 }
 

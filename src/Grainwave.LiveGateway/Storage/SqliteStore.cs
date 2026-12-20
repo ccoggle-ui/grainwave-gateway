@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Collections.Concurrent;
+using System.Data;
 using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -166,8 +167,11 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                            ELSE 0
                        END            AS Enabled,
                        u.backend_id   AS BackendId,
-                       u.stream_limit AS StreamLimit
+                       u.stream_limit AS StreamLimit,
+                       u.group_id     AS GroupId,
+                       g.stream_limit AS GroupLimit
                 FROM users u
+                LEFT JOIN stream_groups g ON g.id = u.group_id
                 WHERE u.silo_user_id = @SiloUserId;
                 """,
                 new { SiloUserId = siloUserId },
@@ -180,7 +184,9 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                 row.Username,
                 row.Enabled != 0,
                 row.BackendId,
-                row.StreamLimit);
+                row.StreamLimit,
+                row.GroupId,
+                row.GroupLimit);
     }
 
     public async Task<bool> BackfillUsernameAsync(
@@ -198,8 +204,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             new CommandDefinition(
                 """
                 UPDATE users
-                SET username   = @Username,
-                    updated_at = @UpdatedAt
+                SET username = @Username
                 WHERE silo_user_id = @SiloUserId
                   AND trim(username) = '';
                 """,
@@ -207,7 +212,6 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                 {
                     SiloUserId = siloUserId,
                     Username = username.Trim(),
-                    UpdatedAt = NowIso(),
                 },
                 cancellationToken: cancellationToken));
 
@@ -221,19 +225,23 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         var rows = await connection.QueryAsync<UserSummaryRow>(
             new CommandDefinition(
                 """
-                SELECT silo_user_id         AS SiloUserId,
-                       username             AS Username,
-                       enabled              AS Enabled,
-                       backend_id           AS BackendId,
-                       dispatcharr_user_id  AS DispatcharrUserId,
-                       dispatcharr_username AS DispatcharrUsername,
-                       CASE WHEN api_key_enc IS NOT NULL AND xc_password_enc IS NOT NULL THEN 1 ELSE 0 END AS HasCredentials,
-                       stream_limit         AS StreamLimit,
-                       revocation_epoch     AS RevocationEpoch,
-                       created_at           AS CreatedAt,
-                       updated_at           AS UpdatedAt
-                FROM users
-                ORDER BY created_at ASC, silo_user_id ASC;
+                SELECT u.silo_user_id         AS SiloUserId,
+                       u.username             AS Username,
+                       u.enabled              AS Enabled,
+                       u.backend_id           AS BackendId,
+                       u.dispatcharr_user_id  AS DispatcharrUserId,
+                       u.dispatcharr_username AS DispatcharrUsername,
+                       CASE WHEN u.api_key_enc IS NOT NULL AND u.xc_password_enc IS NOT NULL THEN 1 ELSE 0 END AS HasCredentials,
+                       u.stream_limit         AS StreamLimit,
+                       u.revocation_epoch     AS RevocationEpoch,
+                       u.created_at           AS CreatedAt,
+                       u.updated_at           AS UpdatedAt,
+                       u.group_id             AS GroupId,
+                       g.name                 AS GroupName,
+                       g.stream_limit         AS GroupLimit
+                FROM users u
+                LEFT JOIN stream_groups g ON g.id = u.group_id
+                ORDER BY u.created_at ASC, u.silo_user_id ASC;
                 """,
                 cancellationToken: cancellationToken));
 
@@ -250,27 +258,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         }
 
         await using var connection = await OpenReadyConnectionAsync(cancellationToken);
-        var row = await connection.QuerySingleOrDefaultAsync<UserSummaryRow>(
-            new CommandDefinition(
-                """
-                SELECT silo_user_id         AS SiloUserId,
-                       username             AS Username,
-                       enabled              AS Enabled,
-                       backend_id           AS BackendId,
-                       dispatcharr_user_id  AS DispatcharrUserId,
-                       dispatcharr_username AS DispatcharrUsername,
-                       CASE WHEN api_key_enc IS NOT NULL AND xc_password_enc IS NOT NULL THEN 1 ELSE 0 END AS HasCredentials,
-                       stream_limit         AS StreamLimit,
-                       revocation_epoch     AS RevocationEpoch,
-                       created_at           AS CreatedAt,
-                       updated_at           AS UpdatedAt
-                FROM users
-                WHERE silo_user_id = @SiloUserId;
-                """,
-                new { SiloUserId = siloUserId },
-                cancellationToken: cancellationToken));
-
-        return row is null ? null : MapSummary(row);
+        return await SelectUserSummaryAsync(connection, transaction: null, siloUserId, cancellationToken);
     }
 
     public async Task<StoredUserSecrets?> GetUserSecretsAsync(
@@ -327,7 +315,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         ArgumentException.ThrowIfNullOrWhiteSpace(command.DispatcharrUsername);
 
         await using var connection = await OpenReadyConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
         var existing = await connection.QuerySingleOrDefaultAsync<ExistingUserRow>(
             new CommandDefinition(
@@ -342,13 +330,111 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                        xc_password_enc      AS XcPasswordEnc,
                        stream_limit         AS StreamLimit,
                        revocation_epoch     AS RevocationEpoch,
-                       created_at           AS CreatedAt
+                       created_at           AS CreatedAt,
+                       updated_at           AS UpdatedAt,
+                       group_id             AS GroupId
                 FROM users
                 WHERE silo_user_id = @SiloUserId;
                 """,
                 new { command.SiloUserId },
                 transaction: transaction,
                 cancellationToken: cancellationToken));
+
+        if (command.IfMatch is { IsRequired: true } ifMatch
+            && !ifMatch.MatchesExisting(existing?.UpdatedAt))
+        {
+            throw new StorePreconditionFailedException();
+        }
+
+        if (command.InsertOnly && existing is not null)
+        {
+            throw new StoreUserAlreadyExistsException();
+        }
+
+        var effectiveGroupId = command.UpdateGroupId
+            ? NormalizeNullableGroupId(command.GroupId)
+            : existing?.GroupId;
+        var groupChanged = command.UpdateGroupId
+            && !string.Equals(existing?.GroupId, effectiveGroupId, StringComparison.Ordinal);
+
+        if (command.MetadataOnly)
+        {
+            if (existing is not { Enabled: 1 }
+                || !string.Equals(existing.BackendId, command.BackendId, StringComparison.Ordinal)
+                || existing.ApiKeyEnc is null
+                || existing.XcPasswordEnc is null
+                || existing.DispatcharrUserId is not int existingDispatcharrUserId
+                || string.IsNullOrWhiteSpace(existing.DispatcharrUsername))
+            {
+                throw new InvalidOperationException(
+                    "Metadata-only update requires an existing enabled user with stored credentials on the same backend.");
+            }
+
+            var metadataNow = NowIso();
+            var metadataUsername = ResolveUsername(command.Username, existing.Username);
+
+            try
+            {
+                await connection.ExecuteAsync(
+                    new CommandDefinition(
+                        """
+                        UPDATE users
+                        SET username     = @Username,
+                            stream_limit = @StreamLimit,
+                            group_id     = @GroupId,
+                            updated_at   = @UpdatedAt
+                        WHERE silo_user_id = @SiloUserId;
+                        """,
+                        new
+                        {
+                            command.SiloUserId,
+                            Username = metadataUsername,
+                            command.StreamLimit,
+                            GroupId = effectiveGroupId,
+                            UpdatedAt = metadataNow,
+                        },
+                        transaction: transaction,
+                        cancellationToken: cancellationToken));
+            }
+            catch (SqliteException ex) when (IsForeignKeyViolation(ex))
+            {
+                throw new StoreGroupNotFoundException();
+            }
+
+            await InsertAuditAsync(
+                connection,
+                transaction,
+                metadataNow,
+                command.Actor,
+                "user.update",
+                command.SiloUserId,
+                cancellationToken,
+                command.ReportedActor);
+
+            if (groupChanged)
+            {
+                await InsertAuditAsync(
+                    connection,
+                    transaction,
+                    metadataNow,
+                    command.Actor,
+                    "user.group_set",
+                    command.SiloUserId,
+                    cancellationToken,
+                    command.ReportedActor);
+            }
+
+            var metadataSummary = await SelectUserSummaryAsync(
+                connection,
+                transaction,
+                command.SiloUserId,
+                cancellationToken)
+                ?? throw new InvalidOperationException("Updated user row could not be loaded.");
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return metadataSummary;
+        }
 
         var apiKeyEnc = command.ApiKey is not null
             ? _protector.Protect(command.ApiKey, SecretAad(command.SiloUserId, "api_key"))
@@ -367,64 +453,75 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         var createdAt = existing?.CreatedAt ?? now;
         var epoch = existing?.RevocationEpoch ?? 0;
         var effectiveUsername = ResolveUsername(command.Username, existing?.Username);
-        var action = existing is { Enabled: 1 } ? "user.update" : "user.enable";
+        var action = command.AuditAction ?? (existing is { Enabled: 1 } ? "user.update" : "user.enable");
 
-        await connection.ExecuteAsync(
-            new CommandDefinition(
-                """
-                INSERT INTO users (
-                    silo_user_id,
-                    username,
-                    enabled,
-                    backend_id,
-                    dispatcharr_user_id,
-                    dispatcharr_username,
-                    api_key_enc,
-                    xc_password_enc,
-                    stream_limit,
-                    revocation_epoch,
-                    created_at,
-                    updated_at)
-                VALUES (
-                    @SiloUserId,
-                    @Username,
-                    1,
-                    @BackendId,
-                    @DispatcharrUserId,
-                    @DispatcharrUsername,
-                    @ApiKeyEnc,
-                    @XcPasswordEnc,
-                    @StreamLimit,
-                    @RevocationEpoch,
-                    @CreatedAt,
-                    @UpdatedAt)
-                ON CONFLICT(silo_user_id) DO UPDATE SET
-                    username             = excluded.username,
-                    enabled              = 1,
-                    backend_id           = excluded.backend_id,
-                    dispatcharr_user_id  = excluded.dispatcharr_user_id,
-                    dispatcharr_username = excluded.dispatcharr_username,
-                    api_key_enc          = excluded.api_key_enc,
-                    xc_password_enc      = excluded.xc_password_enc,
-                    stream_limit         = excluded.stream_limit,
-                    updated_at           = excluded.updated_at;
-                """,
-                new
-                {
-                    command.SiloUserId,
-                    Username = effectiveUsername,
-                    command.BackendId,
-                    command.DispatcharrUserId,
-                    command.DispatcharrUsername,
-                    ApiKeyEnc = apiKeyEnc,
-                    XcPasswordEnc = xcPasswordEnc,
-                    command.StreamLimit,
-                    RevocationEpoch = epoch,
-                    CreatedAt = createdAt,
-                    UpdatedAt = now,
-                },
-                transaction: transaction,
-                cancellationToken: cancellationToken));
+        try
+        {
+            await connection.ExecuteAsync(
+                new CommandDefinition(
+                    """
+                    INSERT INTO users (
+                        silo_user_id,
+                        username,
+                        enabled,
+                        backend_id,
+                        dispatcharr_user_id,
+                        dispatcharr_username,
+                        api_key_enc,
+                        xc_password_enc,
+                        stream_limit,
+                        revocation_epoch,
+                        created_at,
+                        updated_at,
+                        group_id)
+                    VALUES (
+                        @SiloUserId,
+                        @Username,
+                        1,
+                        @BackendId,
+                        @DispatcharrUserId,
+                        @DispatcharrUsername,
+                        @ApiKeyEnc,
+                        @XcPasswordEnc,
+                        @StreamLimit,
+                        @RevocationEpoch,
+                        @CreatedAt,
+                        @UpdatedAt,
+                        @GroupId)
+                    ON CONFLICT(silo_user_id) DO UPDATE SET
+                        username             = excluded.username,
+                        enabled              = 1,
+                        backend_id           = excluded.backend_id,
+                        dispatcharr_user_id  = excluded.dispatcharr_user_id,
+                        dispatcharr_username = excluded.dispatcharr_username,
+                        api_key_enc          = excluded.api_key_enc,
+                        xc_password_enc      = excluded.xc_password_enc,
+                        stream_limit         = excluded.stream_limit,
+                        updated_at           = excluded.updated_at,
+                        group_id             = excluded.group_id;
+                    """,
+                    new
+                    {
+                        command.SiloUserId,
+                        Username = effectiveUsername,
+                        command.BackendId,
+                        command.DispatcharrUserId,
+                        command.DispatcharrUsername,
+                        ApiKeyEnc = apiKeyEnc,
+                        XcPasswordEnc = xcPasswordEnc,
+                        command.StreamLimit,
+                        RevocationEpoch = epoch,
+                        CreatedAt = createdAt,
+                        UpdatedAt = now,
+                        GroupId = effectiveGroupId,
+                    },
+                    transaction: transaction,
+                    cancellationToken: cancellationToken));
+        }
+        catch (SqliteException ex) when (IsForeignKeyViolation(ex))
+        {
+            throw new StoreGroupNotFoundException();
+        }
 
         await InsertAuditAsync(
             connection,
@@ -433,7 +530,21 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             command.Actor,
             action,
             command.SiloUserId,
-            cancellationToken);
+            cancellationToken,
+            command.ReportedActor);
+
+        if (groupChanged && !command.InsertOnly)
+        {
+            await InsertAuditAsync(
+                connection,
+                transaction,
+                now,
+                command.Actor,
+                "user.group_set",
+                command.SiloUserId,
+                cancellationToken,
+                command.ReportedActor);
+        }
 
         await DeletePendingBackendRevocationAsync(
             connection,
@@ -448,20 +559,16 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             command.SiloUserId,
             cancellationToken);
 
+        var summary = await SelectUserSummaryAsync(
+            connection,
+            transaction,
+            command.SiloUserId,
+            cancellationToken)
+            ?? throw new InvalidOperationException("Updated user row could not be loaded.");
+
         await transaction.CommitAsync(cancellationToken);
 
-        return new StoredUserSummary(
-            command.SiloUserId,
-            effectiveUsername,
-            Enabled: true,
-            command.BackendId,
-            command.DispatcharrUserId,
-            command.DispatcharrUsername,
-            HasCredentials: true,
-            command.StreamLimit,
-            epoch,
-            createdAt,
-            now);
+        return summary;
     }
 
     public async Task<DisableUserResult> DisableUserAsync(
@@ -472,7 +579,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         ArgumentException.ThrowIfNullOrWhiteSpace(command.SiloUserId);
 
         await using var connection = await OpenReadyConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
         var existing = await connection.QuerySingleOrDefaultAsync<ExistingUserRow>(
             new CommandDefinition(
@@ -487,13 +594,21 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                        xc_password_enc      AS XcPasswordEnc,
                        stream_limit         AS StreamLimit,
                        revocation_epoch     AS RevocationEpoch,
-                       created_at           AS CreatedAt
+                       created_at           AS CreatedAt,
+                       updated_at           AS UpdatedAt,
+                       group_id             AS GroupId
                 FROM users
                 WHERE silo_user_id = @SiloUserId;
                 """,
                 new { command.SiloUserId },
                 transaction: transaction,
                 cancellationToken: cancellationToken));
+
+        if (command.IfMatch is { IsRequired: true } ifMatch
+            && !ifMatch.MatchesExisting(existing?.UpdatedAt))
+        {
+            throw new StorePreconditionFailedException();
+        }
 
         var now = NowIso();
         var createdAt = existing?.CreatedAt ?? now;
@@ -506,60 +621,76 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             ? existing.BackendId
             : command.BackendId?.Trim() ?? string.Empty;
         var effectiveStreamLimit = command.StreamLimit ?? existing?.StreamLimit ?? 1;
+        var effectiveGroupId = command.UpdateGroupId
+            ? NormalizeNullableGroupId(command.GroupId)
+            : existing?.GroupId;
+        var groupChanged = command.UpdateGroupId
+            && !string.Equals(existing?.GroupId, effectiveGroupId, StringComparison.Ordinal);
 
-        await connection.ExecuteAsync(
-            new CommandDefinition(
-                """
-                INSERT INTO users (
-                    silo_user_id,
-                    username,
-                    enabled,
-                    backend_id,
-                    dispatcharr_user_id,
-                    dispatcharr_username,
-                    api_key_enc,
-                    xc_password_enc,
-                    stream_limit,
-                    revocation_epoch,
-                    created_at,
-                    updated_at)
-                VALUES (
-                    @SiloUserId,
-                    @Username,
-                    0,
-                    @BackendId,
-                    @DispatcharrUserId,
-                    @DispatcharrUsername,
-                    NULL,
-                    NULL,
-                    @StreamLimit,
-                    @RevocationEpoch,
-                    @CreatedAt,
-                    @UpdatedAt)
-                ON CONFLICT(silo_user_id) DO UPDATE SET
-                    username         = excluded.username,
-                    enabled          = 0,
-                    backend_id       = excluded.backend_id,
-                    api_key_enc      = NULL,
-                    xc_password_enc  = NULL,
-                    stream_limit     = excluded.stream_limit,
-                    revocation_epoch = excluded.revocation_epoch,
-                    updated_at       = excluded.updated_at;
-                """,
-                new
-                {
-                    command.SiloUserId,
-                    Username = effectiveUsername,
-                    BackendId = effectiveBackendId,
-                    DispatcharrUserId = existing?.DispatcharrUserId,
-                    DispatcharrUsername = existing?.DispatcharrUsername,
-                    StreamLimit = effectiveStreamLimit,
-                    RevocationEpoch = newEpoch,
-                    CreatedAt = createdAt,
-                    UpdatedAt = now,
-                },
-                transaction: transaction,
-                cancellationToken: cancellationToken));
+        try
+        {
+            await connection.ExecuteAsync(
+                new CommandDefinition(
+                    """
+                    INSERT INTO users (
+                        silo_user_id,
+                        username,
+                        enabled,
+                        backend_id,
+                        dispatcharr_user_id,
+                        dispatcharr_username,
+                        api_key_enc,
+                        xc_password_enc,
+                        stream_limit,
+                        revocation_epoch,
+                        created_at,
+                        updated_at,
+                        group_id)
+                    VALUES (
+                        @SiloUserId,
+                        @Username,
+                        0,
+                        @BackendId,
+                        @DispatcharrUserId,
+                        @DispatcharrUsername,
+                        NULL,
+                        NULL,
+                        @StreamLimit,
+                        @RevocationEpoch,
+                        @CreatedAt,
+                        @UpdatedAt,
+                        @GroupId)
+                    ON CONFLICT(silo_user_id) DO UPDATE SET
+                        username         = excluded.username,
+                        enabled          = 0,
+                        backend_id       = excluded.backend_id,
+                        api_key_enc      = NULL,
+                        xc_password_enc  = NULL,
+                        stream_limit     = excluded.stream_limit,
+                        revocation_epoch = excluded.revocation_epoch,
+                        updated_at       = excluded.updated_at,
+                        group_id         = excluded.group_id;
+                    """,
+                    new
+                    {
+                        command.SiloUserId,
+                        Username = effectiveUsername,
+                        BackendId = effectiveBackendId,
+                        DispatcharrUserId = existing?.DispatcharrUserId,
+                        DispatcharrUsername = existing?.DispatcharrUsername,
+                        StreamLimit = effectiveStreamLimit,
+                        RevocationEpoch = newEpoch,
+                        CreatedAt = createdAt,
+                        UpdatedAt = now,
+                        GroupId = effectiveGroupId,
+                    },
+                    transaction: transaction,
+                    cancellationToken: cancellationToken));
+        }
+        catch (SqliteException ex) when (IsForeignKeyViolation(ex))
+        {
+            throw new StoreGroupNotFoundException();
+        }
 
         await InsertAuditAsync(
             connection,
@@ -568,7 +699,21 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             command.Actor,
             wasEnabled ? "user.disable" : "user.upsert_disabled",
             command.SiloUserId,
-            cancellationToken);
+            cancellationToken,
+            command.ReportedActor);
+
+        if (groupChanged)
+        {
+            await InsertAuditAsync(
+                connection,
+                transaction,
+                now,
+                command.Actor,
+                "user.group_set",
+                command.SiloUserId,
+                cancellationToken,
+                command.ReportedActor);
+        }
 
         if (!command.SkipPendingRevocation
             && (wasEnabled || existing?.ApiKeyEnc is not null || existing?.XcPasswordEnc is not null)
@@ -592,20 +737,14 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             command.SiloUserId,
             cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
-
-        var summary = new StoredUserSummary(
+        var summary = await SelectUserSummaryAsync(
+            connection,
+            transaction,
             command.SiloUserId,
-            effectiveUsername,
-            Enabled: false,
-            effectiveBackendId,
-            existing?.DispatcharrUserId,
-            existing?.DispatcharrUsername,
-            HasCredentials: false,
-            effectiveStreamLimit,
-            newEpoch,
-            createdAt,
-            now);
+            cancellationToken)
+            ?? throw new InvalidOperationException("Updated user row could not be loaded.");
+
+        await transaction.CommitAsync(cancellationToken);
 
         return new DisableUserResult(
             summary,
@@ -800,10 +939,18 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             cancellationToken);
     }
 
+    public Task RecordAuditAsync(
+        string actor,
+        string action,
+        string target,
+        CancellationToken cancellationToken = default) =>
+        RecordAuditAsync(actor, action, target, reportedActor: null, cancellationToken);
+
     public async Task RecordAuditAsync(
         string actor,
         string action,
         string target,
+        string? reportedActor,
         CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenReadyConnectionAsync(cancellationToken);
@@ -814,7 +961,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             actor,
             action,
             target,
-            cancellationToken);
+            cancellationToken,
+            reportedActor);
     }
 
     public async Task<IReadOnlyList<AuditEntry>> ListAuditAsync(
@@ -826,11 +974,12 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         var rows = await connection.QueryAsync<AuditEntry>(
             new CommandDefinition(
                 """
-                SELECT id     AS Id,
-                       ts     AS Ts,
-                       actor  AS Actor,
-                       action AS Action,
-                       target AS Target
+                SELECT id             AS Id,
+                       ts             AS Ts,
+                       actor          AS Actor,
+                       action         AS Action,
+                       target         AS Target,
+                       reported_actor AS ReportedActor
                 FROM audit
                 ORDER BY id DESC
                 LIMIT @Limit;
@@ -895,13 +1044,14 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         string actor,
         string action,
         string target,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? reportedActor = null)
     {
         return connection.ExecuteAsync(
             new CommandDefinition(
                 """
-                INSERT INTO audit (ts, actor, action, target)
-                VALUES (@Ts, @Actor, @Action, @Target);
+                INSERT INTO audit (ts, actor, action, target, reported_actor)
+                VALUES (@Ts, @Actor, @Action, @Target, @ReportedActor);
                 """,
                 new
                 {
@@ -909,6 +1059,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                     Actor = string.IsNullOrWhiteSpace(actor) ? "unknown" : actor.Trim(),
                     Action = action,
                     Target = target,
+                    ReportedActor = string.IsNullOrWhiteSpace(reportedActor) ? null : reportedActor.Trim(),
                 },
                 transaction: transaction,
                 cancellationToken: cancellationToken));
@@ -1030,7 +1181,10 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             row.StreamLimit,
             row.RevocationEpoch,
             row.CreatedAt,
-            row.UpdatedAt);
+            row.UpdatedAt,
+            row.GroupId,
+            row.GroupName,
+            row.GroupLimit);
 
     private static IReadOnlyList<(string Id, string Sql)> LoadMigrations()
     {
@@ -1066,6 +1220,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         public long Enabled { get; init; }
         public string BackendId { get; init; } = string.Empty;
         public int StreamLimit { get; init; }
+        public string? GroupId { get; init; }
+        public int? GroupLimit { get; init; }
     }
 
     private sealed class UserSummaryRow
@@ -1081,6 +1237,9 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         public int RevocationEpoch { get; init; }
         public string CreatedAt { get; init; } = string.Empty;
         public string UpdatedAt { get; init; } = string.Empty;
+        public string? GroupId { get; init; }
+        public string? GroupName { get; init; }
+        public int? GroupLimit { get; init; }
     }
 
     private sealed class UserSecretsRow
@@ -1105,6 +1264,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         public int StreamLimit { get; init; }
         public int RevocationEpoch { get; init; }
         public string CreatedAt { get; init; } = string.Empty;
+        public string UpdatedAt { get; init; } = string.Empty;
+        public string? GroupId { get; init; }
     }
 
     private sealed class PendingBackendRevocationRow

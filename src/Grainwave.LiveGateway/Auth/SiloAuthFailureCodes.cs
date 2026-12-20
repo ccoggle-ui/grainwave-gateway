@@ -21,6 +21,9 @@ public static class SiloAuthFailureCodes
     /// <summary>The account is authenticated but has no enabled Live TV allowlist row.</summary>
     public const string LiveTvNotEnabled = "livetv_not_enabled";
 
+    /// <summary>The configured Dispatcharr backend could not be reached or is not configured during auto-enable.</summary>
+    public const string BackendUnavailable = GatewayProblemCodes.BackendUnavailable;
+
     /// <summary>The admin policy requires the server-wide admin role on the admin listener.</summary>
     public const string AdminRequired = "admin_required";
 

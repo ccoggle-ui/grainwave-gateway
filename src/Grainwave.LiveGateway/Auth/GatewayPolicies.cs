@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Grainwave.LiveGateway.Configuration;
+using Grainwave.LiveGateway.Provisioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
@@ -41,7 +42,9 @@ public sealed class SiloAdminRequirement : IAuthorizationRequirement;
 /// Allows only an account with an enabled row in the store. The row is published on
 /// the request so <c>/me</c> answers from the same lookup the policy made.
 /// </summary>
-public sealed class LiveTvUserAuthorizationHandler(IUserStore store)
+public sealed class LiveTvUserAuthorizationHandler(
+    IUserStore store,
+    IAutoEnableService autoEnable)
     : AuthorizationHandler<LiveTvUserRequirement>
 {
     protected override async Task HandleRequirementAsync(
@@ -59,7 +62,38 @@ public sealed class LiveTvUserAuthorizationHandler(IUserStore store)
         var cancellationToken = httpContext?.RequestAborted ?? CancellationToken.None;
         var user = await store.FindAsync(siloUserId, cancellationToken);
 
-        if (user is null || !user.Enabled)
+        if (user is null)
+        {
+            var username = context.User.FindFirst(SiloClaims.Username)?.Value;
+            var autoEnableResult = await autoEnable.TryAutoEnableAsync(
+                siloUserId,
+                username,
+                cancellationToken);
+
+            switch (autoEnableResult.Status)
+            {
+                case AutoEnableStatus.Enabled when autoEnableResult.User is not null:
+                    user = autoEnableResult.User;
+                    break;
+
+                case AutoEnableStatus.BackendUnavailable:
+                    if (httpContext is not null)
+                    {
+                        SiloAuthFailure.Set(httpContext, SiloAuthFailureCodes.BackendUnavailable);
+                    }
+
+                    return;
+
+                default:
+                    if (httpContext is not null)
+                    {
+                        SiloAuthFailure.Set(httpContext, SiloAuthFailureCodes.LiveTvNotEnabled);
+                    }
+
+                    return;
+            }
+        }
+        else if (!user.Enabled)
         {
             if (httpContext is not null)
             {

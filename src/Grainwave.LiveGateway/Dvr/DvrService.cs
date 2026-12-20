@@ -37,6 +37,10 @@ public sealed record DvrResult<T>(DvrOperationStatus Status, T? Value)
 /// Coordinates per-user DVR recording listing, creation, deletion, and play-token issuance.
 /// All Dispatcharr calls use the backend admin API key; ownership, the 50-recording cap,
 /// and own-overlap detection are enforced per <c>silo_user_id</c>.
+/// <para>
+/// Dispatcharr's background recording capture stays uncounted against stream and group
+/// limits on purpose; only client playback relays consume stream slots.
+/// </para>
 /// </summary>
 public sealed class DvrService(
     IRecordingOwnerStore ownerStore,
