@@ -271,33 +271,33 @@ public static class DvrEndpoints
             return error!;
         }
 
-        // HLS segments are short-lived transfers: admit them under a separate per-user,
-        // per-group, and global concurrent-segment cap (reusing StreamRegistration for
-        // revocation and disposal) so players fetching segments concurrently neither exhaust
-        // upstream connections nor consume additional long-lived stream slots.
-        var (registration, acquireError) = await TryAcquireRecordingSegmentAsync(
+        // Strict accounting: every DVR HLS segment transfer must execute inside a counted
+        // DVR HLS session (reusing the active session for this token or lazily acquiring one
+        // after an idle sweep), while still enforcing the per-user/per-group/global concurrent
+        // segment cap on the short-lived segment transfer itself.
+        await relay.RelaySegmentAsync(
             context,
             claims,
-            account,
-            accounts,
-            ownerStore,
-            activeStreams,
+            token,
+            segment,
+            ct => TryAcquireRecordingStreamAsync(
+                context,
+                claims,
+                account,
+                accounts,
+                ownerStore,
+                activeStreams,
+                ct),
+            ct => TryAcquireRecordingSegmentAsync(
+                context,
+                claims,
+                account,
+                accounts,
+                ownerStore,
+                activeStreams,
+                ct),
             cancellationToken);
-        if (registration is null)
-        {
-            return acquireError!;
-        }
-
-        await using (registration)
-        {
-            relay.TouchHlsSession(token);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken,
-                registration.CancellationToken);
-            await relay.RelaySegmentAsync(context, claims, segment, linked.Token);
-            relay.TouchHlsSession(token);
-            return Results.Empty;
-        }
+        return Results.Empty;
     }
 
     private static async Task<(StreamRegistration? Registration, IResult? Error)> TryAcquireRecordingStreamAsync(
@@ -328,27 +328,38 @@ public static class DvrEndpoints
                 return (null, Results.Empty);
             }
 
-            var (postCheckError, confirmedAccount) = await ConfirmPlaybackAuthorizationAsync(
-                claims,
-                accounts,
-                ownerStore,
-                registrationResult.Registration,
-                cancellationToken);
-            if (postCheckError is not null || confirmedAccount is null)
+            var owned = registrationResult.Registration;
+            var handedOff = false;
+            try
             {
-                await registrationResult.Registration.DisposeAsync();
-                return (null, postCheckError!);
-            }
+                var (postCheckError, confirmedAccount) = await ConfirmPlaybackAuthorizationAsync(
+                    claims,
+                    accounts,
+                    ownerStore,
+                    owned,
+                    cancellationToken);
+                if (postCheckError is not null || confirmedAccount is null)
+                {
+                    return (null, postCheckError!);
+                }
 
-            if (HasSameEnforcementLimits(currentAccount, confirmedAccount))
+                if (HasSameEnforcementLimits(currentAccount, confirmedAccount))
+                {
+                    handedOff = true;
+                    return (owned, null);
+                }
+
+                lastChangeWasGroup = !string.Equals(currentAccount.GroupId, confirmedAccount.GroupId, StringComparison.Ordinal)
+                    || currentAccount.GroupLimit != confirmedAccount.GroupLimit;
+                currentAccount = confirmedAccount;
+            }
+            finally
             {
-                return (registrationResult.Registration, null);
+                if (!handedOff)
+                {
+                    await owned.DisposeAsync();
+                }
             }
-
-            lastChangeWasGroup = !string.Equals(currentAccount.GroupId, confirmedAccount.GroupId, StringComparison.Ordinal)
-                || currentAccount.GroupLimit != confirmedAccount.GroupLimit;
-            await registrationResult.Registration.DisposeAsync();
-            currentAccount = confirmedAccount;
         }
 
         await WriteLimitReachedAsync(
@@ -393,27 +404,38 @@ public static class DvrEndpoints
                 return (null, Results.Empty);
             }
 
-            var (postCheckError, confirmedAccount) = await ConfirmPlaybackAuthorizationAsync(
-                claims,
-                accounts,
-                ownerStore,
-                registrationResult.Registration,
-                cancellationToken);
-            if (postCheckError is not null || confirmedAccount is null)
+            var owned = registrationResult.Registration;
+            var handedOff = false;
+            try
             {
-                await registrationResult.Registration.DisposeAsync();
-                return (null, postCheckError!);
-            }
+                var (postCheckError, confirmedAccount) = await ConfirmPlaybackAuthorizationAsync(
+                    claims,
+                    accounts,
+                    ownerStore,
+                    owned,
+                    cancellationToken);
+                if (postCheckError is not null || confirmedAccount is null)
+                {
+                    return (null, postCheckError!);
+                }
 
-            if (HasSameEnforcementLimits(currentAccount, confirmedAccount))
+                if (HasSameEnforcementLimits(currentAccount, confirmedAccount))
+                {
+                    handedOff = true;
+                    return (owned, null);
+                }
+
+                lastChangeWasGroup = !string.Equals(currentAccount.GroupId, confirmedAccount.GroupId, StringComparison.Ordinal)
+                    || currentAccount.GroupLimit != confirmedAccount.GroupLimit;
+                currentAccount = confirmedAccount;
+            }
+            finally
             {
-                return (registrationResult.Registration, null);
+                if (!handedOff)
+                {
+                    await owned.DisposeAsync();
+                }
             }
-
-            lastChangeWasGroup = !string.Equals(currentAccount.GroupId, confirmedAccount.GroupId, StringComparison.Ordinal)
-                || currentAccount.GroupLimit != confirmedAccount.GroupLimit;
-            await registrationResult.Registration.DisposeAsync();
-            currentAccount = confirmedAccount;
         }
 
         await WriteLimitReachedAsync(

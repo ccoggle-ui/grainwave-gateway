@@ -15,11 +15,14 @@ using Grainwave.LiveGateway.Storage;
 using Grainwave.LiveGateway.Streams;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Grainwave.LiveGateway.Tests;
 
@@ -629,22 +632,39 @@ public sealed class StreamGroupLimitTests : IDisposable
         var alicePlay = await PlayRecordingAsync(alice, aliceRecId);
         var bobPlay = await PlayRecordingAsync(bob, bobRecId);
 
-        // Open 4 concurrent segment transfers (2 Alice + 2 Bob) -> reaches group segment cap of 4.
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        var recordingRelay = factory.Services.GetRequiredService<RecordingRelay>();
+
+        // Open 4 concurrent segment transfers on Alice's recording token -> lazily acquires
+        // 1 counted DVR HLS session (filling the group's 1 stream slot) and reaches the
+        // group segment cap of 4 (while Alice's personal segment cap is 8).
         var openResponses = new List<HttpResponseMessage>();
         try
         {
             openResponses.Add(await anon.GetAsync($"/livetv/rec/{alicePlay.Token}/seg/seg_1.ts", HttpCompletionOption.ResponseHeadersRead));
             openResponses.Add(await anon.GetAsync($"/livetv/rec/{alicePlay.Token}/seg/seg_2.ts", HttpCompletionOption.ResponseHeadersRead));
-            openResponses.Add(await anon.GetAsync($"/livetv/rec/{bobPlay.Token}/seg/seg_1.ts", HttpCompletionOption.ResponseHeadersRead));
-            openResponses.Add(await anon.GetAsync($"/livetv/rec/{bobPlay.Token}/seg/seg_2.ts", HttpCompletionOption.ResponseHeadersRead));
+            openResponses.Add(await anon.GetAsync($"/livetv/rec/{alicePlay.Token}/seg/seg_3.ts", HttpCompletionOption.ResponseHeadersRead));
+            openResponses.Add(await anon.GetAsync($"/livetv/rec/{alicePlay.Token}/seg/seg_4.ts", HttpCompletionOption.ResponseHeadersRead));
 
             Assert.All(openResponses, res => Assert.Equal(HttpStatusCode.OK, res.StatusCode));
             await allFourStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-            // 5th concurrent segment for Bob -> 429 group_limit_reached.
-            using var fifth = await anon.GetAsync($"/livetv/rec/{bobPlay.Token}/seg/seg_3.ts");
-            Assert.Equal(HttpStatusCode.TooManyRequests, fifth.StatusCode);
-            Assert.Equal(StreamRelayError.GroupLimitReached, await ReadReasonAsync(fifth));
+            Assert.Equal(1, registry.ActiveCountForGroup(group.Id));
+            Assert.Equal(1, recordingRelay.HlsSessionCount);
+
+            // Bob (same group, limit 1) fetching /seg/ directly without an active session -> 429 group_limit_reached.
+            using (var bobDirect = await anon.GetAsync($"/livetv/rec/{bobPlay.Token}/seg/seg_1.ts"))
+            {
+                Assert.Equal(HttpStatusCode.TooManyRequests, bobDirect.StatusCode);
+                Assert.Equal(StreamRelayError.GroupLimitReached, await ReadReasonAsync(bobDirect));
+            }
+
+            // 5th concurrent segment for Alice on her active session -> 429 group_limit_reached (group cap 4 < user cap 8).
+            using (var fifth = await anon.GetAsync($"/livetv/rec/{alicePlay.Token}/seg/seg_5.ts"))
+            {
+                Assert.Equal(HttpStatusCode.TooManyRequests, fifth.StatusCode);
+                Assert.Equal(StreamRelayError.GroupLimitReached, await ReadReasonAsync(fifth));
+            }
         }
         finally
         {
@@ -656,9 +676,13 @@ public sealed class StreamGroupLimitTests : IDisposable
             }
         }
 
-        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
         Assert.Equal(0, registry.ActiveSegmentCountForGroup(group.Id));
         Assert.Equal(0, registry.TrackedSegmentGroupCount);
+
+        clock.Advance(TimeSpan.FromSeconds(RecordingRelay.HlsIdleSeconds + 1));
+        recordingRelay.Sweep();
+        Assert.Equal(0, registry.ActiveCount);
+        Assert.Equal(0, recordingRelay.HlsSessionCount);
     }
 
     [Fact]
@@ -712,6 +736,492 @@ public sealed class StreamGroupLimitTests : IDisposable
             Assert.Equal(3, root.GetProperty("streamLimit").GetInt32());
             Assert.Equal(JsonValueKind.Null, root.GetProperty("groupStreamLimit").ValueKind);
         }
+    }
+
+    [Fact]
+    public async Task HlsRelay_RecheckThrowsDuringSessionCreation_DisposesRegistrationWithoutLeakingSlot()
+    {
+        var catalog = CreateCatalog("alpha", 101);
+        var upstream = new StubUpstreamHandler((req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.StartsWith("/live/", StringComparison.Ordinal) && path.EndsWith("/101.m3u8", StringComparison.Ordinal))
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri("/proxy/hls/up-hls-throw/index.m3u8", UriKind.Relative);
+                return Task.FromResult(redirect);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("#EXTM3U\n#EXTINF:2.0,\n1.ts\n", Encoding.UTF8, "application/vnd.apple.mpegurl"),
+            });
+        });
+
+        FaultingStreamAccountDirectory? faultingDirectory = null;
+        using var factory = CreateFactory(
+            catalog: catalog,
+            streamUpstream: upstream,
+            maxStreams: 4,
+            wrapAccountDirectory: inner => faultingDirectory = new FaultingStreamAccountDirectory(inner));
+
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 1);
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var group = await store.CreateGroupAsync(new CreateStreamGroupCommand("HLS Fault Group", StreamLimit: 1, "root"));
+        await store.SetUserGroupAsync(new SetUserGroupCommand("42", group.Id, "root"));
+
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        var hlsUrl = await IssueStreamUrlAsync(alice, 101, format: "hls");
+        var hlsPath = new Uri(hlsUrl).AbsolutePath;
+
+        // Call #1 is GatewayEndpoints.RelayHlsPlaylistAsync; call #2 is the post-registration recheck inside HlsRelay.
+        faultingDirectory!.ArmThrowOnCall("42", throwOnCallNumber: 2, () => new InvalidOperationException("Simulated SQLite failure"));
+        using (var failedRes = await anon.GetAsync(hlsPath))
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, failedRes.StatusCode);
+        }
+
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        Assert.Equal(0, registry.ActiveCount);
+        Assert.Equal(0, registry.ActiveCountForUser("42"));
+        Assert.Equal(0, registry.ActiveCountForGroup(group.Id));
+        Assert.Equal(0, registry.TrackedGroupCount);
+
+        // A subsequent request succeeds once the transient store failure clears.
+        using var okRes = await anon.GetAsync(hlsPath);
+        Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task DvrEndpoints_RecheckThrowsDuringStreamAndSegmentAcquire_DisposesRegistrationWithoutLeakingSlot()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
+        var backend = new FakeDvrBackend();
+        var catalog = CreateCatalog("alpha", 101);
+
+        FaultingStreamAccountDirectory? faultingDirectory = null;
+        using var factory = CreateFactory(
+            clock: clock,
+            catalog: catalog,
+            dvrUpstream: new StubUpstreamHandler(backend.HandleAsync),
+            maxStreams: 4,
+            wrapAccountDirectory: inner => faultingDirectory = new FaultingStreamAccountDirectory(inner));
+
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 1);
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var group = await store.CreateGroupAsync(new CreateStreamGroupCommand("DVR Fault Group", StreamLimit: 1, "root"));
+        await store.SetUserGroupAsync(new SetUserGroupCommand("42", group.Id, "root"));
+
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        var recId = await CreateRecordingAsync(alice, 101, clock.GetUtcNow().AddHours(1), clock.GetUtcNow().AddHours(2));
+        backend.SetInProgressHls(
+            1,
+            "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:4.0,\nseg_00001.ts\n",
+            new Dictionary<string, byte[]> { ["seg_00001.ts"] = Encoding.ASCII.GetBytes("SEG-1") });
+
+        var play = await PlayRecordingAsync(alice, recId);
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        var recordingRelay = factory.Services.GetRequiredService<RecordingRelay>();
+
+        // 1) Failure during TryAcquireRecordingStreamAsync post-registration recheck (call #2) must not leak a stream slot.
+        faultingDirectory!.ArmThrowOnCall("42", throwOnCallNumber: 2, () => new InvalidOperationException("Simulated stream recheck failure"));
+        using (var failedStreamRes = await anon.GetAsync($"/livetv/rec/{play.Token}/index.m3u8"))
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, failedStreamRes.StatusCode);
+        }
+
+        Assert.Equal(0, registry.ActiveCount);
+        Assert.Equal(0, registry.ActiveCountForUser("42"));
+        Assert.Equal(0, registry.ActiveCountForGroup(group.Id));
+        Assert.Equal(0, registry.TrackedGroupCount);
+
+        // Open the DVR HLS session cleanly so segment fetch exercises TryAcquireRecordingSegmentAsync directly.
+        using (var m3u8 = await anon.GetAsync($"/livetv/rec/{play.Token}/index.m3u8"))
+        {
+            Assert.Equal(HttpStatusCode.OK, m3u8.StatusCode);
+        }
+
+        Assert.Equal(1, registry.ActiveCountForGroup(group.Id));
+
+        // 2) Failure during TryAcquireRecordingSegmentAsync post-registration recheck (call #2) must not leak a segment slot.
+        faultingDirectory.ArmThrowOnCall("42", throwOnCallNumber: 2, () => new InvalidOperationException("Simulated segment recheck failure"));
+        using (var failedSegRes = await anon.GetAsync($"/livetv/rec/{play.Token}/seg/seg_00001.ts"))
+        {
+            Assert.Equal(HttpStatusCode.InternalServerError, failedSegRes.StatusCode);
+        }
+
+        Assert.Equal(0, registry.ActiveSegmentCountForGroup(group.Id));
+        Assert.Equal(0, registry.TrackedSegmentGroupCount);
+
+        // Clean up the HLS session.
+        clock.Advance(TimeSpan.FromSeconds(RecordingRelay.HlsIdleSeconds + 1));
+        recordingRelay.Sweep();
+        Assert.Equal(0, registry.ActiveCount);
+    }
+
+    [Fact]
+    public async Task RecordingRelay_CancelUserDuringPlaylistSessionCreation_DoesNotThrowObjectDisposedOrLeak()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
+        var backendConfig = new DispatcharrBackendConfig("alpha", "Alpha", BackendBaseUrl, _alphaKeyFile, 1);
+        var backendRegistry = new FileBackendRegistry([backendConfig]);
+        using var registry = new ActiveStreamRegistry(maxStreams: 4);
+
+        var httpHandler = new StubUpstreamHandler((req, ct) =>
+        {
+            ct.ThrowIfCancellationRequested();
+            if (req.RequestUri!.AbsolutePath.EndsWith("/file/", StringComparison.Ordinal))
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri($"{BackendBaseUrl}/api/channels/recordings/1/hls/index.m3u8");
+                return Task.FromResult(redirect);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:4.0,\nseg_00001.ts\n", Encoding.UTF8, "application/x-mpegURL"),
+            });
+        });
+
+        using var relay = new RecordingRelay(
+            new StubHttpClientFactory(httpHandler),
+            backendRegistry,
+            Options.Create(new DvrOptions()),
+            NullLogger<RecordingRelay>.Instance,
+            clock);
+
+        var token = new RecordingToken("42", "alpha", 1, 0, clock.GetUtcNow().AddMinutes(5).ToUnixTimeSeconds());
+
+        // 1) RelayPlaylistAsync when CancelUser fires right after TryRegister returns:
+        // must never throw ObjectDisposedException, never leave a dead entry in _hlsSessions, and never leak a slot.
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        await relay.RelayPlaylistAsync(
+            context,
+            token,
+            "raw-token-cancel-race",
+            _ =>
+            {
+                var regResult = registry.TryRegister("42", userStreamLimit: 2, dispatcharrRecordingId: 1);
+                Assert.Equal(StreamRegistrationStatus.Registered, regResult.Status);
+                registry.CancelUser("42");
+                return Task.FromResult<(StreamRegistration?, IResult?)>((regResult.Registration, null));
+            },
+            CancellationToken.None);
+
+        Assert.NotEqual(StatusCodes.Status500InternalServerError, context.Response.StatusCode);
+        Assert.Equal(0, registry.ActiveCount);
+        Assert.Equal(0, relay.HlsSessionCount);
+
+        // 2) Concurrent CancelUser race during TryAdoptHlsSessionAsync (/file -> /hls promotion):
+        // must never leave a dead session entry or leak a registration slot.
+        for (var i = 0; i < 60; i++)
+        {
+            var regResult = registry.TryRegister("42", userStreamLimit: 2, dispatcharrRecordingId: 1);
+            Assert.Equal(StreamRegistrationStatus.Registered, regResult.Status);
+            var reg = regResult.Registration!;
+
+            var rawToken = $"raw-adopt-{i}";
+            var writeCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var fileContext = new DefaultHttpContext();
+            fileContext.Response.Body = new SignalingMemoryStream(writeCompleted);
+
+            var cancelTask = Task.Run(async () =>
+            {
+                await writeCompleted.Task;
+                registry.CancelUser("42");
+            });
+
+            var promoted = false;
+            try
+            {
+                promoted = await relay.RelayFileAsync(fileContext, token, rawToken, reg, reg.CancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                if (!promoted)
+                {
+                    await reg.DisposeAsync();
+                }
+            }
+
+            await cancelTask;
+            Assert.Equal(0, registry.ActiveCount);
+            Assert.Equal(0, relay.HlsSessionCount);
+        }
+    }
+
+    [Fact]
+    public async Task RecordingRelay_ConcurrentPlaylistOnNewSession_RequestAFailsAfterRequestBSucceeds_KeepsSessionAndSlot()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
+        var backend = new FakeDvrBackend();
+        var catalog = CreateCatalog("alpha", 101);
+
+        var requestAEnteredUpstream = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRequestA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var playlistCalls = 0;
+
+        backend.CustomPlaylistHandler = async (_, ct) =>
+        {
+            var call = Interlocked.Increment(ref playlistCalls);
+            if (call == 1)
+            {
+                requestAEnteredUpstream.TrySetResult();
+                await releaseRequestA.Task.WaitAsync(ct);
+                return new HttpResponseMessage(HttpStatusCode.BadGateway);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:4.0,\nseg_00001.ts\n", Encoding.UTF8, "application/x-mpegURL"),
+            };
+        };
+
+        using var factory = CreateFactory(
+            clock: clock,
+            catalog: catalog,
+            dvrUpstream: new StubUpstreamHandler(backend.HandleAsync),
+            maxStreams: 6);
+
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 2);
+        await EnableUserAsync(factory, "43", "bob", "alpha", streamLimit: 2);
+
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var group = await store.CreateGroupAsync(new CreateStreamGroupCommand("Concurrent HLS Group", StreamLimit: 1, "root"));
+        await store.SetUserGroupAsync(new SetUserGroupCommand("42", group.Id, "root"));
+        await store.SetUserGroupAsync(new SetUserGroupCommand("43", group.Id, "root"));
+
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var bob = CreateClientForPort(factory, PublicPort, BobToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        var aliceRecId = await CreateRecordingAsync(alice, 101, clock.GetUtcNow().AddHours(1), clock.GetUtcNow().AddHours(2));
+        var bobRecId = await CreateRecordingAsync(bob, 101, clock.GetUtcNow().AddHours(1), clock.GetUtcNow().AddHours(2));
+        backend.SetInProgressHls(1, "#EXTM3U\n#EXTINF:4.0,\nseg_00001.ts\n", new Dictionary<string, byte[]>());
+        backend.SetInProgressHls(2, "#EXTM3U\n#EXTINF:4.0,\nseg_00001.ts\n", new Dictionary<string, byte[]>());
+
+        var alicePlay = await PlayRecordingAsync(alice, aliceRecId);
+        var bobPlay = await PlayRecordingAsync(bob, bobRecId);
+
+        // Request A creates and publishes the brand-new session, then stalls upstream.
+        var requestATask = anon.GetAsync($"/livetv/rec/{alicePlay.Token}/index.m3u8");
+        await requestAEnteredUpstream.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Request B joins the same session and serves 200 OK.
+        using (var responseB = await anon.GetAsync($"/livetv/rec/{alicePlay.Token}/index.m3u8"))
+        {
+            Assert.Equal(HttpStatusCode.OK, responseB.StatusCode);
+        }
+
+        // Request A now fails (502); because B already served the session, A must NOT roll it back.
+        releaseRequestA.TrySetResult();
+        using (var responseA = await requestATask.WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            Assert.Equal(HttpStatusCode.BadGateway, responseA.StatusCode);
+        }
+
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        var recordingRelay = factory.Services.GetRequiredService<RecordingRelay>();
+        Assert.Equal(1, recordingRelay.HlsSessionCount);
+        Assert.Equal(1, registry.ActiveCount);
+        Assert.Equal(1, registry.ActiveCountForUser("42"));
+        Assert.Equal(1, registry.ActiveCountForGroup(group.Id));
+
+        // Group slot is still held for Alice's live playback, so Bob is blocked with 429 group_limit_reached.
+        using (var bobBlocked = await anon.GetAsync($"/livetv/rec/{bobPlay.Token}/index.m3u8"))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, bobBlocked.StatusCode);
+            Assert.Equal(StreamRelayError.GroupLimitReached, await ReadReasonAsync(bobBlocked));
+        }
+
+        // Idle sweep cleanly frees the slot.
+        clock.Advance(TimeSpan.FromSeconds(RecordingRelay.HlsIdleSeconds + 1));
+        recordingRelay.Sweep();
+        Assert.Equal(0, registry.ActiveCount);
+        Assert.Equal(0, recordingRelay.HlsSessionCount);
+    }
+
+    [Fact]
+    public async Task RecordingRelay_ConcurrentHlsToFileRedirect_LoserExitsHlsSessionBeforeAcquiringFileSlot()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
+        var backend = new FakeDvrBackend();
+        var catalog = CreateCatalog("alpha", 101);
+
+        var requestAEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requestBEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseA = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseB = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var playlistCalls = 0;
+
+        backend.CustomPlaylistHandler = async (id, ct) =>
+        {
+            var call = Interlocked.Increment(ref playlistCalls);
+            if (call == 1)
+            {
+                requestAEntered.TrySetResult();
+                await releaseA.Task.WaitAsync(ct);
+            }
+            else if (call == 2)
+            {
+                requestBEntered.TrySetResult();
+                await releaseB.Task.WaitAsync(ct);
+            }
+
+            var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+            redirect.Headers.Location = new Uri($"{BackendBaseUrl}/api/channels/recordings/{id}/file/");
+            return redirect;
+        };
+
+        using var factory = CreateFactory(
+            clock: clock,
+            catalog: catalog,
+            dvrUpstream: new StubUpstreamHandler(backend.HandleAsync),
+            maxStreams: 6);
+
+        // Alice has streamLimit = 1: if loser B still holds a ref on the HLS session after winner A finishes,
+        // B's acquireFileRegistration will double-charge and fail with 429 user_limit_reached.
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 1);
+
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        var aliceRecId = await CreateRecordingAsync(alice, 101, clock.GetUtcNow().AddHours(1), clock.GetUtcNow().AddHours(2));
+        backend.SetFileBytes(1, Encoding.ASCII.GetBytes("REDIRECTED-CONCURRENT-FILE"));
+        var play = await PlayRecordingAsync(alice, aliceRecId);
+
+        // Both A and B enter the same HLS session before either receives the 302 -> /file/ redirect.
+        var taskA = anon.GetAsync($"/livetv/rec/{play.Token}/index.m3u8");
+        await requestAEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var taskB = anon.GetAsync($"/livetv/rec/{play.Token}/index.m3u8");
+        await requestBEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Let winner A claim the HLS session for /file/ and complete completely.
+        releaseA.TrySetResult();
+        using (var resA = await taskA.WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            Assert.Equal(HttpStatusCode.OK, resA.StatusCode);
+            Assert.Equal("REDIRECTED-CONCURRENT-FILE", await resA.Content.ReadAsStringAsync());
+        }
+
+        // Now release loser B: B must exit the HLS session (freeing A's detached slot) before acquiring its own file slot.
+        releaseB.TrySetResult();
+        using (var resB = await taskB.WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            Assert.Equal(HttpStatusCode.OK, resB.StatusCode);
+            Assert.Equal("REDIRECTED-CONCURRENT-FILE", await resB.Content.ReadAsStringAsync());
+        }
+
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        var recordingRelay = factory.Services.GetRequiredService<RecordingRelay>();
+        Assert.Equal(0, registry.ActiveCount);
+        Assert.Equal(0, registry.ActiveCountForUser("42"));
+        Assert.Equal(0, recordingRelay.HlsSessionCount);
+    }
+
+    [Fact]
+    public async Task DvrSegmentEndpoint_NoActiveSessionOrAfterIdleSweep_LazilyAcquiresCountedHlsSessionAndEnforcesLimits()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
+        var backend = new FakeDvrBackend();
+        var catalog = CreateCatalog("alpha", 101);
+
+        using var factory = CreateFactory(
+            clock: clock,
+            catalog: catalog,
+            dvrUpstream: new StubUpstreamHandler(backend.HandleAsync),
+            maxStreams: 6);
+
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 2);
+        await EnableUserAsync(factory, "43", "bob", "alpha", streamLimit: 2);
+
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var group = await store.CreateGroupAsync(new CreateStreamGroupCommand("Strict Seg Group", StreamLimit: 1, "root"));
+        await store.SetUserGroupAsync(new SetUserGroupCommand("42", group.Id, "root"));
+        await store.SetUserGroupAsync(new SetUserGroupCommand("43", group.Id, "root"));
+
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var bob = CreateClientForPort(factory, PublicPort, BobToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        var aliceRecId = await CreateRecordingAsync(alice, 101, clock.GetUtcNow().AddHours(1), clock.GetUtcNow().AddHours(2));
+        var bobRecId = await CreateRecordingAsync(bob, 101, clock.GetUtcNow().AddHours(1), clock.GetUtcNow().AddHours(2));
+        backend.SetInProgressHls(
+            1,
+            "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:4.0,\nseg_00001.ts\n",
+            new Dictionary<string, byte[]> { ["seg_00001.ts"] = Encoding.ASCII.GetBytes("ALICE-SEG") });
+        backend.SetInProgressHls(
+            2,
+            "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:4.0,\nseg_00001.ts\n",
+            new Dictionary<string, byte[]> { ["seg_00001.ts"] = Encoding.ASCII.GetBytes("BOB-SEG") });
+
+        var alicePlay = await PlayRecordingAsync(alice, aliceRecId);
+        var bobPlay = await PlayRecordingAsync(bob, bobRecId);
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        var recordingRelay = factory.Services.GetRequiredService<RecordingRelay>();
+
+        // Open Alice's playlist, then pause past the 45s idle sweep so the session is evicted.
+        using (var m3u8 = await anon.GetAsync($"/livetv/rec/{alicePlay.Token}/index.m3u8"))
+        {
+            Assert.Equal(HttpStatusCode.OK, m3u8.StatusCode);
+        }
+
+        clock.Advance(TimeSpan.FromSeconds(RecordingRelay.HlsIdleSeconds + 1));
+        recordingRelay.Sweep();
+        Assert.Equal(0, registry.ActiveCount);
+        Assert.Equal(0, recordingRelay.HlsSessionCount);
+
+        // Alice resumes by fetching /seg/ directly -> lazily recreates the counted HLS session (1 slot).
+        using (var seg = await anon.GetAsync($"/livetv/rec/{alicePlay.Token}/seg/seg_00001.ts"))
+        {
+            Assert.Equal(HttpStatusCode.OK, seg.StatusCode);
+            Assert.Equal("ALICE-SEG", await seg.Content.ReadAsStringAsync());
+        }
+
+        Assert.Equal(1, registry.ActiveCount);
+        Assert.Equal(1, registry.ActiveCountForUser("42"));
+        Assert.Equal(1, registry.ActiveCountForGroup(group.Id));
+        Assert.Equal(1, recordingRelay.HlsSessionCount);
+
+        // While Alice's lazily recreated session holds the group slot, Bob fetching /seg/ directly gets 429 group_limit_reached.
+        using (var bobBlocked = await anon.GetAsync($"/livetv/rec/{bobPlay.Token}/seg/seg_00001.ts"))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, bobBlocked.StatusCode);
+            Assert.Equal(StreamRelayError.GroupLimitReached, await ReadReasonAsync(bobBlocked));
+        }
+
+        // Sweep Alice's session -> Bob fetching a missing segment (404) rolls back the unserved session without leaking a slot.
+        clock.Advance(TimeSpan.FromSeconds(RecordingRelay.HlsIdleSeconds + 1));
+        recordingRelay.Sweep();
+        Assert.Equal(0, registry.ActiveCount);
+
+        using (var bobMissing = await anon.GetAsync($"/livetv/rec/{bobPlay.Token}/seg/missing.ts"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, bobMissing.StatusCode);
+        }
+
+        Assert.Equal(0, registry.ActiveCount);
+        Assert.Equal(0, recordingRelay.HlsSessionCount);
+
+        // Bob fetching a valid segment directly now succeeds and takes the group slot.
+        using (var bobOk = await anon.GetAsync($"/livetv/rec/{bobPlay.Token}/seg/seg_00001.ts"))
+        {
+            Assert.Equal(HttpStatusCode.OK, bobOk.StatusCode);
+            Assert.Equal("BOB-SEG", await bobOk.Content.ReadAsStringAsync());
+        }
+
+        Assert.Equal(1, registry.ActiveCountForGroup(group.Id));
+        Assert.Equal(1, recordingRelay.HlsSessionCount);
     }
 
     public void Dispose()
@@ -1113,6 +1623,67 @@ public sealed class StreamGroupLimitTests : IDisposable
             new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
+    private sealed class FaultingStreamAccountDirectory(IStreamAccountDirectory inner) : IStreamAccountDirectory
+    {
+        private readonly object _gate = new();
+        private string? _targetUserId;
+        private int _throwOnCallNumber;
+        private int _observedCalls;
+        private Func<Exception>? _exceptionFactory;
+
+        public void ArmThrowOnCall(string siloUserId, int throwOnCallNumber, Func<Exception> exceptionFactory)
+        {
+            lock (_gate)
+            {
+                _targetUserId = siloUserId;
+                _throwOnCallNumber = throwOnCallNumber;
+                _observedCalls = 0;
+                _exceptionFactory = exceptionFactory;
+            }
+        }
+
+        public Task<StreamAccount?> FindAsync(
+            string siloUserId,
+            CancellationToken cancellationToken = default)
+        {
+            Func<Exception>? toThrow = null;
+            lock (_gate)
+            {
+                if (string.Equals(_targetUserId, siloUserId, StringComparison.Ordinal))
+                {
+                    _observedCalls++;
+                    if (_observedCalls == _throwOnCallNumber)
+                    {
+                        toThrow = _exceptionFactory;
+                        _targetUserId = null;
+                        _exceptionFactory = null;
+                    }
+                }
+            }
+
+            if (toThrow is not null)
+            {
+                throw toThrow();
+            }
+
+            return inner.FindAsync(siloUserId, cancellationToken);
+        }
+    }
+
+    private sealed class StubHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
+    }
+
+    private sealed class SignalingMemoryStream(TaskCompletionSource writeCompleted) : MemoryStream
+    {
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await base.WriteAsync(buffer, cancellationToken);
+            writeCompleted.TrySetResult();
+        }
+    }
+
     private sealed class FakeDvrBackend
     {
         private readonly object _gate = new();
@@ -1124,6 +1695,7 @@ public sealed class StreamGroupLimitTests : IDisposable
         public Dictionary<int, (TaskCompletionSource Started, Task Release)> GatedFileIds { get; } = new();
         public HashSet<int> RedirectHlsToFileIds { get; } = new();
         public Func<CancellationToken, Stream>? GatedSegmentStreamFactory { get; set; }
+        public Func<int, CancellationToken, Task<HttpResponseMessage>>? CustomPlaylistHandler { get; set; }
 
         public void SetFileBytes(int id, byte[] bytes)
         {
@@ -1238,6 +1810,11 @@ public sealed class StreamGroupLimitTests : IDisposable
                     if (parts.Length == 3 && parts[1] == "hls" && request.Method == HttpMethod.Get)
                     {
                         var segPath = parts[2];
+                        if (segPath == "index.m3u8" && CustomPlaylistHandler is not null)
+                        {
+                            return await CustomPlaylistHandler(id, cancellationToken);
+                        }
+
                         if (segPath == "index.m3u8" && RedirectHlsToFileIds.Contains(id))
                         {
                             var redirect = new HttpResponseMessage(HttpStatusCode.Found);
