@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
+using System.Text;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Catalog;
@@ -11,6 +13,8 @@ using Grainwave.LiveGateway.Storage;
 using Grainwave.LiveGateway.Streams;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
+using Microsoft.Net.Http.Headers;
 
 namespace Grainwave.LiveGateway.Endpoints;
 
@@ -177,11 +181,13 @@ public static class AdminEndpoints
     }
 
     private static async Task<IResult> GetUsersAsync(
+        HttpContext httpContext,
         IGatewayStore store,
         CancellationToken cancellationToken)
     {
         var users = await store.ListUsersAsync(cancellationToken);
-        return Results.Ok(new AdminUsersResponse(users.Select(ToResponse).ToList()));
+        httpContext.Response.Headers.ETag = FormatETag(ComputeUsersETag(users));
+        return Results.Ok(new AdminUsersResponse(users.Select(static user => ToResponse(user)).ToList()));
     }
 
     private static async Task<IResult> PutUserAsync(
@@ -209,6 +215,8 @@ public static class AdminEndpoints
                 GatewayProblemCodes.InvalidRequest);
         }
 
+        var ifMatch = ParseIfMatch(httpContext.Request.Headers[HeaderNames.IfMatch]);
+
         await using var userLock = await userLocks.AcquireAsync(normalizedId, cancellationToken);
 
         var actor = httpContext.User.FindFirst(SiloClaims.Username)?.Value
@@ -221,6 +229,12 @@ public static class AdminEndpoints
         var activeStreams = httpContext.RequestServices.GetService<ActiveStreamRegistry>();
 
         var existing = await store.FindUserAsync(normalizedId, cancellationToken);
+        if (ifMatch.IsRequired && !ifMatch.MatchesExisting(existing?.UpdatedAt))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status412PreconditionFailed,
+                GatewayProblemCodes.PreconditionFailed);
+        }
 
         if (request.Enabled)
         {
@@ -256,8 +270,120 @@ public static class AdminEndpoints
                 }
             }
 
+            var effectiveStreamLimit = request.StreamLimit ?? existing?.StreamLimit ?? 1;
+            var effectiveUsername = !string.IsNullOrWhiteSpace(request.Username)
+                ? request.Username.Trim()
+                : existing?.Username ?? string.Empty;
+
+            var canRecordPreCallIntent = DispatcharrProvisioner.TryBuildGrainwaveUsername(
+                normalizedId,
+                out var deterministicUsername)
+                && (existingDispatcharrUsername is null
+                    || string.Equals(existingDispatcharrUsername, deterministicUsername, StringComparison.Ordinal));
+
             if (!isBackendSwitch)
             {
+                if (existing is { Enabled: true }
+                    && hasExistingCredentials
+                    && existingDispatcharrUserId is int existingDaUserId
+                    && !string.IsNullOrWhiteSpace(existingDispatcharrUsername)
+                    && canRecordPreCallIntent)
+                {
+                    var priorPendingBeforeMetadata = await store.ListPendingBackendRevocationsAsync(normalizedId, cancellationToken);
+                    var hadPriorPendingAuthBeforeMetadata = await store.HasPendingAuthRevocationAsync(normalizedId, cancellationToken);
+                    if (priorPendingBeforeMetadata.Count == 0 && !hadPriorPendingAuthBeforeMetadata)
+                    {
+                        StoredUserSummary metadataUpdated;
+                        try
+                        {
+                            metadataUpdated = await store.UpsertEnabledUserAsync(
+                                new UpsertEnabledUserCommand(
+                                    normalizedId,
+                                    request.Username,
+                                    backend.Id,
+                                    effectiveStreamLimit,
+                                    existingDaUserId,
+                                    existingDispatcharrUsername,
+                                    ApiKey: null,
+                                    XcPassword: null,
+                                    actor,
+                                    IfMatch: ifMatch,
+                                    MetadataOnly: true),
+                                cancellationToken);
+                        }
+                        catch (StorePreconditionFailedException)
+                        {
+                            return GatewayProblem.Result(
+                                StatusCodes.Status412PreconditionFailed,
+                                GatewayProblemCodes.PreconditionFailed);
+                        }
+
+                        var syncPending = false;
+                        try
+                        {
+                            var metadataProvisioned = await provisioner.EnsureUserAsync(
+                                new DispatcharrEnsureUserRequest(
+                                    normalizedId,
+                                    effectiveUsername,
+                                    effectiveStreamLimit,
+                                    existingDaUserId,
+                                    existingDispatcharrUsername,
+                                    HasExistingCredentials: true),
+                                backend,
+                                cancellationToken);
+
+                            if (metadataProvisioned.ApiKey is not null || metadataProvisioned.XcPassword is not null)
+                            {
+                                try
+                                {
+                                    await store.RecordPendingBackendRevocationAsync(
+                                        normalizedId,
+                                        backend.Id,
+                                        metadataProvisioned.DispatcharrUserId,
+                                        metadataProvisioned.DispatcharrUsername,
+                                        CancellationToken.None);
+
+                                    metadataUpdated = await store.UpsertEnabledUserAsync(
+                                        new UpsertEnabledUserCommand(
+                                            normalizedId,
+                                            request.Username,
+                                            backend.Id,
+                                            effectiveStreamLimit,
+                                            metadataProvisioned.DispatcharrUserId,
+                                            metadataProvisioned.DispatcharrUsername,
+                                            metadataProvisioned.ApiKey,
+                                            metadataProvisioned.XcPassword,
+                                            actor),
+                                        cancellationToken);
+                                }
+                                catch
+                                {
+                                    await TryRollbackProvisionedUserAsync(
+                                        store,
+                                        provisioner,
+                                        logger,
+                                        normalizedId,
+                                        metadataProvisioned,
+                                        backend);
+                                    throw;
+                                }
+                            }
+                        }
+                        catch (Exception ex) when (ex is ProvisionerNotConfiguredException or ProvisionerUnavailableException)
+                        {
+                            syncPending = true;
+                            logger.LogWarning(
+                                "Updated metadata for user {SiloUserId} on backend {BackendId}, but Dispatcharr metadata sync failed ({ErrorType}); keeping row change with syncPending=true",
+                                normalizedId,
+                                backend.Id,
+                                ex.GetType().Name);
+                        }
+
+                        httpContext.Response.Headers.ETag = FormatETag(metadataUpdated.UpdatedAt);
+                        return Results.Ok(ToResponse(metadataUpdated, syncPending));
+                    }
+                }
+
                 // Drain any pending revocations left on other backends before touching the current backend.
                 var preRevokeFailure = await RevokePendingBackendsAsync(
                     normalizedId,
@@ -272,17 +398,6 @@ public static class AdminEndpoints
                     return preRevokeFailure;
                 }
             }
-
-            var effectiveStreamLimit = request.StreamLimit ?? existing?.StreamLimit ?? 1;
-            var effectiveUsername = !string.IsNullOrWhiteSpace(request.Username)
-                ? request.Username.Trim()
-                : existing?.Username ?? string.Empty;
-
-            var canRecordPreCallIntent = DispatcharrProvisioner.TryBuildGrainwaveUsername(
-                normalizedId,
-                out var deterministicUsername)
-                && (existingDispatcharrUsername is null
-                    || string.Equals(existingDispatcharrUsername, deterministicUsername, StringComparison.Ordinal));
 
             var hadPriorPendingForTarget = false;
             if (canRecordPreCallIntent)
@@ -537,8 +652,41 @@ public static class AdminEndpoints
                         provisioned.DispatcharrUsername,
                         provisioned.ApiKey,
                         provisioned.XcPassword,
-                        actor),
+                        actor,
+                        IfMatch: ifMatch),
                     cancellationToken);
+            }
+            catch (StorePreconditionFailedException)
+            {
+                if (existing is not null
+                    && (existing.Enabled || existing.HasCredentials)
+                    && (isBackendSwitch || newlyProvisionedOrRotated))
+                {
+                    await TryFailClosedLocallyAsync(
+                        store,
+                        activeStreams,
+                        logger,
+                        normalizedId,
+                        request.Username,
+                        existing,
+                        actor,
+                        skipPendingRevocation: isBackendSwitch);
+                }
+
+                if (newlyProvisionedOrRotated)
+                {
+                    await TryRollbackProvisionedUserAsync(
+                        store,
+                        provisioner,
+                        logger,
+                        normalizedId,
+                        provisioned,
+                        backend);
+                }
+
+                return GatewayProblem.Result(
+                    StatusCodes.Status412PreconditionFailed,
+                    GatewayProblemCodes.PreconditionFailed);
             }
             catch
             {
@@ -576,17 +724,29 @@ public static class AdminEndpoints
                 activeStreams?.CancelUser(normalizedId);
             }
 
+            httpContext.Response.Headers.ETag = FormatETag(updated.UpdatedAt);
             return Results.Ok(ToResponse(updated));
         }
 
-        var disableResult = await store.DisableUserAsync(
-            new DisableUserCommand(
-                normalizedId,
-                request.Username,
-                request.BackendId,
-                request.StreamLimit,
-                actor),
-            cancellationToken);
+        DisableUserResult disableResult;
+        try
+        {
+            disableResult = await store.DisableUserAsync(
+                new DisableUserCommand(
+                    normalizedId,
+                    request.Username,
+                    request.BackendId,
+                    request.StreamLimit,
+                    actor,
+                    IfMatch: ifMatch),
+                cancellationToken);
+        }
+        catch (StorePreconditionFailedException)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status412PreconditionFailed,
+                GatewayProblemCodes.PreconditionFailed);
+        }
 
         activeStreams?.CancelUser(normalizedId);
 
@@ -603,6 +763,7 @@ public static class AdminEndpoints
             return disableFailure;
         }
 
+        httpContext.Response.Headers.ETag = FormatETag(disableResult.User.UpdatedAt);
         return Results.Ok(ToResponse(disableResult.User));
     }
 
@@ -823,7 +984,7 @@ public static class AdminEndpoints
         siloUserId.Length is > 0 and <= MaxUserIdLength
         && !siloUserId.Any(static ch => char.IsWhiteSpace(ch) || char.IsControl(ch));
 
-    private static AdminUserResponse ToResponse(StoredUserSummary user) =>
+    private static AdminUserResponse ToResponse(StoredUserSummary user, bool syncPending = false) =>
         new(
             user.SiloUserId,
             user.Username,
@@ -835,7 +996,86 @@ public static class AdminEndpoints
             user.StreamLimit,
             user.RevocationEpoch,
             user.CreatedAt,
-            user.UpdatedAt);
+            user.UpdatedAt,
+            syncPending);
+
+    private static string FormatETag(string value) => $"\"{value}\"";
+
+    private static string ComputeUsersETag(IReadOnlyList<StoredUserSummary> users)
+    {
+        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        WriteHashString(hasher, "admin-users-v1");
+        WriteHashInt32(hasher, users.Count);
+        for (var i = 0; i < users.Count; i++)
+        {
+            WriteHashString(hasher, users[i].SiloUserId);
+            WriteHashString(hasher, users[i].UpdatedAt);
+        }
+
+        return Convert.ToHexStringLower(hasher.GetHashAndReset());
+    }
+
+    private static void WriteHashInt32(IncrementalHash hasher, int value)
+    {
+        Span<byte> buffer = stackalloc byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(buffer, value);
+        hasher.AppendData(buffer);
+    }
+
+    private static void WriteHashString(IncrementalHash hasher, string value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value);
+        WriteHashInt32(hasher, bytes.Length);
+        hasher.AppendData(bytes);
+    }
+
+    private static IfMatchCondition ParseIfMatch(StringValues headerValues)
+    {
+        if (headerValues.Count == 0)
+        {
+            return IfMatchCondition.None;
+        }
+
+        var tags = new List<string>();
+        foreach (var rawHeader in headerValues)
+        {
+            if (string.IsNullOrWhiteSpace(rawHeader))
+            {
+                continue;
+            }
+
+            foreach (var rawTag in rawHeader.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (rawTag == "*")
+                {
+                    return IfMatchCondition.Any;
+                }
+
+                // RFC 9110 section 13.1.1: If-Match uses strong comparison; weak ETags never match.
+                if (rawTag.StartsWith("W/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var tag = rawTag;
+                if (tag.Length >= 2 && tag[0] == '"' && tag[^1] == '"')
+                {
+                    tag = tag[1..^1];
+                }
+                else if (tag.Contains('"', StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (tag.Length > 0)
+                {
+                    tags.Add(tag);
+                }
+            }
+        }
+
+        return IfMatchCondition.FromStrongTags(tags);
+    }
 }
 
 public sealed record UpsertAdminUserRequest(
@@ -855,7 +1095,8 @@ public sealed record AdminUserResponse(
     int StreamLimit,
     int RevocationEpoch,
     string CreatedAt,
-    string UpdatedAt);
+    string UpdatedAt,
+    bool SyncPending = false);
 
 public sealed record AdminUsersResponse(IReadOnlyList<AdminUserResponse> Users);
 

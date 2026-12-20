@@ -32,7 +32,9 @@ public sealed record UpsertEnabledUserCommand(
     string DispatcharrUsername,
     string? ApiKey,
     string? XcPassword,
-    string Actor);
+    string Actor,
+    IfMatchCondition? IfMatch = null,
+    bool MetadataOnly = false);
 
 public sealed record DisableUserCommand(
     string SiloUserId,
@@ -40,7 +42,8 @@ public sealed record DisableUserCommand(
     string? BackendId,
     int? StreamLimit,
     string Actor,
-    bool SkipPendingRevocation = false);
+    bool SkipPendingRevocation = false,
+    IfMatchCondition? IfMatch = null);
 
 public sealed record DisableUserResult(
     StoredUserSummary User,
@@ -135,6 +138,10 @@ public sealed class IfMatchCondition
         return new(isRequired: true, isAny: false, tags: tags);
     }
 
+    public bool IsRequired => _isRequired;
+
+    public bool IsAny => _isAny;
+
     public bool Matches(string currentETag)
     {
         if (!_isRequired || _isAny)
@@ -151,6 +158,21 @@ public sealed class IfMatchCondition
         }
 
         return false;
+    }
+
+    public bool MatchesExisting(string? currentETag)
+    {
+        if (!_isRequired)
+        {
+            return true;
+        }
+
+        if (currentETag is null)
+        {
+            return false;
+        }
+
+        return Matches(currentETag);
     }
 }
 
@@ -225,6 +247,9 @@ public interface IUserSyncStore : IUserFollows
         IfMatchCondition ifMatch,
         CancellationToken cancellationToken = default);
 }
+
+public sealed class StorePreconditionFailedException()
+    : InvalidOperationException("The stored row changed since the supplied If-Match precondition.");
 
 public interface IGatewayStore : IUserStore, IUserUsernameBackfill
 {

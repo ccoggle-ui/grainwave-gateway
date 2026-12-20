@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Collections.Concurrent;
+using System.Data;
 using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -327,7 +328,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         ArgumentException.ThrowIfNullOrWhiteSpace(command.DispatcharrUsername);
 
         await using var connection = await OpenReadyConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
         var existing = await connection.QuerySingleOrDefaultAsync<ExistingUserRow>(
             new CommandDefinition(
@@ -342,13 +343,80 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                        xc_password_enc      AS XcPasswordEnc,
                        stream_limit         AS StreamLimit,
                        revocation_epoch     AS RevocationEpoch,
-                       created_at           AS CreatedAt
+                       created_at           AS CreatedAt,
+                       updated_at           AS UpdatedAt
                 FROM users
                 WHERE silo_user_id = @SiloUserId;
                 """,
                 new { command.SiloUserId },
                 transaction: transaction,
                 cancellationToken: cancellationToken));
+
+        if (command.IfMatch is { IsRequired: true } ifMatch
+            && !ifMatch.MatchesExisting(existing?.UpdatedAt))
+        {
+            throw new StorePreconditionFailedException();
+        }
+
+        if (command.MetadataOnly)
+        {
+            if (existing is not { Enabled: 1 }
+                || !string.Equals(existing.BackendId, command.BackendId, StringComparison.Ordinal)
+                || existing.ApiKeyEnc is null
+                || existing.XcPasswordEnc is null
+                || existing.DispatcharrUserId is not int existingDispatcharrUserId
+                || string.IsNullOrWhiteSpace(existing.DispatcharrUsername))
+            {
+                throw new InvalidOperationException(
+                    "Metadata-only update requires an existing enabled user with stored credentials on the same backend.");
+            }
+
+            var metadataNow = NowIso();
+            var metadataUsername = ResolveUsername(command.Username, existing.Username);
+
+            await connection.ExecuteAsync(
+                new CommandDefinition(
+                    """
+                    UPDATE users
+                    SET username     = @Username,
+                        stream_limit = @StreamLimit,
+                        updated_at   = @UpdatedAt
+                    WHERE silo_user_id = @SiloUserId;
+                    """,
+                    new
+                    {
+                        command.SiloUserId,
+                        Username = metadataUsername,
+                        command.StreamLimit,
+                        UpdatedAt = metadataNow,
+                    },
+                    transaction: transaction,
+                    cancellationToken: cancellationToken));
+
+            await InsertAuditAsync(
+                connection,
+                transaction,
+                metadataNow,
+                command.Actor,
+                "user.update",
+                command.SiloUserId,
+                cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return new StoredUserSummary(
+                command.SiloUserId,
+                metadataUsername,
+                Enabled: true,
+                existing.BackendId,
+                existingDispatcharrUserId,
+                existing.DispatcharrUsername,
+                HasCredentials: true,
+                command.StreamLimit,
+                existing.RevocationEpoch,
+                existing.CreatedAt,
+                metadataNow);
+        }
 
         var apiKeyEnc = command.ApiKey is not null
             ? _protector.Protect(command.ApiKey, SecretAad(command.SiloUserId, "api_key"))
@@ -472,7 +540,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         ArgumentException.ThrowIfNullOrWhiteSpace(command.SiloUserId);
 
         await using var connection = await OpenReadyConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
         var existing = await connection.QuerySingleOrDefaultAsync<ExistingUserRow>(
             new CommandDefinition(
@@ -487,13 +555,20 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                        xc_password_enc      AS XcPasswordEnc,
                        stream_limit         AS StreamLimit,
                        revocation_epoch     AS RevocationEpoch,
-                       created_at           AS CreatedAt
+                       created_at           AS CreatedAt,
+                       updated_at           AS UpdatedAt
                 FROM users
                 WHERE silo_user_id = @SiloUserId;
                 """,
                 new { command.SiloUserId },
                 transaction: transaction,
                 cancellationToken: cancellationToken));
+
+        if (command.IfMatch is { IsRequired: true } ifMatch
+            && !ifMatch.MatchesExisting(existing?.UpdatedAt))
+        {
+            throw new StorePreconditionFailedException();
+        }
 
         var now = NowIso();
         var createdAt = existing?.CreatedAt ?? now;
@@ -1105,6 +1180,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         public int StreamLimit { get; init; }
         public int RevocationEpoch { get; init; }
         public string CreatedAt { get; init; } = string.Empty;
+        public string UpdatedAt { get; init; } = string.Empty;
     }
 
     private sealed class PendingBackendRevocationRow
