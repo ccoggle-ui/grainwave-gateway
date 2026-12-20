@@ -589,15 +589,18 @@ public sealed class GuideCache : IGuideCache, IHostedService, IAsyncDisposable, 
             }
 
             var categories = NormalizeCategories(raw.Categories);
+            var titleMarkers = GuideTitleMarkers.StripTrailingMarkers(raw.Title ?? string.Empty);
             var programme = new GuideProgramme(
                 raw.Id ?? string.Empty,
                 raw.StartTime.ToUniversalTime(),
                 raw.EndTime.ToUniversalTime(),
-                raw.Title ?? string.Empty,
+                titleMarkers.Title,
                 raw.SubTitle,
                 raw.Description,
                 categories,
-                raw.IsLive);
+                raw.IsLive || titleMarkers.IsLive,
+                raw.IsNew || titleMarkers.IsNew,
+                raw.IsPremiere || titleMarkers.IsPremiere);
 
             foreach (var channelId in targetChannelIds)
             {
@@ -898,8 +901,13 @@ public sealed class GuideCache : IGuideCache, IHostedService, IAsyncDisposable, 
                     WriteString(hasher, cat);
                 }
 
-                Span<byte> liveByte = [programme.IsLive ? (byte)1 : (byte)0];
-                hasher.AppendData(liveByte);
+                Span<byte> flagBytes =
+                [
+                    programme.IsLive ? (byte)1 : (byte)0,
+                    programme.IsNew ? (byte)1 : (byte)0,
+                    programme.IsPremiere ? (byte)1 : (byte)0,
+                ];
+                hasher.AppendData(flagBytes);
             }
         }
 

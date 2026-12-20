@@ -13,7 +13,9 @@ public sealed record GuideProgramme(
     string? SubTitle,
     string? Description,
     ImmutableArray<string> Category,
-    bool IsLive);
+    bool IsLive,
+    bool IsNew = false,
+    bool IsPremiere = false);
 
 public sealed record ChannelGuideProgrammes(
     int ChannelId,
@@ -298,7 +300,11 @@ public sealed record GuideProgrammeDto(
     string? Desc,
     IReadOnlyList<string> Category,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    bool IsLive = false);
+    bool IsLive = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    bool IsNew = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    bool IsPremiere = false);
 
 public sealed record GuideResponse(
     IReadOnlyDictionary<string, IReadOnlyList<GuideProgrammeDto>> Programmes,

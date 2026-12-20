@@ -519,7 +519,9 @@ public static class GatewayEndpoints
             programme.SubTitle,
             programme.Description,
             programme.Category,
-            programme.IsLive);
+            programme.IsLive,
+            programme.IsNew,
+            programme.IsPremiere);
 
     internal static bool TryParseIsoUtc(string value, out DateTimeOffset parsed) =>
         DateTimeOffset.TryParse(
