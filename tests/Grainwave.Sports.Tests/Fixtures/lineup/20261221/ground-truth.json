@@ -5204,7 +5204,7 @@
     "kind": "network",
     "leagues": [],
     "team": null,
-    "network": "att-sportsnet-pittsburgh",
+    "network": "sportsnet-pittsburgh",
     "linkExpected": null,
     "reason": "rule3: network"
   },
@@ -6812,7 +6812,7 @@
     "kind": "network",
     "leagues": [],
     "team": null,
-    "network": "msgsn",
+    "network": "msg-plus",
     "linkExpected": null,
     "reason": "rule3: network"
   },
@@ -6935,7 +6935,7 @@
     "kind": "network",
     "leagues": [],
     "team": null,
-    "network": "nbc-sports-washington",
+    "network": "monumental-sports-network",
     "linkExpected": null,
     "reason": "rule3: network"
   },
@@ -6946,7 +6946,7 @@
     "kind": "network",
     "leagues": [],
     "team": null,
-    "network": "nbc-sports-washington-plus",
+    "network": "monumental-sports-network-2",
     "linkExpected": null,
     "reason": "rule3: network"
   },
@@ -12246,8 +12246,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1113,
@@ -12259,8 +12259,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1114,
@@ -12272,8 +12272,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1115,
@@ -20488,8 +20488,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1834,
@@ -20513,8 +20513,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1836,
@@ -20527,8 +20527,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1837,
@@ -20541,8 +20541,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1838,
@@ -20555,8 +20555,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1839,
@@ -20580,8 +20580,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1841,
@@ -20594,8 +20594,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1842,
@@ -20831,8 +20831,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1863,
@@ -20944,8 +20944,8 @@
     ],
     "team": null,
     "network": null,
-    "linkExpected": true,
-    "reason": "rule4: matchup (manual)"
+    "linkExpected": false,
+    "reason": "rule4: matchup (no ESPN game on 2026-12-21)"
   },
   {
     "number": 1873,

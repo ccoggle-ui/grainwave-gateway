@@ -242,7 +242,7 @@ public static class ChannelClassificationScorer
             case "team":
                 return TeamNamesEqual(prediction.Team, truth.Team) && LeaguesOverlap(prediction.Leagues, truth.Leagues);
             case "network":
-                return NamesEqual(prediction.Network, truth.Network) && LeaguesOverlap(prediction.Leagues, truth.Leagues);
+                return NamesEqual(prediction.Network, truth.Network) && NetworkLeaguesMatch(prediction.Leagues, truth.Leagues);
             case "matchup":
                 return LeaguesOverlap(prediction.Leagues, truth.Leagues);
             default:
@@ -256,6 +256,18 @@ public static class ChannelClassificationScorer
         => !string.IsNullOrWhiteSpace(a)
             && !string.IsNullOrWhiteSpace(b)
             && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static bool NetworkLeaguesMatch(IReadOnlyList<string>? a, IReadOnlyList<string>? b)
+    {
+        var aEmpty = a is null || a.Count == 0 || a.All(string.IsNullOrWhiteSpace);
+        var bEmpty = b is null || b.Count == 0 || b.All(string.IsNullOrWhiteSpace);
+        if (aEmpty && bEmpty)
+        {
+            return true;
+        }
+
+        return LeaguesOverlap(a, b);
+    }
 
     private static bool LeaguesOverlap(IReadOnlyList<string>? a, IReadOnlyList<string>? b)
     {

@@ -48,15 +48,48 @@ public sealed class ChannelClassificationScorerTests
         _output.WriteLine(report.ToString());
     }
 
-    [Fact(Skip = "Enable in Phase 2.2 when SportsChannelClassifier exists")]
+    [Fact]
     public void Targets_SportsChannelClassifier()
     {
-        // TODO(Phase 2.2): replace the placeholder delegate with SportsChannelClassifier.
         var fixture = LoadFixture();
-        ScorerPrediction Placeholder(ScorerChannel channel)
-            => throw new NotImplementedException("SportsChannelClassifier is Phase 2.2");
+        var catalog = EspnTeamFixtureLoader.LoadCatalog();
+        var teamByKey = catalog.Teams.ToDictionary(
+            t => (t.League.ToLowerInvariant(), t.EspnId),
+            t => t.DisplayName);
+        var (nowUtc, espnGames, _) = EspnTeamFixtureLoader.LoadScheduleFixture(catalog);
 
-        var report = ChannelClassificationScorer.Score(fixture.Truth, Placeholder);
+        ScorerPrediction ClassifyForScorer(ScorerChannel channel)
+        {
+            if (IsTeamarr(channel))
+            {
+                return new ScorerPrediction("teamarr", Array.Empty<string>(), null, null);
+            }
+
+            var result = SportsChannelClassifier.Classify(channel.Name, channel.Group, catalog);
+            var kind = result.Kind switch
+            {
+                SportsChannelKind.Team => "team",
+                SportsChannelKind.Network => "network",
+                SportsChannelKind.Matchup => "matchup",
+                _ => "none",
+            };
+
+            string? teamName = null;
+            if (result.Kind == SportsChannelKind.Team
+                && result.Leagues.Count > 0
+                && result.EspnTeamId is not null
+                && teamByKey.TryGetValue((result.Leagues[0].ToLowerInvariant(), result.EspnTeamId), out var display))
+            {
+                teamName = display;
+            }
+
+            // Ground-truth rows use shorthand college ids (ncaam/ncaaw/ncaaf); translate canonical Leagues.cs ids.
+            var scorerLeagues = result.Leagues.Select(ToGroundTruthLeagueId).ToArray();
+            return new ScorerPrediction(kind, scorerLeagues, teamName, result.NetworkKey);
+        }
+
+        var report = ChannelClassificationScorer.Score(fixture.Truth, ClassifyForScorer);
+        _output.WriteLine(report.ToString());
 
         Assert.Equal(1.0, report.Group("NBA TEAMS").Recall ?? 0.0, 3);
         Assert.Equal(1.0, report.Group("NFL TEAMS").Recall ?? 0.0, 3);
@@ -68,17 +101,37 @@ public sealed class ChannelClassificationScorerTests
             $"USA | NFL Teams Backup recall was {report.Group("USA | NFL Teams Backup 🏈").Recall:F3}");
         Assert.Equal(0, report.FalseTeamMatches);
 
-        // Matchup channels whose truth says linkExpected == false must still classify as matchup;
-        // linking is decided later.
+        // Matchup channels whose truth says linkExpected == false must still classify as matchup,
+        // and must NOT link to a game when resolved against the schedule fixture.
+        var linkedCount = 0;
         for (var i = 0; i < fixture.Truth.Count; i++)
         {
             var truth = fixture.Truth[i];
-            if (string.Equals(truth.Kind, "matchup", StringComparison.Ordinal) && truth.LinkExpected == false)
+            if (!string.Equals(truth.Kind, "matchup", StringComparison.Ordinal))
             {
-                var channel = ToChannel(truth);
-                Assert.Equal("matchup", Placeholder(channel).Kind);
+                continue;
+            }
+
+            var channel = ToChannel(truth);
+            var classified = SportsChannelClassifier.Classify(channel.Name, channel.Group, catalog);
+            Assert.Equal(SportsChannelKind.Matchup, classified.Kind);
+
+            var parsed = MatchupNameParser.Parse(channel.Name, classified.Leagues);
+            Assert.NotNull(parsed);
+
+            var resolution = MatchupResolver.Resolve(parsed, espnGames, nowUtc);
+            if (truth.LinkExpected == false)
+            {
+                Assert.Null(resolution);
+            }
+            else if (resolution is not null)
+            {
+                linkedCount++;
             }
         }
+
+        // At least the real Dec 21 ESPN matchups (MNF + 2 NCAAF bowl games) link.
+        Assert.True(linkedCount >= 4, $"Expected at least 4 linked Dec 21 ESPN matchup channels, got {linkedCount}");
     }
 
     [Fact]
@@ -216,20 +269,28 @@ public sealed class ChannelClassificationScorerTests
 
     private static (int Hits, int Total) Counter(GroupRecall group) => (group.Hits, group.Total);
 
-    private static ScorerPrediction BaselineClassify(ScorerChannel channel)
+    private static bool IsTeamarr(ScorerChannel channel)
     {
-        // Mirrors GameIndex.IsTeamarr (internal): Teamarr exists only when the group starts with
-        // "Live Sports", the tvg-id starts with "teamarr-event-" or the number is 7000-7999.
-        // Everything else is "none"; today's gateway has no other name-based recognition.
         var group = channel.Group?.Trim();
         var tvgId = channel.TvgId?.Trim();
-        var isTeamarr = (!string.IsNullOrEmpty(group)
+        return (!string.IsNullOrEmpty(group)
                 && group.StartsWith("Live Sports", StringComparison.OrdinalIgnoreCase))
             || (!string.IsNullOrEmpty(tvgId)
                 && tvgId.StartsWith("teamarr-event-", StringComparison.OrdinalIgnoreCase))
             || (channel.Number >= 7000 && channel.Number <= 7999);
+    }
 
-        return isTeamarr
+    private static string ToGroundTruthLeagueId(string leagueId) => leagueId.ToLowerInvariant() switch
+    {
+        "college-football" => "ncaaf",
+        "mens-college-basketball" => "ncaam",
+        "womens-college-basketball" => "ncaaw",
+        _ => leagueId,
+    };
+
+    private static ScorerPrediction BaselineClassify(ScorerChannel channel)
+    {
+        return IsTeamarr(channel)
             ? new ScorerPrediction("teamarr", Array.Empty<string>(), null, null)
             : new ScorerPrediction("none", Array.Empty<string>(), null, null);
     }
