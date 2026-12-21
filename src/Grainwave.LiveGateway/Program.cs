@@ -68,6 +68,11 @@ app.UseForwardedHeaders();
 // selected. Calling UseRouting explicitly keeps the gate ahead of the automatic routing
 // middleware that WebApplication would otherwise insert first.
 app.UseMiddleware<PublicPathBaseMiddleware>();
+
+// Public-listener CORS runs after the path-base gate and before routing, failed-auth
+// metering and authorization, so preflights are answered without route matching or
+// touching the limiter and no admin-listener header is emitted.
+app.UseMiddleware<PublicCorsMiddleware>();
 app.UseRouting();
 
 // Counts failed authentication responses before any online Silo call is made.
