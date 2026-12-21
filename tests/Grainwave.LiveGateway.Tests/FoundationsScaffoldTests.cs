@@ -212,7 +212,6 @@ public sealed class FoundationsScaffoldTests : IDisposable
         foreach (var path in new[]
                  {
                      "/admin/api/backends/main/sports-channels",
-                     "/admin/api/backends/main/group-layout",
                  })
         {
             using var adminGet = await adminClient.GetAsync(path);
@@ -266,7 +265,7 @@ public sealed class FoundationsScaffoldTests : IDisposable
 
         Assert.DoesNotContain(GatewayFeatures.SportsTeamChannels, features);
         Assert.DoesNotContain(GatewayFeatures.SportsTeams, features);
-        Assert.DoesNotContain(GatewayFeatures.ChannelsGroupLayout, features);
+        Assert.Contains(GatewayFeatures.ChannelsGroupLayout, features);
     }
 
     public void Dispose()

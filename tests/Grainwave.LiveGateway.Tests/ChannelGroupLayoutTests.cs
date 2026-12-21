@@ -730,6 +730,269 @@ public sealed class ChannelGroupLayoutTests : IDisposable
     }
 
     [Fact]
+    public async Task AdminGroupLayout_EndToEnd_ConcurrencyValidationChannelsAuditAndIsolation()
+    {
+        var raw = BuildSampleSnapshot(
+            "2222222222222222222222222222222222222222",
+            groups:
+            [
+                new CatalogGroup(10, "Live Sports | NFL", Order: 0, ChannelCount: 1),
+                new CatalogGroup(11, "Live Sports | NHL", Order: 1, ChannelCount: 1),
+                new CatalogGroup(20, "News", Order: 2, ChannelCount: 1),
+            ],
+            channels:
+            [
+                new CatalogChannel(101, "u101", 10.0, "NFL RedZone", "nfl.rz", 1, 10, null, null),
+                new CatalogChannel(102, "u102", 11.0, "NHL Center Ice", "nhl.ci", 2, 11, null, null),
+                new CatalogChannel(201, "u201", 20.0, "Evening News", "news.1", 3, 20, null, null),
+            ]);
+
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(raw);
+
+        using var factory = CreateFactory(catalog);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        using var publicAdminClient = CreateClientForPort(factory, PublicPort, AdminToken);
+        using var unauthAdminClient = CreateClientForPort(factory, AdminPort, token: null);
+        using var nonAdminClient = CreateClientForPort(factory, AdminPort, UserToken);
+        using var noCsrfAdminClient = factory.CreateClient();
+        noCsrfAdminClient.DefaultRequestHeaders.Add("X-Test-Local-Port", AdminPort.ToString());
+        noCsrfAdminClient.DefaultRequestHeaders.Authorization = new("Bearer", AdminToken);
+
+        await EnableAliceAsync(adminClient);
+        using var viewerClient = CreateClientForPort(factory, PublicPort, UserToken);
+
+        // Auth, CSRF, and listener isolation
+        foreach (var path in new[] { "/admin/api/backends/main/group-layout" })
+        {
+            using var unauthGet = await unauthAdminClient.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Unauthorized, unauthGet.StatusCode);
+
+            using var nonAdminGet = await nonAdminClient.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Forbidden, nonAdminGet.StatusCode);
+
+            using var noCsrfGet = await noCsrfAdminClient.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Forbidden, noCsrfGet.StatusCode);
+
+            using var publicGet = await publicAdminClient.GetAsync(path);
+            Assert.Equal(HttpStatusCode.NotFound, publicGet.StatusCode);
+
+            using var unauthPut = await unauthAdminClient.PutAsJsonAsync(path, ChannelGroupLayoutDocument.Empty);
+            Assert.Equal(HttpStatusCode.Unauthorized, unauthPut.StatusCode);
+
+            using var nonAdminPut = await nonAdminClient.PutAsJsonAsync(path, ChannelGroupLayoutDocument.Empty);
+            Assert.Equal(HttpStatusCode.Forbidden, nonAdminPut.StatusCode);
+
+            using var noCsrfPut = await noCsrfAdminClient.PutAsJsonAsync(path, ChannelGroupLayoutDocument.Empty);
+            Assert.Equal(HttpStatusCode.Forbidden, noCsrfPut.StatusCode);
+
+            using var publicPut = await publicAdminClient.PutAsJsonAsync(path, ChannelGroupLayoutDocument.Empty);
+            Assert.Equal(HttpStatusCode.NotFound, publicPut.StatusCode);
+        }
+
+        // Unknown backend -> 404
+        using (var unknownGet = await adminClient.GetAsync("/admin/api/backends/missing/group-layout"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unknownGet.StatusCode);
+            using var doc = JsonDocument.Parse(await unknownGet.Content.ReadAsStringAsync());
+            Assert.Equal(GatewayProblemCodes.UnknownBackend, doc.RootElement.GetProperty("code").GetString());
+        }
+
+        using (var unknownPut = await adminClient.PutAsJsonAsync(
+                   "/admin/api/backends/missing/group-layout",
+                   ChannelGroupLayoutDocument.Empty))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unknownPut.StatusCode);
+            using var doc = JsonDocument.Parse(await unknownPut.Content.ReadAsStringAsync());
+            Assert.Equal(GatewayProblemCodes.UnknownBackend, doc.RootElement.GetProperty("code").GetString());
+        }
+
+        // Feature list advertises channels.groupLayout (and GatewayFeatures.AllWithFixtureMode includes it)
+        Assert.Contains(GatewayFeatures.ChannelsGroupLayout, GatewayFeatures.AllWithFixtureMode);
+        using (var infoRes = await viewerClient.GetAsync("/livetv/api/v1/info"))
+        {
+            Assert.Equal(HttpStatusCode.OK, infoRes.StatusCode);
+            using var infoDoc = JsonDocument.Parse(await infoRes.Content.ReadAsStringAsync());
+            var features = infoDoc.RootElement.GetProperty("features")
+                .EnumerateArray()
+                .Select(static e => e.GetString())
+                .ToList();
+            Assert.Contains(GatewayFeatures.ChannelsGroupLayout, features);
+        }
+
+        // Initial viewer channels ETag
+        string initialChannelsETag;
+        using (var channelsBefore = await viewerClient.GetAsync("/livetv/api/v1/channels"))
+        {
+            Assert.Equal(HttpStatusCode.OK, channelsBefore.StatusCode);
+            initialChannelsETag = channelsBefore.Headers.ETag!.Tag;
+        }
+
+        // GET empty layout -> revision 0, liveGroups, quoted ETag
+        string initialLayoutETag;
+        using (var initialGet = await adminClient.GetAsync("/admin/api/backends/main/group-layout"))
+        {
+            Assert.Equal(HttpStatusCode.OK, initialGet.StatusCode);
+            Assert.NotNull(initialGet.Headers.ETag);
+            Assert.False(initialGet.Headers.ETag!.IsWeak);
+            initialLayoutETag = initialGet.Headers.ETag.Tag;
+
+            using var doc = JsonDocument.Parse(await initialGet.Content.ReadAsStringAsync());
+            var root = doc.RootElement;
+            Assert.Equal(0, root.GetProperty("revision").GetInt64());
+            Assert.False(root.GetProperty("catalogStale").GetBoolean());
+            Assert.Equal(0, root.GetProperty("layout").GetProperty("groups").GetArrayLength());
+            Assert.Equal(0, root.GetProperty("layout").GetProperty("mergedGroups").GetArrayLength());
+            Assert.Equal(0, root.GetProperty("layout").GetProperty("nameRules").GetArrayLength());
+
+            var liveGroups = root.GetProperty("liveGroups").EnumerateArray().ToList();
+            Assert.Equal(3, liveGroups.Count);
+            Assert.Equal(10, liveGroups[0].GetProperty("id").GetInt32());
+            Assert.Equal("Live Sports | NFL", liveGroups[0].GetProperty("name").GetString());
+            Assert.Equal(1, liveGroups[0].GetProperty("channelCount").GetInt32());
+            Assert.Equal(10, liveGroups[0].GetProperty("effectiveGroupId").GetInt32());
+            Assert.Equal("Live Sports | NFL", liveGroups[0].GetProperty("effectiveName").GetString());
+        }
+
+        // PUT without If-Match -> 428
+        using (var missingIfMatch = await adminClient.PutAsJsonAsync(
+                   "/admin/api/backends/main/group-layout",
+                   ChannelGroupLayoutDocument.Empty))
+        {
+            Assert.Equal(HttpStatusCode.PreconditionRequired, missingIfMatch.StatusCode);
+            using var doc = JsonDocument.Parse(await missingIfMatch.Content.ReadAsStringAsync());
+            Assert.Equal(GatewayProblemCodes.PreconditionRequired, doc.RootElement.GetProperty("code").GetString());
+        }
+
+        // PUT invalid: merge cycle -> 400 with errors
+        using (var cycleReq = new HttpRequestMessage(HttpMethod.Put, "/admin/api/backends/main/group-layout")
+               {
+                   Content = JsonContent.Create(new ChannelGroupLayoutDocument(
+                       Groups:
+                       [
+                           new ChannelGroupOverride(10, MergeTargetId: 11),
+                           new ChannelGroupOverride(11, MergeTargetId: 10),
+                       ],
+                       MergedGroups: [],
+                       NameRules: [])),
+               })
+        {
+            cycleReq.Headers.TryAddWithoutValidation("If-Match", initialLayoutETag);
+            using var cycleRes = await adminClient.SendAsync(cycleReq);
+            Assert.Equal(HttpStatusCode.BadRequest, cycleRes.StatusCode);
+            using var doc = JsonDocument.Parse(await cycleRes.Content.ReadAsStringAsync());
+            Assert.Equal(GatewayProblemCodes.InvalidRequest, doc.RootElement.GetProperty("code").GetString());
+            var errors = doc.RootElement.GetProperty("errors").EnumerateArray().Select(static e => e.GetString() ?? string.Empty).ToList();
+            Assert.Contains(errors, static e => e.Contains("cycle", StringComparison.OrdinalIgnoreCase));
+        }
+
+        // PUT invalid: unknown target -> 400 with errors
+        using (var unknownTargetReq = new HttpRequestMessage(HttpMethod.Put, "/admin/api/backends/main/group-layout")
+               {
+                   Content = JsonContent.Create(new ChannelGroupLayoutDocument(
+                       Groups: [new ChannelGroupOverride(10, MergeTargetId: -99)],
+                       MergedGroups: [],
+                       NameRules: [])),
+               })
+        {
+            unknownTargetReq.Headers.TryAddWithoutValidation("If-Match", initialLayoutETag);
+            using var unknownTargetRes = await adminClient.SendAsync(unknownTargetReq);
+            Assert.Equal(HttpStatusCode.BadRequest, unknownTargetRes.StatusCode);
+            using var doc = JsonDocument.Parse(await unknownTargetRes.Content.ReadAsStringAsync());
+            Assert.Equal(GatewayProblemCodes.InvalidRequest, doc.RootElement.GetProperty("code").GetString());
+            var errors = doc.RootElement.GetProperty("errors").EnumerateArray().Select(static e => e.GetString() ?? string.Empty).ToList();
+            Assert.Contains(errors, static e => e.Contains("unknown", StringComparison.OrdinalIgnoreCase));
+        }
+
+        // PUT success -> 200 with new ETag, allocated synthetic id, effective mapping
+        var validLayout = new ChannelGroupLayoutDocument(
+            Groups:
+            [
+                new ChannelGroupOverride(10, MergeTargetId: -1),
+                new ChannelGroupOverride(20, DisplayName: "Headlines", Position: 1),
+            ],
+            MergedGroups: [new MergedChannelGroup(-1, "Live Sports", Position: 0, SportsOnly: true)],
+            NameRules: [new ChannelGroupNameRule("prefix", "Live Sports | ", MergeTargetId: -1)]);
+
+        string savedETag;
+        int mergedId;
+        using (var putReq = new HttpRequestMessage(HttpMethod.Put, "/admin/api/backends/main/group-layout")
+               {
+                   Content = JsonContent.Create(validLayout),
+               })
+        {
+            putReq.Headers.TryAddWithoutValidation("If-Match", initialLayoutETag);
+            putReq.Headers.TryAddWithoutValidation(AdminEndpoints.AdminActorHeaderName, "layout-ui-admin");
+            using var putRes = await adminClient.SendAsync(putReq);
+            Assert.Equal(HttpStatusCode.OK, putRes.StatusCode);
+            Assert.NotNull(putRes.Headers.ETag);
+            savedETag = putRes.Headers.ETag!.Tag;
+            Assert.NotEqual(initialLayoutETag, savedETag);
+
+            using var doc = JsonDocument.Parse(await putRes.Content.ReadAsStringAsync());
+            var root = doc.RootElement;
+            Assert.Equal(1, root.GetProperty("revision").GetInt64());
+            mergedId = root.GetProperty("layout").GetProperty("mergedGroups")[0].GetProperty("id").GetInt32();
+            Assert.True(mergedId < 0);
+
+            var liveGroups = root.GetProperty("liveGroups").EnumerateArray().ToList();
+            Assert.Equal(mergedId, liveGroups.Single(g => g.GetProperty("id").GetInt32() == 10).GetProperty("effectiveGroupId").GetInt32());
+            Assert.Equal("Live Sports", liveGroups.Single(g => g.GetProperty("id").GetInt32() == 10).GetProperty("effectiveName").GetString());
+            Assert.Equal(mergedId, liveGroups.Single(g => g.GetProperty("id").GetInt32() == 11).GetProperty("effectiveGroupId").GetInt32());
+            Assert.Equal("Live Sports", liveGroups.Single(g => g.GetProperty("id").GetInt32() == 11).GetProperty("effectiveName").GetString());
+            Assert.Equal(20, liveGroups.Single(g => g.GetProperty("id").GetInt32() == 20).GetProperty("effectiveGroupId").GetInt32());
+            Assert.Equal("Headlines", liveGroups.Single(g => g.GetProperty("id").GetInt32() == 20).GetProperty("effectiveName").GetString());
+        }
+
+        // Viewer /livetv/api/v1/channels now exposes the merged group and a new ETag
+        using (var channelsAfter = await viewerClient.GetAsync("/livetv/api/v1/channels"))
+        {
+            Assert.Equal(HttpStatusCode.OK, channelsAfter.StatusCode);
+            Assert.NotEqual(initialChannelsETag, channelsAfter.Headers.ETag!.Tag);
+
+            using var doc = JsonDocument.Parse(await channelsAfter.Content.ReadAsStringAsync());
+            var groups = doc.RootElement.GetProperty("groups").EnumerateArray().ToList();
+            Assert.Equal(2, groups.Count);
+            Assert.Equal(mergedId, groups[0].GetProperty("id").GetInt32());
+            Assert.Equal("Live Sports", groups[0].GetProperty("name").GetString());
+            Assert.Equal(2, groups[0].GetProperty("channelCount").GetInt32());
+            Assert.True(groups[0].GetProperty("sportsOnly").GetBoolean());
+            Assert.Equal(20, groups[1].GetProperty("id").GetInt32());
+            Assert.Equal("Headlines", groups[1].GetProperty("name").GetString());
+        }
+
+        // PUT stale If-Match -> 412 with current ETag
+        using (var staleReq = new HttpRequestMessage(HttpMethod.Put, "/admin/api/backends/main/group-layout")
+               {
+                   Content = JsonContent.Create(ChannelGroupLayoutDocument.Empty),
+               })
+        {
+            staleReq.Headers.TryAddWithoutValidation("If-Match", initialLayoutETag);
+            using var staleRes = await adminClient.SendAsync(staleReq);
+            Assert.Equal(HttpStatusCode.PreconditionFailed, staleRes.StatusCode);
+            Assert.Equal(savedETag, staleRes.Headers.ETag?.Tag);
+            using var doc = JsonDocument.Parse(await staleRes.Content.ReadAsStringAsync());
+            Assert.Equal(GatewayProblemCodes.PreconditionFailed, doc.RootElement.GetProperty("code").GetString());
+        }
+
+        // Audit entry recorded with actor, backend id, reported actor, and summary counts
+        using (var auditRes = await adminClient.GetAsync("/admin/api/audit?limit=10"))
+        {
+            Assert.Equal(HttpStatusCode.OK, auditRes.StatusCode);
+            using var auditDoc = JsonDocument.Parse(await auditRes.Content.ReadAsStringAsync());
+            var entries = auditDoc.RootElement.GetProperty("entries").EnumerateArray().ToList();
+            var entry = Assert.Single(entries, static e => e.GetProperty("action").GetString() == "group_layout.update");
+            Assert.Equal("root", entry.GetProperty("actor").GetString());
+            Assert.Equal("layout-ui-admin", entry.GetProperty("reportedActor").GetString());
+            var target = entry.GetProperty("target").GetString()!;
+            Assert.Contains("main", target);
+            Assert.Contains("renames=1", target);
+            Assert.Contains("merges=1", target);
+            Assert.Contains("rules=1", target);
+        }
+    }
+
+    [Fact]
     public async Task Migrations_RunnerAppliesEarlierUnrecordedMigrationAfter008()
     {
         var dbPath = Path.Combine(_tempDir, "gap-check.db");

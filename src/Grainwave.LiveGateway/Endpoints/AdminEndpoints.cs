@@ -1355,12 +1355,12 @@ public static class AdminEndpoints
         return Results.Ok(saved);
     }
 
-    private static string ResolveActor(HttpContext httpContext) =>
+    internal static string ResolveActor(HttpContext httpContext) =>
         httpContext.User.FindFirst(SiloClaims.Username)?.Value
         ?? httpContext.User.FindFirst(SiloClaims.UserId)?.Value
         ?? "admin";
 
-    private static string? ReadReportedActor(HttpRequest request)
+    internal static string? ReadReportedActor(HttpRequest request)
     {
         if (!request.Headers.TryGetValue(AdminActorHeaderName, out var values) || values.Count == 0)
         {
@@ -1439,7 +1439,7 @@ public static class AdminEndpoints
                 ? Math.Min(user.StreamLimit, groupLimit)
                 : user.StreamLimit);
 
-    private static string FormatETag(string value) => $"\"{value}\"";
+    internal static string FormatETag(string value) => $"\"{value}\"";
 
     private static string ComputeUsersETag(IReadOnlyList<StoredUserSummary> users)
     {

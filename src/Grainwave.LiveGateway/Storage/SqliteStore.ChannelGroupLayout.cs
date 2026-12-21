@@ -242,13 +242,20 @@ public sealed partial class SqliteStore
 
         if (!string.IsNullOrWhiteSpace(actor))
         {
+            var renames = finalDocument.Groups.Count(static g => g.DisplayName is not null);
+            var merges = finalDocument.Groups.Count(static g => g.MergeTargetId is not null);
+            var mergedGroups = finalDocument.MergedGroups.Count;
+            var rules = finalDocument.NameRules.Count;
+            var auditTarget =
+                $"{normalizedBackendId} (renames={renames}, merges={merges}, mergedGroups={mergedGroups}, rules={rules})";
+
             await InsertAuditAsync(
                 connection,
                 transaction,
                 now,
                 actor,
                 "group_layout.update",
-                normalizedBackendId,
+                auditTarget,
                 cancellationToken,
                 reportedActor);
         }
