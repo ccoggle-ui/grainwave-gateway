@@ -464,3 +464,39 @@ public interface IRecordingOwnerStore
         string backendId,
         CancellationToken cancellationToken = default);
 }
+
+public sealed record StoredSportsTeam(
+    string League,
+    string EspnId,
+    string DisplayName,
+    string ShortDisplayName,
+    string Abbreviation,
+    string Location,
+    string Nickname,
+    string? Color,
+    string? AltColor,
+    string? Logo,
+    DateTimeOffset FetchedAt);
+
+public sealed record StoredSportsTeamCatalog(
+    long Revision,
+    IReadOnlyList<StoredSportsTeam> Teams);
+
+public sealed record ReplaceLeagueTeamsResult(
+    long Revision,
+    bool Changed);
+
+/// <summary>
+/// Persists the ESPN sports team catalogue per league with a monotonic revision that only
+/// advances when stored team content actually changes.
+/// </summary>
+public interface ISportsTeamStore
+{
+    Task<StoredSportsTeamCatalog> GetSportsTeamCatalogAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ReplaceLeagueTeamsResult> ReplaceLeagueTeamsAsync(
+        string league,
+        IReadOnlyList<StoredSportsTeam> teams,
+        CancellationToken cancellationToken = default);
+}

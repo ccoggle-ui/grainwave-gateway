@@ -23,6 +23,7 @@ public static class GatewayStorageServiceCollectionExtensions
         services.AddSingleton<IUserSyncStore>(provider => provider.GetRequiredService<SqliteStore>());
         services.AddSingleton<IUserFollows>(provider => provider.GetRequiredService<SqliteStore>());
         services.AddSingleton<IRecordingOwnerStore>(provider => provider.GetRequiredService<SqliteStore>());
+        services.AddSingleton<ISportsTeamStore>(provider => provider.GetRequiredService<SqliteStore>());
         services.Replace(ServiceDescriptor.Singleton<IUserStore>(
             provider => provider.GetRequiredService<SqliteStore>()));
         services.AddHostedService<SqliteStoreInitializationHostedService>();

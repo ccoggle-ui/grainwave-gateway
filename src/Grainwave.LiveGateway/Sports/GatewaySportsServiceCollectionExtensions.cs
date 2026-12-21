@@ -72,6 +72,17 @@ public static class GatewaySportsServiceCollectionExtensions
             provider.GetService<TeamarrEventChannelSource>(),
             provider.GetService<IGuideIndex>()));
 
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<SportsTeamCatalogService>(provider => new SportsTeamCatalogService(
+            provider.GetRequiredService<Storage.ISportsTeamStore>(),
+            provider.GetRequiredService<LeagueScheduleService>(),
+            provider.GetService<SportsFixtureMode>() ?? SportsFixtureMode.Disabled,
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<SportsTeamCatalogService>>()));
+        services.TryAddSingleton<ISportsTeamCatalogProvider>(provider =>
+            provider.GetRequiredService<SportsTeamCatalogService>());
+        services.AddHostedService<SportsTeamCatalogHostedService>();
+
         return services;
     }
 }

@@ -13,7 +13,7 @@ namespace Grainwave.LiveGateway.Storage;
 /// </remarks>
 internal static class ReservedMigrations
 {
-    /// <summary>Reserved for the sports team catalogue track.</summary>
+    /// <summary>Implemented by <c>Storage/Migrations/006_sports_teams.sql</c>.</summary>
     public const string SportsTeams = "006_sports_teams.sql";
 
     /// <summary>Reserved for the sports channel overrides track.</summary>

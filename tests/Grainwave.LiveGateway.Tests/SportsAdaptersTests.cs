@@ -170,6 +170,7 @@ public sealed class SportsAdaptersTests
         services.AddSingleton<IBackendRegistry>(CreateRegistry(("alpha", "Alpha")));
         services.AddSingleton<IChannelCatalog>(new FakeChannelCatalog());
         services.AddSingleton<IGuideIndex>(new FakeGuideIndex());
+        services.AddSingleton<Grainwave.LiveGateway.Storage.ISportsTeamStore>(new UnusedSportsTeamStore());
 
         services.AddGatewaySports();
 
@@ -179,6 +180,17 @@ public sealed class SportsAdaptersTests
         Assert.NotNull(provider.GetRequiredService<IGameGuideSource>());
         Assert.NotNull(provider.GetRequiredService<ITeamarrEventChannelSource>());
         Assert.Contains(provider.GetServices<IHostedService>(), service => service is GameIndexHostedService);
+    }
+
+    private sealed class UnusedSportsTeamStore : Grainwave.LiveGateway.Storage.ISportsTeamStore
+    {
+        public Task<Grainwave.LiveGateway.Storage.StoredSportsTeamCatalog> GetSportsTeamCatalogAsync(
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Grainwave.LiveGateway.Storage.ReplaceLeagueTeamsResult> ReplaceLeagueTeamsAsync(
+            string league,
+            IReadOnlyList<Grainwave.LiveGateway.Storage.StoredSportsTeam> teams,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private const string ManagedChannelsJson = """
