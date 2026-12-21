@@ -34,6 +34,8 @@ public sealed class ChannelCatalog : IChannelCatalog, IHostedService, IAsyncDisp
     private int _started;
     private int _disposed;
 
+    public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged;
+
     public ChannelCatalog(
         IBackendRegistry backendRegistry,
         IDispatcharrClient client,
@@ -268,6 +270,9 @@ public sealed class ChannelCatalog : IChannelCatalog, IHostedService, IAsyncDisp
         BackendState state,
         CancellationToken cancellationToken)
     {
+        ChannelCatalogSnapshot? changedSnapshot = null;
+        CatalogRefreshResult result;
+
         await state.RefreshLock.WaitAsync(cancellationToken);
         try
         {
@@ -279,8 +284,15 @@ public sealed class ChannelCatalog : IChannelCatalog, IHostedService, IAsyncDisp
 
             var refreshedAt = _clock.GetUtcNow();
             var snapshot = BuildSnapshot(state.Backend, categories, channels, refreshedAt);
+            var previous = Volatile.Read(ref state.Snapshot);
+            var etagChanged = !string.Equals(previous?.ETag, snapshot.ETag, StringComparison.Ordinal);
             Volatile.Write(ref state.Snapshot, snapshot);
             _statusTracker.RecordCatalogSuccess(state.Backend.Id, refreshedAt);
+
+            if (etagChanged)
+            {
+                changedSnapshot = snapshot;
+            }
 
             _logger.LogDebug(
                 "Refreshed channel catalog for backend {BackendId}: {GroupCount} groups, {ChannelCount} channels",
@@ -288,7 +300,7 @@ public sealed class ChannelCatalog : IChannelCatalog, IHostedService, IAsyncDisp
                 snapshot.Groups.Count,
                 snapshot.Channels.Count);
 
-            return new CatalogRefreshResult(Succeeded: true, snapshot, ErrorMessage: null);
+            result = new CatalogRefreshResult(Succeeded: true, snapshot, ErrorMessage: null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -309,11 +321,46 @@ public sealed class ChannelCatalog : IChannelCatalog, IHostedService, IAsyncDisp
                 state.Backend.Id,
                 ex.GetType().Name);
 
-            return new CatalogRefreshResult(Succeeded: false, previous, ex.Message);
+            result = new CatalogRefreshResult(Succeeded: false, previous, ex.Message);
         }
         finally
         {
             state.RefreshLock.Release();
+        }
+
+        if (changedSnapshot is not null)
+        {
+            NotifySnapshotChanged(changedSnapshot);
+        }
+
+        return result;
+    }
+
+    private void NotifySnapshotChanged(ChannelCatalogSnapshot snapshot)
+    {
+        var handler = SnapshotChanged;
+        if (handler is null)
+        {
+            return;
+        }
+
+        var args = new ChannelCatalogSnapshotChangedEventArgs(
+            snapshot.BackendId,
+            snapshot.ETag,
+            snapshot.RefreshedAtUtc);
+        foreach (var subscriber in handler.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler<ChannelCatalogSnapshotChangedEventArgs>)subscriber)(this, args);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "SnapshotChanged subscriber threw while handling refresh for backend {BackendId}",
+                    snapshot.BackendId);
+            }
         }
     }
 

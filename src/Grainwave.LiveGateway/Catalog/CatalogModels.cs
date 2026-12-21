@@ -75,6 +75,18 @@ public sealed record CatalogRefreshResult(
     ChannelCatalogSnapshot? Snapshot,
     string? ErrorMessage);
 
+public sealed class ChannelCatalogSnapshotChangedEventArgs(
+    string backendId,
+    string eTag,
+    DateTimeOffset refreshedAtUtc) : EventArgs
+{
+    public string BackendId { get; } = backendId;
+
+    public string ETag { get; } = eTag;
+
+    public DateTimeOffset RefreshedAtUtc { get; } = refreshedAtUtc;
+}
+
 public sealed record ChannelsResponse(
     string Etag,
     IReadOnlyList<ChannelGroupDto> Groups,

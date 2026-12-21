@@ -415,6 +415,8 @@ public sealed class FoundationsScaffoldTests : IDisposable
 
     private sealed class FakeChannelCatalog : IChannelCatalog
     {
+        public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged { add { } remove { } }
+
         private readonly ConcurrentDictionary<string, ChannelCatalogSnapshot> _snapshots =
             new(StringComparer.Ordinal);
 

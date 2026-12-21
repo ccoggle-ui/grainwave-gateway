@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Buffers.Binary;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Catalog;
 using Grainwave.Sports;
@@ -27,6 +30,9 @@ public sealed class FixtureChannelCatalog : IChannelCatalog
     private readonly ILogger<FixtureChannelCatalog>? _logger;
     private readonly object _gate = new();
     private Dictionary<string, ChannelCatalogSnapshot> _snapshots = new(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FixtureChannelCatalog"/> class.
@@ -59,6 +65,8 @@ public sealed class FixtureChannelCatalog : IChannelCatalog
             return null;
         }
 
+        ChannelCatalogSnapshot? changedSnapshot = null;
+        ChannelCatalogSnapshot? result;
         lock (_gate)
         {
             if (_snapshots.TryGetValue(backendId, out var cached))
@@ -75,35 +83,17 @@ public sealed class FixtureChannelCatalog : IChannelCatalog
                 return null;
             }
 
-            var groups = channels
-                .Select(static channel => channel.GroupId)
-                .Distinct()
-                .Order()
-                .Select((id, index) => new CatalogGroup(id, id.ToString(CultureInfo.InvariantCulture), index))
-                .ToList();
-
-            var snapshot = new ChannelCatalogSnapshot(
-                backendId,
-                $"fixture-{backendId}-{channels.Count.ToString(CultureInfo.InvariantCulture)}",
-                _clock.GetUtcNow(),
-                stale: false,
-                groups,
-                channels
-                    .Select(channel => new GatewayCatalogChannel(
-                        channel.Id,
-                        channel.Uuid ?? string.Empty,
-                        channel.Number,
-                        channel.Name,
-                        channel.TvgId,
-                        null,
-                        channel.GroupId,
-                        channel.LogoId,
-                        null))
-                    .ToList());
-
-            _snapshots[backendId] = snapshot;
-            return snapshot;
+            result = BuildSnapshot(backendId, channels, _clock.GetUtcNow());
+            _snapshots[backendId] = result;
+            changedSnapshot = result;
         }
+
+        if (changedSnapshot is not null)
+        {
+            NotifySnapshotChanged(changedSnapshot);
+        }
+
+        return result;
     }
 
     /// <inheritdoc />
@@ -115,11 +105,207 @@ public sealed class FixtureChannelCatalog : IChannelCatalog
     /// <inheritdoc />
     public Task<CatalogRefreshResult> RefreshBackendAsync(
         string backendId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new CatalogRefreshResult(
-            Succeeded: GetSnapshot(backendId) is not null,
-            Snapshot: GetSnapshot(backendId),
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(backendId) || !_backends.GetAll().Any(b => b.Id == backendId))
+        {
+            return Task.FromResult(new CatalogRefreshResult(
+                Succeeded: false,
+                Snapshot: null,
+                ErrorMessage: "fixture mode does not refresh from a backend"));
+        }
+
+        ChannelCatalogSnapshot? changedSnapshot = null;
+        ChannelCatalogSnapshot? snapshot;
+        bool succeeded;
+        lock (_gate)
+        {
+            var channels = SportsFixtureFiles.ReadChannels(_mode.Directory!);
+            if (channels.Count == 0)
+            {
+                _logger?.LogWarning(
+                    "Sports fixture mode found no channels in {Directory}; the fixture catalog stays empty",
+                    _mode.Directory);
+                _snapshots.TryGetValue(backendId, out snapshot);
+                succeeded = false;
+            }
+            else
+            {
+                snapshot = BuildSnapshot(backendId, channels, _clock.GetUtcNow());
+                _snapshots.TryGetValue(backendId, out var previous);
+                var etagChanged = !string.Equals(previous?.ETag, snapshot.ETag, StringComparison.Ordinal);
+                _snapshots[backendId] = snapshot;
+                if (etagChanged)
+                {
+                    changedSnapshot = snapshot;
+                }
+
+                succeeded = true;
+            }
+        }
+
+        if (changedSnapshot is not null)
+        {
+            NotifySnapshotChanged(changedSnapshot);
+        }
+
+        return Task.FromResult(new CatalogRefreshResult(
+            Succeeded: succeeded,
+            Snapshot: snapshot,
             ErrorMessage: "fixture mode does not refresh from a backend"));
+    }
+
+    private static ChannelCatalogSnapshot BuildSnapshot(
+        string backendId,
+        IReadOnlyList<FixtureChannel> channels,
+        DateTimeOffset refreshedAt)
+    {
+        var groups = channels
+            .Select(static channel => channel.GroupId)
+            .Distinct()
+            .Order()
+            .Select((id, index) => new CatalogGroup(id, id.ToString(CultureInfo.InvariantCulture), index))
+            .ToList();
+
+        var mappedChannels = channels
+            .Select(channel => new GatewayCatalogChannel(
+                channel.Id,
+                channel.Uuid ?? string.Empty,
+                channel.Number,
+                channel.Name,
+                channel.TvgId,
+                null,
+                channel.GroupId,
+                channel.LogoId,
+                null))
+            .ToList();
+
+        var etag = ComputeFixtureETag(backendId, groups, mappedChannels);
+
+        return new ChannelCatalogSnapshot(
+            backendId,
+            etag,
+            refreshedAt,
+            stale: false,
+            groups,
+            mappedChannels);
+    }
+
+    private static string ComputeFixtureETag(
+        string backendId,
+        IReadOnlyList<CatalogGroup> groups,
+        IReadOnlyList<GatewayCatalogChannel> channels)
+    {
+        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        WriteString(hasher, backendId);
+        WriteInt32(hasher, groups.Count);
+        foreach (var group in groups)
+        {
+            WriteInt32(hasher, group.Id);
+            WriteString(hasher, group.Name);
+            WriteInt32(hasher, group.Order);
+        }
+
+        WriteInt32(hasher, channels.Count);
+        foreach (var channel in channels)
+        {
+            WriteInt32(hasher, channel.Id);
+            WriteString(hasher, channel.Uuid);
+            WriteNullableDouble(hasher, channel.Number);
+            WriteString(hasher, channel.Name);
+            WriteString(hasher, channel.TvgId);
+            WriteInt32(hasher, channel.GroupId);
+            WriteNullableInt32(hasher, channel.LogoId);
+        }
+
+        Span<byte> digest = stackalloc byte[SHA1.HashSizeInBytes];
+        hasher.GetHashAndReset(digest);
+        return $"fixture-{Convert.ToHexStringLower(digest)}";
+    }
+
+    private static void WriteInt32(IncrementalHash hasher, int value)
+    {
+        Span<byte> buf = stackalloc byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(buf, value);
+        hasher.AppendData(buf);
+    }
+
+    private static void WriteNullableInt32(IncrementalHash hasher, int? value)
+    {
+        if (value.HasValue)
+        {
+            Span<byte> buf = stackalloc byte[1 + sizeof(int)];
+            buf[0] = 1;
+            BinaryPrimitives.WriteInt32LittleEndian(buf[1..], value.Value);
+            hasher.AppendData(buf);
+        }
+        else
+        {
+            ReadOnlySpan<byte> absent = [0];
+            hasher.AppendData(absent);
+        }
+    }
+
+    private static void WriteNullableDouble(IncrementalHash hasher, double? value)
+    {
+        if (value.HasValue)
+        {
+            Span<byte> buf = stackalloc byte[1 + sizeof(long)];
+            buf[0] = 1;
+            var normalized = value.Value == 0.0 ? 0.0 : value.Value;
+            BinaryPrimitives.WriteInt64LittleEndian(buf[1..], BitConverter.DoubleToInt64Bits(normalized));
+            hasher.AppendData(buf);
+        }
+        else
+        {
+            ReadOnlySpan<byte> absent = [0];
+            hasher.AppendData(absent);
+        }
+    }
+
+    private static void WriteString(IncrementalHash hasher, string? value)
+    {
+        if (value is null)
+        {
+            WriteInt32(hasher, -1);
+            return;
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(value);
+        WriteInt32(hasher, bytes.Length);
+        if (bytes.Length > 0)
+        {
+            hasher.AppendData(bytes);
+        }
+    }
+
+    private void NotifySnapshotChanged(ChannelCatalogSnapshot snapshot)
+    {
+        var handler = SnapshotChanged;
+        if (handler is null)
+        {
+            return;
+        }
+
+        var args = new ChannelCatalogSnapshotChangedEventArgs(
+            snapshot.BackendId,
+            snapshot.ETag,
+            snapshot.RefreshedAtUtc);
+        foreach (var subscriber in handler.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler<ChannelCatalogSnapshotChangedEventArgs>)subscriber)(this, args);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "SnapshotChanged subscriber threw while handling fixture refresh for backend {BackendId}",
+                    snapshot.BackendId);
+            }
+        }
+    }
 }
 
 /// <summary>
