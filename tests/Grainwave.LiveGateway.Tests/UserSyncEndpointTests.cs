@@ -480,18 +480,22 @@ public sealed class UserSyncEndpointTests : IDisposable
         var fiveHundred = Enumerable.Range(1, 500).Select(i => $"ch-{i}").ToArray();
         var fiveHundredOne = Enumerable.Range(1, 501).Select(i => $"ch-{i}").ToArray();
 
-        foreach (var path in new[] { "/livetv/api/v1/me/favorites", "/livetv/api/v1/me/channel-order" })
+        using (var ok500 = await client.PutAsJsonAsync("/livetv/api/v1/me/favorites", new { channelIds = fiveHundred }))
         {
-            using var ok500 = await client.PutAsJsonAsync(path, new { channelIds = fiveHundred });
             Assert.Equal(HttpStatusCode.OK, ok500.StatusCode);
+        }
 
-            using var bad501 = new HttpRequestMessage(HttpMethod.Put, path);
+        using (var bad501 = new HttpRequestMessage(HttpMethod.Put, "/livetv/api/v1/me/favorites"))
+        {
             bad501.Headers.TryAddWithoutValidation("If-Match", "*");
             bad501.Content = JsonContent.Create(new { channelIds = fiveHundredOne });
             using var bad501Res = await client.SendAsync(bad501);
             Assert.Equal(HttpStatusCode.BadRequest, bad501Res.StatusCode);
             Assert.Equal(GatewayProblemCodes.InvalidRequest, await ReadProblemCodeAsync(bad501Res));
+        }
 
+        foreach (var path in new[] { "/livetv/api/v1/me/favorites", "/livetv/api/v1/me/channel-order" })
+        {
             // Invalid payloads: null list, duplicates, whitespace, control chars, malformed JSON -> 400.
             foreach (var badJson in new[]
                      {
@@ -1030,6 +1034,50 @@ public sealed class UserSyncEndpointTests : IDisposable
         finally
         {
             await mockSilo.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ChannelOrder_AcceptsLargeLineups_RejectsOverLimit_AndFavoritesStayCappedAt500()
+    {
+        using var factory = CreateFactory();
+        await EnableUserAsync(factory, "42", "alice", "alpha");
+        using var client = CreateClientForPort(factory, PublicPort, AliceToken);
+
+        var twoThousandFiveHundred = Enumerable.Range(1, 2500).Select(i => $"ch-{i}").ToArray();
+        using (var putBig = new HttpRequestMessage(HttpMethod.Put, "/livetv/api/v1/me/channel-order"))
+        {
+            putBig.Headers.TryAddWithoutValidation("If-Match", "*");
+            putBig.Content = JsonContent.Create(new { channelIds = twoThousandFiveHundred });
+            using var res = await client.SendAsync(putBig);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        }
+
+        using (var getBig = await client.GetAsync("/livetv/api/v1/me/channel-order"))
+        {
+            Assert.Equal(HttpStatusCode.OK, getBig.StatusCode);
+            using var doc = JsonDocument.Parse(await getBig.Content.ReadAsStringAsync());
+            Assert.Equal(twoThousandFiveHundred, ReadStringArray(doc.RootElement, "channelIds"));
+        }
+
+        var tenThousandOne = Enumerable.Range(1, 10001).Select(i => $"ch-{i}").ToArray();
+        using (var badBig = new HttpRequestMessage(HttpMethod.Put, "/livetv/api/v1/me/channel-order"))
+        {
+            badBig.Headers.TryAddWithoutValidation("If-Match", "*");
+            badBig.Content = JsonContent.Create(new { channelIds = tenThousandOne });
+            using var res = await client.SendAsync(badBig);
+            Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+            Assert.Equal(GatewayProblemCodes.InvalidRequest, await ReadProblemCodeAsync(res));
+        }
+
+        var fiveHundredOne = Enumerable.Range(1, 501).Select(i => $"fav-{i}").ToArray();
+        using (var badFav = new HttpRequestMessage(HttpMethod.Put, "/livetv/api/v1/me/favorites"))
+        {
+            badFav.Headers.TryAddWithoutValidation("If-Match", "*");
+            badFav.Content = JsonContent.Create(new { channelIds = fiveHundredOne });
+            using var res = await client.SendAsync(badFav);
+            Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+            Assert.Equal(GatewayProblemCodes.InvalidRequest, await ReadProblemCodeAsync(res));
         }
     }
 

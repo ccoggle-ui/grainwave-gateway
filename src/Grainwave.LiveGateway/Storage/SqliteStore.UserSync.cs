@@ -13,6 +13,7 @@ namespace Grainwave.LiveGateway.Storage;
 public sealed partial class SqliteStore
 {
     public const int MaxSyncItems = 500;
+    public const int MaxChannelOrderItems = 10_000;
 
     private enum ChannelListKind
     {
@@ -313,7 +314,8 @@ public sealed partial class SqliteStore
         ArgumentNullException.ThrowIfNull(channelIds);
         ArgumentNullException.ThrowIfNull(ifMatch);
 
-        if (channelIds.Count > MaxSyncItems)
+        var maxItems = kind == ChannelListKind.ChannelOrder ? MaxChannelOrderItems : MaxSyncItems;
+        if (channelIds.Count > maxItems)
         {
             return new UserSyncMutationResult<string>(UserSyncMutationStatus.LimitExceeded, null);
         }

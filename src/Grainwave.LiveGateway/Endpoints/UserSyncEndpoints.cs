@@ -12,7 +12,8 @@ namespace Grainwave.LiveGateway.Endpoints;
 /// <summary>
 /// Per-user sync endpoints for favorites, custom channel order, followed teams, and
 /// reminders. Every operation is scoped to the authenticated caller's <c>silo_user_id</c>,
-/// capped at 500 items, and guarded by <c>ETag</c>/<c>If-Match</c> optimistic concurrency.
+/// capped at 500 items (10,000 for channel order), and guarded by <c>ETag</c>/<c>If-Match</c>
+/// optimistic concurrency.
 /// </summary>
 public static class UserSyncEndpoints
 {
@@ -68,6 +69,7 @@ public static class UserSyncEndpoints
             context,
             userStore,
             jsonOptions,
+            SqliteStore.MaxSyncItems,
             (userId, channelIds, ifMatch, ct) => syncStore.PutFavoritesAsync(userId, channelIds, ifMatch, ct),
             static c => new FavoritesResponse(c.ETag, c.Items),
             cancellationToken);
@@ -98,6 +100,7 @@ public static class UserSyncEndpoints
             context,
             userStore,
             jsonOptions,
+            SqliteStore.MaxChannelOrderItems,
             (userId, channelIds, ifMatch, ct) => syncStore.PutChannelOrderAsync(userId, channelIds, ifMatch, ct),
             static c => new ChannelOrderResponse(c.ETag, c.Items),
             cancellationToken);
@@ -106,6 +109,7 @@ public static class UserSyncEndpoints
         HttpContext context,
         IUserStore userStore,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        int maxItems,
         Func<string, IReadOnlyList<string>, IfMatchCondition, CancellationToken, Task<UserSyncMutationResult<string>>> mutate,
         Func<UserSyncCollection<string>, TResponse> map,
         CancellationToken cancellationToken)
@@ -120,7 +124,7 @@ public static class UserSyncEndpoints
             context.Request,
             jsonOptions.Value.SerializerOptions,
             cancellationToken);
-        if (!parsed || !TryValidateChannelIds(body, out var channelIds))
+        if (!parsed || !TryValidateChannelIds(body, maxItems, out var channelIds))
         {
             return InvalidRequest();
         }
@@ -376,9 +380,10 @@ public static class UserSyncEndpoints
 
     private static bool TryValidateChannelIds(
         SyncChannelIdsRequest? request,
+        int maxItems,
         out IReadOnlyList<string> channelIds)
     {
-        if (request?.ChannelIds is null || request.ChannelIds.Count > SqliteStore.MaxSyncItems)
+        if (request?.ChannelIds is null || request.ChannelIds.Count > maxItems)
         {
             channelIds = [];
             return false;
