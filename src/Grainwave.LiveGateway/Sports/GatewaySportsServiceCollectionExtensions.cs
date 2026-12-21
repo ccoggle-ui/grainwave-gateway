@@ -83,6 +83,13 @@ public static class GatewaySportsServiceCollectionExtensions
             provider.GetRequiredService<SportsTeamCatalogService>());
         services.AddHostedService<SportsTeamCatalogHostedService>();
 
+        services.TryAddSingleton<ISportsRebuildTrigger, NoOpSportsRebuildTrigger>();
+        services.TryAddSingleton<SportsChannelOverrideStore>();
+        services.TryAddSingleton<ISportsChannelOverrideStore>(provider =>
+            provider.GetRequiredService<SportsChannelOverrideStore>());
+        services.AddHostedService<SportsChannelOverrideLoaderHostedService>();
+        services.TryAddSingleton<Endpoints.SportsChannelClassificationCache>();
+
         return services;
     }
 }

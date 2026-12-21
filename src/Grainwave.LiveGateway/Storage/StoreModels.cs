@@ -500,3 +500,41 @@ public interface ISportsTeamStore
         IReadOnlyList<StoredSportsTeam> teams,
         CancellationToken cancellationToken = default);
 }
+
+public sealed record StoredSportsChannelOverrideDocument(
+    string BackendId,
+    long Revision,
+    string DocumentJson,
+    string UpdatedAt,
+    string? UpdatedBy);
+
+public sealed record ReplaceSportsChannelOverridesCommand(
+    string BackendId,
+    string DocumentJson,
+    IfMatchCondition IfMatch,
+    string Actor,
+    string AuditSummary,
+    string? ReportedActor = null);
+
+public sealed record ReplaceSportsChannelOverridesResult(
+    bool PreconditionFailed,
+    long Revision,
+    string DocumentJson);
+
+/// <summary>
+/// Persists per-backend sports channel override documents with monotonic revisions,
+/// atomic <c>If-Match</c> checking, and audit logging.
+/// </summary>
+public interface ISportsChannelOverridePersistence
+{
+    Task<IReadOnlyList<StoredSportsChannelOverrideDocument>> ListSportsChannelOverrideDocumentsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<StoredSportsChannelOverrideDocument?> GetSportsChannelOverrideDocumentAsync(
+        string backendId,
+        CancellationToken cancellationToken = default);
+
+    Task<ReplaceSportsChannelOverridesResult> ReplaceSportsChannelOverridesAsync(
+        ReplaceSportsChannelOverridesCommand command,
+        CancellationToken cancellationToken = default);
+}

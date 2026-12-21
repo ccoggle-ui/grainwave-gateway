@@ -130,7 +130,9 @@ public static class SportsEndpoints
 
         var followed = await follows.GetFollowsAsync(caller.User.SiloUserId, cancellationToken);
         var cacheKey = BuildScheduleCacheKey(
-            caller,
+            caller.User.BackendId,
+            caller.VisibilityHash,
+            snapshot.Generation,
             followed,
             rangeStart,
             rangeEnd,
@@ -433,8 +435,10 @@ public static class SportsEndpoints
         return Convert.ToHexStringLower(hasher.GetHashAndReset())[..32];
     }
 
-    private static string BuildScheduleCacheKey(
-        SportsCaller caller,
+    internal static string BuildScheduleCacheKey(
+        string backendId,
+        string visibilityHash,
+        long snapshotGeneration,
         IReadOnlyList<SportsFollowedTeamDto> followed,
         DateOnly rangeStart,
         DateOnly rangeEnd,
@@ -442,8 +446,9 @@ public static class SportsEndpoints
         string? leagueId)
     {
         var builder = new StringBuilder(256);
-        builder.Append(caller.User.BackendId).Append('|')
-            .Append(caller.VisibilityHash).Append('|')
+        builder.Append(backendId).Append('|')
+            .Append(visibilityHash).Append('|')
+            .Append(snapshotGeneration.ToString(CultureInfo.InvariantCulture)).Append('|')
             .Append(FormatDate(rangeStart)).Append('|')
             .Append(FormatDate(rangeEnd)).Append('|')
             .Append(resolvedTz).Append('|')

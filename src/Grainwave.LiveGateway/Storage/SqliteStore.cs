@@ -16,7 +16,7 @@ namespace Grainwave.LiveGateway.Storage;
 /// SQLite persistence backed by embedded, ordered SQL migrations and AES-256-GCM secret
 /// encryption for per-user Dispatcharr credentials.
 /// </summary>
-public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecordingOwnerStore, ISportsTeamStore, IDisposable
+public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecordingOwnerStore, ISportsTeamStore, ISportsChannelOverridePersistence, IDisposable
 {
     private const string MigrationResourcePrefix = "Grainwave.LiveGateway.Storage.Migrations.";
 

@@ -16,7 +16,7 @@ internal static class ReservedMigrations
     /// <summary>Implemented by <c>Storage/Migrations/006_sports_teams.sql</c>.</summary>
     public const string SportsTeams = "006_sports_teams.sql";
 
-    /// <summary>Reserved for the sports channel overrides track.</summary>
+    /// <summary>Implemented by <c>Storage/Migrations/007_sports_channel_overrides.sql</c>.</summary>
     public const string SportsChannelOverrides = "007_sports_channel_overrides.sql";
 
     /// <summary>Reserved for the channel group layout track.</summary>

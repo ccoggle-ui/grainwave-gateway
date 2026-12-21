@@ -24,6 +24,7 @@ public static class GatewayStorageServiceCollectionExtensions
         services.AddSingleton<IUserFollows>(provider => provider.GetRequiredService<SqliteStore>());
         services.AddSingleton<IRecordingOwnerStore>(provider => provider.GetRequiredService<SqliteStore>());
         services.AddSingleton<ISportsTeamStore>(provider => provider.GetRequiredService<SqliteStore>());
+        services.AddSingleton<ISportsChannelOverridePersistence>(provider => provider.GetRequiredService<SqliteStore>());
         services.Replace(ServiceDescriptor.Singleton<IUserStore>(
             provider => provider.GetRequiredService<SqliteStore>()));
         services.AddHostedService<SqliteStoreInitializationHostedService>();

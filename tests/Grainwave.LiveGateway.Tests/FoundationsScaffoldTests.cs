@@ -211,7 +211,6 @@ public sealed class FoundationsScaffoldTests : IDisposable
 
         foreach (var path in new[]
                  {
-                     "/admin/api/backends/main/sports-channels",
                      "/admin/api/backends/main/group-layout",
                  })
         {
@@ -229,6 +228,28 @@ public sealed class FoundationsScaffoldTests : IDisposable
 
             using var nonAdminGet = await nonAdminClient.GetAsync(path);
             Assert.Equal(HttpStatusCode.Forbidden, nonAdminGet.StatusCode);
+        }
+
+        // sports-channels is now implemented (no longer a 404 stub; returns 503 with no catalog snapshot).
+        using (var sportsGet = await adminClient.GetAsync("/admin/api/backends/main/sports-channels"))
+        {
+            Assert.NotEqual(HttpStatusCode.NotFound, sportsGet.StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, sportsGet.StatusCode);
+        }
+
+        using (var sportsPublic = await publicAdminClient.GetAsync("/admin/api/backends/main/sports-channels"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, sportsPublic.StatusCode);
+        }
+
+        using (var sportsUnauth = await unauthAdminClient.GetAsync("/admin/api/backends/main/sports-channels"))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, sportsUnauth.StatusCode);
+        }
+
+        using (var sportsNonAdmin = await nonAdminClient.GetAsync("/admin/api/backends/main/sports-channels"))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, sportsNonAdmin.StatusCode);
         }
 
         using var viewerClient = CreateClientForPort(factory, PublicPort, UserToken);
