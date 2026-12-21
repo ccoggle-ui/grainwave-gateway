@@ -28,7 +28,10 @@ public sealed record CatalogTeam(
     string? Logo = null,
     string? Record = null,
     string? Score = null,
-    bool? Winner = null);
+    bool? Winner = null,
+    string? Color = null,
+    string? AltColor = null,
+    string? LogoLarge = null);
 
 /// <summary>
 /// A channel carrying a catalog game, retaining its independent programme airing window.
@@ -1815,7 +1818,10 @@ public sealed class ScheduleCatalog : IDisposable
             live.Logo ?? existing?.Logo,
             live.Record ?? existing?.Record,
             live.Score,
-            live.Winner);
+            live.Winner,
+            live.Color ?? existing?.Color,
+            live.AltColor ?? existing?.AltColor,
+            live.LogoLarge ?? existing?.LogoLarge);
 
     private static ScheduledTeam MergeScheduledTeam(ScheduledTeam? baseTeam, ScheduledTeam live)
         => new(
@@ -1825,7 +1831,10 @@ public sealed class ScheduleCatalog : IDisposable
             live.Logo ?? baseTeam?.Logo,
             live.Record ?? baseTeam?.Record,
             live.Score,
-            live.Winner);
+            live.Winner,
+            live.Color ?? baseTeam?.Color,
+            live.AltColor ?? baseTeam?.AltColor,
+            live.LogoLarge ?? baseTeam?.LogoLarge);
 
     private static ScheduledGame MergeScheduledWithLive(ScheduledGame baseGame, ScheduledGame live)
         => baseGame with
@@ -1848,7 +1857,10 @@ public sealed class ScheduleCatalog : IDisposable
             team.Logo,
             team.Record,
             team.Score,
-            team.Winner);
+            team.Winner,
+            team.Color,
+            team.AltColor,
+            team.LogoLarge);
 
     private static DateTime NormalizeUtc(DateTime dt) => dt.Kind switch
     {

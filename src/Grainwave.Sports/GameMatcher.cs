@@ -52,6 +52,9 @@ public sealed record ScheduledOdds(
 /// <param name="Record">Overall season record summary, e.g. "7-5".</param>
 /// <param name="Score">Current or final score, if present.</param>
 /// <param name="Winner">Whether this team won, if reported.</param>
+/// <param name="Color">Primary colour as lowercase <c>#rrggbb</c>, or null.</param>
+/// <param name="AltColor">Alternate colour as lowercase <c>#rrggbb</c>, or null.</param>
+/// <param name="LogoLarge">Bounded large logo URL (160x160 combiner for ESPN CDN), if any.</param>
 public record ScheduledTeam(
     string? EspnId,
     string Name,
@@ -59,7 +62,10 @@ public record ScheduledTeam(
     string? Logo = null,
     string? Record = null,
     string? Score = null,
-    bool? Winner = null);
+    bool? Winner = null,
+    string? Color = null,
+    string? AltColor = null,
+    string? LogoLarge = null);
 
 /// <summary>
 /// A game on a league's schedule.
