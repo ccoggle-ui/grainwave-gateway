@@ -8,7 +8,8 @@ namespace Grainwave.LiveGateway.Catalog;
 public sealed record CatalogGroup(
     int Id,
     string Name,
-    int Order);
+    int Order,
+    int ChannelCount = 0);
 
 public sealed record CatalogChannel(
     int Id,
@@ -84,7 +85,8 @@ public sealed record ChannelsResponse(
 public sealed record ChannelGroupDto(
     int Id,
     string Name,
-    int Order);
+    int Order,
+    int ChannelCount);
 
 public sealed record ChannelDto(
     int Id,

@@ -323,23 +323,6 @@ public sealed class ChannelCatalog : IChannelCatalog, IHostedService, IAsyncDisp
         IReadOnlyList<DispatcharrChannel> rawChannels,
         DateTimeOffset refreshedAt)
     {
-        var seenGroups = new HashSet<int>();
-        var groupsBuilder = ImmutableArray.CreateBuilder<CatalogGroup>(categories.Count);
-        var order = 0;
-
-        foreach (var category in categories)
-        {
-            if (!seenGroups.Add(category.Id))
-            {
-                continue;
-            }
-
-            groupsBuilder.Add(new CatalogGroup(
-                category.Id,
-                category.Name ?? string.Empty,
-                order++));
-        }
-
         var channelsList = new List<CatalogChannel>(rawChannels.Count);
         foreach (var raw in rawChannels)
         {
@@ -409,6 +392,35 @@ public sealed class ChannelCatalog : IChannelCatalog, IHostedService, IAsyncDisp
             var nameCompare = StringComparer.Ordinal.Compare(left.Name, right.Name);
             return nameCompare != 0 ? nameCompare : left.Id.CompareTo(right.Id);
         });
+
+        var channelCountsByGroup = new Dictionary<int, int>();
+        foreach (var channel in channelsList)
+        {
+            channelCountsByGroup[channel.GroupId] = channelCountsByGroup.GetValueOrDefault(channel.GroupId) + 1;
+        }
+
+        var seenGroups = new HashSet<int>();
+        var groupsBuilder = ImmutableArray.CreateBuilder<CatalogGroup>(channelCountsByGroup.Count);
+        var order = 0;
+
+        foreach (var category in categories)
+        {
+            if (!seenGroups.Add(category.Id))
+            {
+                continue;
+            }
+
+            if (!channelCountsByGroup.TryGetValue(category.Id, out var channelCount) || channelCount <= 0)
+            {
+                continue;
+            }
+
+            groupsBuilder.Add(new CatalogGroup(
+                category.Id,
+                category.Name ?? string.Empty,
+                order++,
+                channelCount));
+        }
 
         var groups = groupsBuilder.ToImmutable();
         var channels = channelsList.ToImmutableArray();

@@ -781,7 +781,7 @@ public static class GatewayEndpoints
 
         return Results.Ok(new ChannelsResponse(
             snapshot.ETag,
-            snapshot.Groups.Select(static g => new ChannelGroupDto(g.Id, g.Name, g.Order)).ToList(),
+            snapshot.Groups.Select(static g => new ChannelGroupDto(g.Id, g.Name, g.Order, g.ChannelCount)).ToList(),
             snapshot.Channels.Select(static c => new ChannelDto(c.Id, c.Number, c.Name, c.TvgId, c.GroupId, c.LogoUrl)).ToList(),
             snapshot.Stale));
     }
