@@ -60,6 +60,7 @@ public sealed class SqliteStoreTests : IDisposable
                      "gateway_settings",
                      "sports_teams",
                      "sports_team_catalog_state",
+                     "sports_channel_overrides",
                  })
         {
             Assert.Contains(expected, tables);
@@ -117,6 +118,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "004_pending_auth_revocations.sql",
                 "005_stream_groups.sql",
                 "006_sports_teams.sql",
+                "007_sports_channel_overrides.sql",
             ],
             migrationIds);
     }
@@ -189,6 +191,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "004_pending_auth_revocations.sql",
                 "005_stream_groups.sql",
                 "006_sports_teams.sql",
+                "007_sports_channel_overrides.sql",
             ],
             migrationIds);
     }
@@ -257,6 +260,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "004_pending_auth_revocations.sql",
                 "005_stream_groups.sql",
                 "006_sports_teams.sql",
+                "007_sports_channel_overrides.sql",
             ],
             migrationIds);
     }

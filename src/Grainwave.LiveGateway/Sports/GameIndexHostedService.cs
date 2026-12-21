@@ -14,7 +14,7 @@ namespace Grainwave.LiveGateway.Sports;
 /// <see cref="RequestRebuild"/>), serializing builds and coalescing overlapping requests so
 /// no trigger is ever dropped.
 /// </summary>
-public sealed class GameIndexHostedService : BackgroundService
+public sealed class GameIndexHostedService : BackgroundService, ISportsRebuildTrigger
 {
     /// <summary>How often the index is rebuilt when nothing else triggers it.</summary>
     public static readonly TimeSpan RebuildInterval = TimeSpan.FromMinutes(5);

@@ -100,6 +100,17 @@ public sealed class SportsScheduleResponseCache
         }
     }
 
+    /// <summary>
+    /// Removes all cached schedule responses.
+    /// </summary>
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _entries.Clear();
+        }
+    }
+
     private void PruneLocked(DateTimeOffset now)
     {
         var expired = new List<string>();

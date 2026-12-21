@@ -638,6 +638,8 @@ public sealed class SportsRebuildChainTests : IDisposable
         services.AddSingleton<IBackendRegistry>(CreateRegistry(("alpha", "Alpha")));
         services.AddSingleton<IGuideIndex>(new TrackingGuideIndex());
         services.AddSingleton<ISportsTeamStore>(new UnusedSportsTeamStore());
+        services.AddSingleton<ISportsChannelOverridePersistence>(
+            new SportsAdaptersTests.UnusedSportsChannelOverridePersistence());
 
         services.AddGatewaySports();
         services.AddGatewaySportsEndpoints();
@@ -648,6 +650,7 @@ public sealed class SportsRebuildChainTests : IDisposable
         var directGameIndex = provider.GetRequiredService<GameIndexHostedService>();
         var hostedGameIndex = Assert.Single(provider.GetServices<IHostedService>().OfType<GameIndexHostedService>());
         Assert.Same(directGameIndex, hostedGameIndex);
+        Assert.Same(directGameIndex, provider.GetRequiredService<ISportsRebuildTrigger>());
 
         var directRefresher = provider.GetRequiredService<SportsCatalogRefresher>();
         var hostedRefresher = Assert.Single(provider.GetServices<IHostedService>().OfType<SportsCatalogRefresher>());

@@ -171,6 +171,8 @@ public sealed class SportsAdaptersTests
         services.AddSingleton<IChannelCatalog>(new FakeChannelCatalog());
         services.AddSingleton<IGuideIndex>(new FakeGuideIndex());
         services.AddSingleton<Grainwave.LiveGateway.Storage.ISportsTeamStore>(new UnusedSportsTeamStore());
+        services.AddSingleton<Grainwave.LiveGateway.Storage.ISportsChannelOverridePersistence>(
+            new UnusedSportsChannelOverridePersistence());
 
         services.AddGatewaySports();
 
@@ -181,6 +183,24 @@ public sealed class SportsAdaptersTests
         Assert.NotNull(provider.GetRequiredService<ITeamarrEventChannelSource>());
         var hostedGameIndex = Assert.Single(provider.GetServices<IHostedService>().OfType<GameIndexHostedService>());
         Assert.Same(provider.GetRequiredService<GameIndexHostedService>(), hostedGameIndex);
+    }
+
+    internal sealed class UnusedSportsChannelOverridePersistence
+        : Grainwave.LiveGateway.Storage.ISportsChannelOverridePersistence
+    {
+        public Task<IReadOnlyList<Grainwave.LiveGateway.Storage.StoredSportsChannelOverrideDocument>>
+            ListSportsChannelOverrideDocumentsAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Grainwave.LiveGateway.Storage.StoredSportsChannelOverrideDocument?>
+            GetSportsChannelOverrideDocumentAsync(string backendId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Grainwave.LiveGateway.Storage.ReplaceSportsChannelOverridesResult>
+            ReplaceSportsChannelOverridesAsync(
+                Grainwave.LiveGateway.Storage.ReplaceSportsChannelOverridesCommand command,
+                CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class UnusedSportsTeamStore : Grainwave.LiveGateway.Storage.ISportsTeamStore
