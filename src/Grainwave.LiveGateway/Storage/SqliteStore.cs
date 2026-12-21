@@ -1188,6 +1188,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
 
     private static IReadOnlyList<(string Id, string Sql)> LoadMigrations()
     {
+        // Reserved next numbers live in ReservedMigrations (006-008) without no-op .sql files.
         var assembly = typeof(SqliteStore).Assembly;
         var resourceNames = assembly.GetManifestResourceNames()
             .Where(name => name.StartsWith(MigrationResourcePrefix, StringComparison.Ordinal)

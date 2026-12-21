@@ -480,7 +480,7 @@ public static class UserSyncEndpoints
         return true;
     }
 
-    private static IfMatchCondition ParseIfMatch(StringValues headerValues)
+    internal static IfMatchCondition ParseIfMatch(StringValues headerValues)
     {
         if (headerValues.Count == 0)
         {

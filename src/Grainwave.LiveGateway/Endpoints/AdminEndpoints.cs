@@ -57,10 +57,16 @@ public static class AdminEndpoints
         adminApi.MapPut("/settings", PutSettingsAsync);
         adminApi.MapGet("/backends", GetBackendsAsync);
         adminApi.MapPost("/backends/{backendId}/refresh", RefreshBackendCatalogAsync);
+        adminApi.MapGet("/streams/active", GetActiveStreams);
         adminApi.MapGet("/audit", GetAuditAsync);
+        adminApi.MapAdminSportsEndpoints();
+        adminApi.MapAdminGroupLayoutEndpoints();
 
         return endpoints;
     }
+
+    private static IResult GetActiveStreams([FromServices] ActiveStreamRegistry activeStreams) =>
+        Results.Ok(new ActiveStreamsResponse(activeStreams.ActiveCount));
 
     private static IResult GetAdminPageAsync(
         HttpContext httpContext,
@@ -1682,3 +1688,5 @@ public sealed class UserAdminLockProvider
         }
     }
 }
+
+public sealed record ActiveStreamsResponse(int Active);
