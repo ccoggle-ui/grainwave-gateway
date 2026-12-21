@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
+using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Endpoints;
 using Grainwave.LiveGateway.Provisioning;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,6 +24,7 @@ public static class GatewayStorageServiceCollectionExtensions
         services.AddSingleton<IUserSyncStore>(provider => provider.GetRequiredService<SqliteStore>());
         services.AddSingleton<IUserFollows>(provider => provider.GetRequiredService<SqliteStore>());
         services.AddSingleton<IRecordingOwnerStore>(provider => provider.GetRequiredService<SqliteStore>());
+        services.AddSingleton<IChannelGroupLayoutStore>(provider => provider.GetRequiredService<SqliteStore>());
         services.Replace(ServiceDescriptor.Singleton<IUserStore>(
             provider => provider.GetRequiredService<SqliteStore>()));
         services.AddHostedService<SqliteStoreInitializationHostedService>();

@@ -9,7 +9,8 @@ public sealed record CatalogGroup(
     int Id,
     string Name,
     int Order,
-    int ChannelCount = 0);
+    int ChannelCount = 0,
+    bool SportsOnly = false);
 
 public sealed record CatalogChannel(
     int Id,
@@ -86,7 +87,8 @@ public sealed record ChannelGroupDto(
     int Id,
     string Name,
     int Order,
-    int ChannelCount);
+    int ChannelCount,
+    bool SportsOnly = false);
 
 public sealed record ChannelDto(
     int Id,
