@@ -179,7 +179,8 @@ public sealed class SportsAdaptersTests
         Assert.Same(gameIndex, provider.GetRequiredService<IGameChannelSource>());
         Assert.NotNull(provider.GetRequiredService<IGameGuideSource>());
         Assert.NotNull(provider.GetRequiredService<ITeamarrEventChannelSource>());
-        Assert.Contains(provider.GetServices<IHostedService>(), service => service is GameIndexHostedService);
+        var hostedGameIndex = Assert.Single(provider.GetServices<IHostedService>().OfType<GameIndexHostedService>());
+        Assert.Same(provider.GetRequiredService<GameIndexHostedService>(), hostedGameIndex);
     }
 
     private sealed class UnusedSportsTeamStore : Grainwave.LiveGateway.Storage.ISportsTeamStore
@@ -262,6 +263,8 @@ public sealed class SportsAdaptersTests
 
     private sealed class FakeChannelCatalog : IChannelCatalog
     {
+        public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged { add { } remove { } }
+
         public Dictionary<string, ChannelCatalogSnapshot?> Snapshots { get; } = new(StringComparer.Ordinal);
 
         public ChannelCatalogSnapshot? GetSnapshot(string backendId)

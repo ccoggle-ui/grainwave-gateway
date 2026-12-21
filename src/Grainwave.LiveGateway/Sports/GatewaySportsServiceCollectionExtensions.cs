@@ -66,12 +66,6 @@ public static class GatewaySportsServiceCollectionExtensions
             () => provider.GetRequiredService<SportsOptions>()));
         services.TryAddSingleton<IGameChannelSource>(provider => provider.GetRequiredService<GameIndex>());
 
-        services.AddHostedService(provider => new GameIndexHostedService(
-            provider.GetRequiredService<GameIndex>(),
-            provider.GetRequiredService<ILogger<GameIndexHostedService>>(),
-            provider.GetService<TeamarrEventChannelSource>(),
-            provider.GetService<IGuideIndex>()));
-
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<SportsTeamCatalogService>(provider => new SportsTeamCatalogService(
             provider.GetRequiredService<Storage.ISportsTeamStore>(),
@@ -82,6 +76,16 @@ public static class GatewaySportsServiceCollectionExtensions
         services.TryAddSingleton<ISportsTeamCatalogProvider>(provider =>
             provider.GetRequiredService<SportsTeamCatalogService>());
         services.AddHostedService<SportsTeamCatalogHostedService>();
+
+        services.TryAddSingleton(provider => new GameIndexHostedService(
+            provider.GetRequiredService<GameIndex>(),
+            provider.GetRequiredService<ILogger<GameIndexHostedService>>(),
+            provider.GetService<TeamarrEventChannelSource>(),
+            provider.GetService<IGuideIndex>(),
+            provider.GetService<IChannelCatalog>(),
+            provider.GetService<ISportsTeamCatalogProvider>(),
+            provider.GetService<TimeProvider>()));
+        services.AddHostedService(provider => provider.GetRequiredService<GameIndexHostedService>());
 
         return services;
     }

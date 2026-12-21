@@ -53,7 +53,12 @@ public static class GatewaySportsEndpointsServiceCollectionExtensions
         services.TryAddSingleton<IUserFollows>(provider =>
             provider.GetRequiredService<SportsUserFollowsAdapter>());
         services.TryAddSingleton<SportsScheduleResponseCache>();
-        services.TryAddSingleton<SportsCatalogRefresher>();
+        services.TryAddSingleton(provider => new SportsCatalogRefresher(
+            provider.GetRequiredService<GameIndex>(),
+            provider.GetRequiredService<ScheduleCatalog>(),
+            provider.GetRequiredService<ILogger<SportsCatalogRefresher>>(),
+            provider.GetService<GameIndexHostedService>(),
+            provider.GetService<TimeProvider>()));
         services.AddHostedService(provider => provider.GetRequiredService<SportsCatalogRefresher>());
 
         // The channel catalog and the game guide source are the two inputs fixture mode replaces.

@@ -2112,6 +2112,8 @@ public sealed partial class GuideCacheTests(ITestOutputHelper output) : IDisposa
 
     private sealed class StubChannelCatalog(ChannelCatalogSnapshot snapshot) : IChannelCatalog
     {
+        public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged { add { } remove { } }
+
         public ChannelCatalogSnapshot? GetSnapshot(string backendId) =>
             string.Equals(backendId, snapshot.BackendId, StringComparison.Ordinal) ? snapshot : null;
 

@@ -18,6 +18,8 @@ namespace Grainwave.LiveGateway.Catalog;
 /// </remarks>
 public interface IChannelCatalog
 {
+    event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged;
+
     ChannelCatalogSnapshot? GetSnapshot(string backendId);
 
     Task<ChannelCatalogSnapshot?> GetSnapshotAsync(
