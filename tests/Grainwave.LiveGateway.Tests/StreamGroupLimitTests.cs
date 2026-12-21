@@ -75,7 +75,7 @@ public sealed class StreamGroupLimitTests : IDisposable
                     "42",
                     userStreamLimit: 3,
                     dispatcharrRecordingId: null,
-                    isTranscode: false,
+                    transcodeKind: StreamTranscodeKind.None,
                     groupId: "grp-smith",
                     groupStreamLimit: 1);
             });
@@ -86,7 +86,7 @@ public sealed class StreamGroupLimitTests : IDisposable
                     "43",
                     userStreamLimit: 3,
                     dispatcharrRecordingId: null,
-                    isTranscode: false,
+                    transcodeKind: StreamTranscodeKind.None,
                     groupId: "grp-smith",
                     groupStreamLimit: 1);
             });
@@ -116,7 +116,7 @@ public sealed class StreamGroupLimitTests : IDisposable
             "42",
             userStreamLimit: 3,
             dispatcharrRecordingId: null,
-            isTranscode: false,
+            transcodeKind: StreamTranscodeKind.None,
             groupId: "grp-original",
             groupStreamLimit: 2);
         Assert.Equal(StreamRegistrationStatus.Registered, first.Status);
@@ -129,7 +129,7 @@ public sealed class StreamGroupLimitTests : IDisposable
             "42",
             userStreamLimit: 3,
             dispatcharrRecordingId: null,
-            isTranscode: false,
+            transcodeKind: StreamTranscodeKind.None,
             groupId: "grp-new",
             groupStreamLimit: 2);
         Assert.Equal(StreamRegistrationStatus.Registered, second.Status);
@@ -155,47 +155,108 @@ public sealed class StreamGroupLimitTests : IDisposable
     public async Task ActiveStreamRegistry_EnforcementOrder_UserBeatsGroup_GroupBeatsGlobal_GlobalBeatsTranscode()
     {
         // 1) User limit beats group, global, and transcode.
-        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0))
+        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0, maxAudioTranscodes: 0))
         {
-            var r1 = registry.TryRegister("42", userStreamLimit: 1, null, isTranscode: false, "grp-1", groupStreamLimit: 1);
+            var r1 = registry.TryRegister("42", userStreamLimit: 1, null, transcodeKind: StreamTranscodeKind.None, "grp-1", groupStreamLimit: 1);
             Assert.Equal(StreamRegistrationStatus.Registered, r1.Status);
 
-            var r2 = registry.TryRegister("42", userStreamLimit: 1, null, isTranscode: true, "grp-1", groupStreamLimit: 1);
+            var r2 = registry.TryRegister("42", userStreamLimit: 1, null, transcodeKind: StreamTranscodeKind.Video, "grp-1", groupStreamLimit: 1);
             Assert.Equal(StreamRegistrationStatus.UserLimitReached, r2.Status);
             await r1.Registration!.DisposeAsync();
         }
 
         // 2) Group limit beats global and transcode when the user still has personal headroom.
-        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0))
+        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0, maxAudioTranscodes: 0))
         {
-            var r1 = registry.TryRegister("42", userStreamLimit: 3, null, isTranscode: false, "grp-1", groupStreamLimit: 1);
+            var r1 = registry.TryRegister("42", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.None, "grp-1", groupStreamLimit: 1);
             Assert.Equal(StreamRegistrationStatus.Registered, r1.Status);
 
-            var r2 = registry.TryRegister("43", userStreamLimit: 3, null, isTranscode: true, "grp-1", groupStreamLimit: 1);
+            var r2 = registry.TryRegister("43", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Video, "grp-1", groupStreamLimit: 1);
             Assert.Equal(StreamRegistrationStatus.GroupLimitReached, r2.Status);
             await r1.Registration!.DisposeAsync();
         }
 
         // 3) Global limit beats transcode when both user and group have headroom.
-        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0))
+        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0, maxAudioTranscodes: 0))
         {
-            var r1 = registry.TryRegister("42", userStreamLimit: 3, null, isTranscode: false, "grp-1", groupStreamLimit: 3);
+            var r1 = registry.TryRegister("42", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.None, "grp-1", groupStreamLimit: 3);
             Assert.Equal(StreamRegistrationStatus.Registered, r1.Status);
 
-            var r2 = registry.TryRegister("43", userStreamLimit: 3, null, isTranscode: true, "grp-1", groupStreamLimit: 3);
+            var r2 = registry.TryRegister("43", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Video, "grp-1", groupStreamLimit: 3);
             Assert.Equal(StreamRegistrationStatus.GlobalLimitReached, r2.Status);
             await r1.Registration!.DisposeAsync();
         }
 
         // 4) Transcode limit applies once user, group, and global all allow admission.
-        using (var registry = new ActiveStreamRegistry(maxStreams: 4, maxTranscodes: 1))
+        using (var registry = new ActiveStreamRegistry(maxStreams: 4, maxTranscodes: 1, maxAudioTranscodes: 0))
         {
-            var r1 = registry.TryRegister("42", userStreamLimit: 3, null, isTranscode: true, "grp-1", groupStreamLimit: 3);
+            var r1 = registry.TryRegister("42", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Video, "grp-1", groupStreamLimit: 3);
             Assert.Equal(StreamRegistrationStatus.Registered, r1.Status);
 
-            var r2 = registry.TryRegister("43", userStreamLimit: 3, null, isTranscode: true, "grp-1", groupStreamLimit: 3);
+            var r2 = registry.TryRegister("43", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Video, "grp-1", groupStreamLimit: 3);
             Assert.Equal(StreamRegistrationStatus.TranscodeLimitReached, r2.Status);
             await r1.Registration!.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ActiveStreamRegistry_EnforcementOrder_UserBeatsGroup_GroupBeatsGlobal_GlobalBeatsAudioTranscode()
+    {
+        // 1) User limit beats group, global, and audio transcode.
+        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0, maxAudioTranscodes: 0))
+        {
+            var r1 = registry.TryRegister("42", userStreamLimit: 1, null, transcodeKind: StreamTranscodeKind.None, "grp-1", groupStreamLimit: 1);
+            Assert.Equal(StreamRegistrationStatus.Registered, r1.Status);
+
+            var r2 = registry.TryRegister("42", userStreamLimit: 1, null, transcodeKind: StreamTranscodeKind.Audio, "grp-1", groupStreamLimit: 1);
+            Assert.Equal(StreamRegistrationStatus.UserLimitReached, r2.Status);
+            await r1.Registration!.DisposeAsync();
+        }
+
+        // 2) Group limit beats global and audio transcode when the user still has personal headroom.
+        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0, maxAudioTranscodes: 0))
+        {
+            var r1 = registry.TryRegister("42", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.None, "grp-1", groupStreamLimit: 1);
+            Assert.Equal(StreamRegistrationStatus.Registered, r1.Status);
+
+            var r2 = registry.TryRegister("43", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Audio, "grp-1", groupStreamLimit: 1);
+            Assert.Equal(StreamRegistrationStatus.GroupLimitReached, r2.Status);
+            await r1.Registration!.DisposeAsync();
+        }
+
+        // 3) Global limit beats audio transcode when both user and group have headroom.
+        using (var registry = new ActiveStreamRegistry(maxStreams: 1, maxTranscodes: 0, maxAudioTranscodes: 0))
+        {
+            var r1 = registry.TryRegister("42", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.None, "grp-1", groupStreamLimit: 3);
+            Assert.Equal(StreamRegistrationStatus.Registered, r1.Status);
+
+            var r2 = registry.TryRegister("43", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Audio, "grp-1", groupStreamLimit: 3);
+            Assert.Equal(StreamRegistrationStatus.GlobalLimitReached, r2.Status);
+            await r1.Registration!.DisposeAsync();
+        }
+
+        // 4) Audio transcode limit applies once user, group, and global all allow admission,
+        //    and disposing releases the audio slot without disturbing video slots.
+        using (var registry = new ActiveStreamRegistry(maxStreams: 4, maxTranscodes: 1, maxAudioTranscodes: 1))
+        {
+            var audio1 = registry.TryRegister("42", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Audio, "grp-1", groupStreamLimit: 3);
+            Assert.Equal(StreamRegistrationStatus.Registered, audio1.Status);
+
+            var video1 = registry.TryRegister("43", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Video, "grp-1", groupStreamLimit: 3);
+            Assert.Equal(StreamRegistrationStatus.Registered, video1.Status);
+
+            var audio2 = registry.TryRegister("44", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Audio, "grp-1", groupStreamLimit: 3);
+            Assert.Equal(StreamRegistrationStatus.AudioTranscodeLimitReached, audio2.Status);
+
+            await audio1.Registration!.DisposeAsync();
+            var audio3 = registry.TryRegister("44", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Audio, "grp-1", groupStreamLimit: 3);
+            Assert.Equal(StreamRegistrationStatus.Registered, audio3.Status);
+
+            var video2 = registry.TryRegister("42", userStreamLimit: 3, null, transcodeKind: StreamTranscodeKind.Video, "grp-1", groupStreamLimit: 3);
+            Assert.Equal(StreamRegistrationStatus.TranscodeLimitReached, video2.Status);
+
+            await video1.Registration!.DisposeAsync();
+            await audio3.Registration!.DisposeAsync();
         }
     }
 

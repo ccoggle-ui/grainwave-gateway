@@ -242,6 +242,574 @@ public sealed class StreamRelayTests : IDisposable
     }
 
     [Fact]
+    public async Task IssueStream_AacVariant_IsSignedIntoTheTokenAndRelayedWithOutputProfile_ForTsAndHls()
+    {
+        var backendsFile = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int> { [StreamVariants.Aac] = 2 }));
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(BuildSnapshot("alpha", 101));
+        var seen = new ConcurrentQueue<Uri>();
+        var upstream = new StubUpstreamHandler((req, _) =>
+        {
+            seen.Enqueue(req.RequestUri!);
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/101.m3u8", StringComparison.Ordinal))
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri("/proxy/hls/up-aac-1/index.m3u8", UriKind.Relative);
+                return Task.FromResult(redirect);
+            }
+
+            if (path == "/proxy/hls/up-aac-1/index.m3u8")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:2.0,\n1.ts\n", Encoding.UTF8, "application/vnd.apple.mpegurl"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(new byte[] { 0x47, 0x40, 0x00, 0x10 }),
+            });
+        });
+
+        using var factory = CreateFactory(
+            catalog: catalog, upstreamHandler: upstream, backendsFile: backendsFile);
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 2);
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+        var codec = factory.Services.GetRequiredService<StreamTokenCodec>();
+
+        // Progressive MPEG-TS
+        using (var issued = await alice.PostAsync(
+            $"/livetv/api/v1/streams/101?variant={StreamVariants.Aac}", content: null))
+        {
+            Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+            using var doc = JsonDocument.Parse(await issued.Content.ReadAsStringAsync());
+            Assert.Equal(StreamVariants.Aac, doc.RootElement.GetProperty("variant").GetString());
+
+            var url = doc.RootElement.GetProperty("url").GetString()!;
+            var tokenText = Path.GetFileNameWithoutExtension(new Uri(url).AbsolutePath);
+            var validation = codec.Validate(tokenText, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            Assert.True(validation.IsValid);
+            Assert.Equal(StreamVariants.Aac, validation.Token!.Variant);
+            Assert.False(validation.Token.IsHls);
+
+            using var relayed = await anon.GetAsync(new Uri(url).PathAndQuery);
+            Assert.Equal(HttpStatusCode.OK, relayed.StatusCode);
+        }
+
+        // HLS
+        using (var hlsIssued = await alice.PostAsync(
+            $"/livetv/api/v1/streams/101?format=hls&variant={StreamVariants.Aac}", content: null))
+        {
+            Assert.Equal(HttpStatusCode.OK, hlsIssued.StatusCode);
+            using var doc = JsonDocument.Parse(await hlsIssued.Content.ReadAsStringAsync());
+            Assert.Equal(StreamVariants.Aac, doc.RootElement.GetProperty("variant").GetString());
+
+            var url = doc.RootElement.GetProperty("url").GetString()!;
+            var sessionPath = new Uri(url).AbsolutePath;
+            var tokenText = sessionPath.Split('/')[^2];
+            var validation = codec.Validate(tokenText, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            Assert.True(validation.IsValid);
+            Assert.Equal(StreamVariants.Aac, validation.Token!.Variant);
+            Assert.True(validation.Token.IsHls);
+
+            using var playlist = await anon.GetAsync(sessionPath);
+            Assert.Equal(HttpStatusCode.OK, playlist.StatusCode);
+            using var ended = await anon.DeleteAsync(sessionPath);
+            Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
+        }
+
+        var uris = seen.ToArray();
+        Assert.Contains(uris, u => u.AbsolutePath.EndsWith("/101.ts", StringComparison.Ordinal) && u.Query == "?output_profile=2");
+        Assert.Contains(uris, u => u.AbsolutePath.EndsWith("/101.m3u8", StringComparison.Ordinal) && u.Query == "?output_profile=2");
+    }
+
+    [Fact]
+    public async Task IssueStream_AacVariant_FallsBackToSource_WhenUnmappedOrCapIsZero()
+    {
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(BuildSnapshot("alpha", 101));
+        var seen = new ConcurrentQueue<Uri>();
+        var upstream = new StubUpstreamHandler((req, _) =>
+        {
+            seen.Enqueue(req.RequestUri!);
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/101.m3u8", StringComparison.Ordinal))
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri("/proxy/hls/up-fallback/index.m3u8", UriKind.Relative);
+                return Task.FromResult(redirect);
+            }
+
+            if (path == "/proxy/hls/up-fallback/index.m3u8")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:2.0,\n1.ts\n",
+                        Encoding.UTF8,
+                        "application/vnd.apple.mpegurl"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(new byte[] { 0x47, 0x40, 0x00, 0x10 }),
+            });
+        });
+
+        // 1) Unmapped in backends.json (only video variant mapped).
+        var unmappedBackends = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int> { [StreamVariants.P720At60] = 3 }));
+        using (var factory = CreateFactory(
+            catalog: catalog, upstreamHandler: upstream, backendsFile: unmappedBackends))
+        {
+            await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 2);
+            using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+            using var anon = CreateClientForPort(factory, PublicPort, token: null);
+            var codec = factory.Services.GetRequiredService<StreamTokenCodec>();
+
+            using var issued = await alice.PostAsync(
+                $"/livetv/api/v1/streams/101?variant={StreamVariants.Aac}", content: null);
+            Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+            using var doc = JsonDocument.Parse(await issued.Content.ReadAsStringAsync());
+            Assert.Equal(StreamVariants.Source, doc.RootElement.GetProperty("variant").GetString());
+
+            using var relayed = await anon.GetAsync(new Uri(doc.RootElement.GetProperty("url").GetString()!).PathAndQuery);
+            Assert.Equal(HttpStatusCode.OK, relayed.StatusCode);
+
+            await AssertHlsFallbackAsync(alice, anon, codec);
+        }
+
+        // 2) Mapped in backends.json, but GRAINWAVE_MAX_AUDIO_TRANSCODES=0.
+        var mappedBackends = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int> { [StreamVariants.Aac] = 2 }));
+        using (var factory = CreateFactory(
+            catalog: catalog, upstreamHandler: upstream, backendsFile: mappedBackends, maxAudioTranscodes: 0))
+        {
+            await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 2);
+            using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+            using var anon = CreateClientForPort(factory, PublicPort, token: null);
+            var codec = factory.Services.GetRequiredService<StreamTokenCodec>();
+
+            using var issued = await alice.PostAsync(
+                $"/livetv/api/v1/streams/101?variant={StreamVariants.Aac}", content: null);
+            Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+            using var doc = JsonDocument.Parse(await issued.Content.ReadAsStringAsync());
+            Assert.Equal(StreamVariants.Source, doc.RootElement.GetProperty("variant").GetString());
+
+            using var relayed = await anon.GetAsync(new Uri(doc.RootElement.GetProperty("url").GetString()!).PathAndQuery);
+            Assert.Equal(HttpStatusCode.OK, relayed.StatusCode);
+
+            await AssertHlsFallbackAsync(alice, anon, codec);
+        }
+
+        Assert.Equal(6, seen.Count);
+        Assert.All(seen, uri => Assert.Equal(string.Empty, uri.Query));
+
+        async Task AssertHlsFallbackAsync(HttpClient alice, HttpClient anon, StreamTokenCodec codec)
+        {
+            using var hlsIssued = await alice.PostAsync(
+                $"/livetv/api/v1/streams/101?format=hls&variant={StreamVariants.Aac}", content: null);
+            Assert.Equal(HttpStatusCode.OK, hlsIssued.StatusCode);
+            using var hlsDoc = JsonDocument.Parse(await hlsIssued.Content.ReadAsStringAsync());
+            Assert.Equal(StreamVariants.Source, hlsDoc.RootElement.GetProperty("variant").GetString());
+
+            var sessionPath = new Uri(hlsDoc.RootElement.GetProperty("url").GetString()!).AbsolutePath;
+            var tokenText = sessionPath.Split('/')[^2];
+            var validation = codec.Validate(tokenText, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            Assert.True(validation.IsValid);
+            Assert.True(validation.Token!.IsHls);
+            Assert.Equal(StreamVariants.Source, validation.Token.Variant);
+
+            using var playlist = await anon.GetAsync(sessionPath);
+            Assert.Equal(HttpStatusCode.OK, playlist.StatusCode);
+            using var ended = await anon.DeleteAsync(sessionPath);
+            Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task HlsRelay_AacVariantBeyondAudioTranscodeCap_Returns429AndReleasesSlotOnDelete()
+    {
+        var backendsFile = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int> { [StreamVariants.Aac] = 2 }));
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(BuildSnapshot("alpha", 101));
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
+        var seen = new ConcurrentQueue<Uri>();
+        var upstream = new StubUpstreamHandler((req, _) =>
+        {
+            seen.Enqueue(req.RequestUri!);
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/101.m3u8", StringComparison.Ordinal))
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri("/proxy/hls/up-aac-1/index.m3u8", UriKind.Relative);
+                return Task.FromResult(redirect);
+            }
+
+            if (path == "/proxy/hls/up-aac-1/index.m3u8")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:2.0,\n1.ts\n",
+                        Encoding.UTF8,
+                        "application/vnd.apple.mpegurl"),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        });
+
+        using var factory = CreateFactory(
+            clock: clock,
+            catalog: catalog,
+            upstreamHandler: upstream,
+            backendsFile: backendsFile,
+            maxAudioTranscodes: 1);
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 3);
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        async Task<string> IssueAacHlsSessionPathAsync()
+        {
+            using var issued = await alice.PostAsync(
+                $"/livetv/api/v1/streams/101?format=hls&variant={StreamVariants.Aac}", content: null);
+            Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+            using var doc = JsonDocument.Parse(await issued.Content.ReadAsStringAsync());
+            Assert.Equal(StreamVariants.Aac, doc.RootElement.GetProperty("variant").GetString());
+            return new Uri(doc.RootElement.GetProperty("url").GetString()!).AbsolutePath;
+        }
+
+        var firstSessionPath = await IssueAacHlsSessionPathAsync();
+        using (var first = await anon.GetAsync(firstSessionPath))
+        {
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        }
+
+        Assert.Contains(seen, u => u.AbsolutePath.EndsWith("/101.m3u8", StringComparison.Ordinal)
+            && u.Query == "?output_profile=2");
+
+        // A distinct issuance needs a distinct token; HLS sessions are keyed by token.
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var secondSessionPath = await IssueAacHlsSessionPathAsync();
+        Assert.NotEqual(firstSessionPath, secondSessionPath);
+        using (var second = await anon.GetAsync(secondSessionPath))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+            using var body = JsonDocument.Parse(await second.Content.ReadAsStringAsync());
+            Assert.Equal(StreamRelayError.AudioTranscodeLimitReached, body.RootElement.GetProperty("reason").GetString());
+        }
+
+        using (var ended = await anon.DeleteAsync(firstSessionPath))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
+        }
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var thirdSessionPath = await IssueAacHlsSessionPathAsync();
+        using (var third = await anon.GetAsync(thirdSessionPath))
+        {
+            Assert.Equal(HttpStatusCode.OK, third.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task RelayStream_PreMintedAacTokensWhenAudioCapIsZero_Return429WithZeroUpstreamRequests()
+    {
+        var backendsFile = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int> { [StreamVariants.Aac] = 2 }));
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(BuildSnapshot("alpha", 101));
+        var upstreamCalls = 0;
+        var upstream = new StubUpstreamHandler((_, _) =>
+        {
+            Interlocked.Increment(ref upstreamCalls);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(new byte[] { 0x47, 0x40, 0x00, 0x10 }),
+            });
+        });
+
+        using var factory = CreateFactory(
+            catalog: catalog,
+            upstreamHandler: upstream,
+            backendsFile: backendsFile,
+            maxAudioTranscodes: 0);
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 2);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        var codec = factory.Services.GetRequiredService<StreamTokenCodec>();
+        var expiresAt = DateTimeOffset.UtcNow.AddSeconds(StreamTokenCodec.HlsLifetimeSeconds).ToUnixTimeSeconds();
+        var tsToken = codec.Issue(new StreamToken(
+            "42", "alpha", 101, 0, expiresAt, StreamVariants.Aac, IsHls: false));
+        var hlsToken = codec.Issue(new StreamToken(
+            "42", "alpha", 101, 0, expiresAt, StreamVariants.Aac, IsHls: true));
+
+        using (var tsResponse = await anon.GetAsync($"/livetv/stream/{tsToken}.ts"))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, tsResponse.StatusCode);
+            using var body = JsonDocument.Parse(await tsResponse.Content.ReadAsStringAsync());
+            Assert.Equal(StreamRelayError.AudioTranscodeLimitReached, body.RootElement.GetProperty("reason").GetString());
+        }
+
+        using (var hlsResponse = await anon.GetAsync($"/livetv/hls/{hlsToken}/index.m3u8"))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, hlsResponse.StatusCode);
+            using var body = JsonDocument.Parse(await hlsResponse.Content.ReadAsStringAsync());
+            Assert.Equal(StreamRelayError.AudioTranscodeLimitReached, body.RootElement.GetProperty("reason").GetString());
+        }
+
+        Assert.Equal(0, upstreamCalls);
+    }
+
+    [Fact]
+    public async Task RelayStream_AacVariantBeyondAudioTranscodeCap_Returns429WithItsOwnReason()
+    {
+        var backendsFile = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int> { [StreamVariants.Aac] = 2 }));
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(BuildSnapshot("alpha", 101));
+        var firstChunkArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowSecondChunk = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var upstream = new StubUpstreamHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new ChunkedPipeStream(
+                new byte[] { 0x47, 0x40, 0x00, 0x10 },
+                firstChunkArrived,
+                allowSecondChunk,
+                new byte[] { 0x47, 0x00, 0x01, 0x11 })),
+        }));
+
+        using var factory = CreateFactory(
+            catalog: catalog, upstreamHandler: upstream, backendsFile: backendsFile, maxAudioTranscodes: 1);
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 3);
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        async Task<string> IssueAacUrlAsync()
+        {
+            using var issued = await alice.PostAsync(
+                $"/livetv/api/v1/streams/101?variant={StreamVariants.Aac}", content: null);
+            using var doc = JsonDocument.Parse(await issued.Content.ReadAsStringAsync());
+            return doc.RootElement.GetProperty("url").GetString()!;
+        }
+
+        using var first = await anon.GetAsync(
+            new Uri(await IssueAacUrlAsync()).PathAndQuery,
+            HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        using var second = await anon.GetAsync(new Uri(await IssueAacUrlAsync()).PathAndQuery);
+        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+        using var body = JsonDocument.Parse(await second.Content.ReadAsStringAsync());
+        Assert.Equal(StreamRelayError.AudioTranscodeLimitReached, body.RootElement.GetProperty("reason").GetString());
+
+        allowSecondChunk.TrySetResult();
+        await DrainToEndAsync(await first.Content.ReadAsStreamAsync()).WaitAsync(TimeSpan.FromSeconds(5));
+
+        using var followUp = await anon.GetAsync(new Uri(await IssueAacUrlAsync()).PathAndQuery);
+        Assert.Equal(HttpStatusCode.OK, followUp.StatusCode);
+
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        Assert.Equal(0, registry.ActiveCount);
+    }
+
+    [Fact]
+    public async Task RelayStream_VideoAndAudioTranscodeCaps_AreIndependent()
+    {
+        var backendsFile = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int>
+            {
+                [StreamVariants.P720At60] = 3,
+                [StreamVariants.Aac] = 2,
+            }));
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(BuildSnapshot("alpha", 101));
+        var releaseAll = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var upstream = new StubUpstreamHandler((_, ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new WaitThenEndStream(releaseAll.Task, ct)),
+        }));
+
+        using var factory = CreateFactory(
+            catalog: catalog,
+            upstreamHandler: upstream,
+            backendsFile: backendsFile,
+            maxStreams: 6,
+            maxTranscodes: 1,
+            maxAudioTranscodes: 1);
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 4);
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        async Task<string> IssueVariantUrlAsync(string variant)
+        {
+            using var issued = await alice.PostAsync(
+                $"/livetv/api/v1/streams/101?variant={variant}", content: null);
+            using var doc = JsonDocument.Parse(await issued.Content.ReadAsStringAsync());
+            return doc.RootElement.GetProperty("url").GetString()!;
+        }
+
+        // Fill video cap (1/1); a second video request fails, while AAC still succeeds.
+        using var video1 = await anon.GetAsync(
+            new Uri(await IssueVariantUrlAsync(StreamVariants.P720At60)).PathAndQuery,
+            HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, video1.StatusCode);
+
+        using var video2 = await anon.GetAsync(new Uri(await IssueVariantUrlAsync(StreamVariants.P720At60)).PathAndQuery);
+        Assert.Equal(HttpStatusCode.TooManyRequests, video2.StatusCode);
+        using (var body = JsonDocument.Parse(await video2.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(StreamRelayError.TranscodeLimitReached, body.RootElement.GetProperty("reason").GetString());
+        }
+
+        using var audio1 = await anon.GetAsync(
+            new Uri(await IssueVariantUrlAsync(StreamVariants.Aac)).PathAndQuery,
+            HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, audio1.StatusCode);
+
+        // Now audio cap is also full (1/1); a second AAC request fails with its own reason.
+        using var audio2 = await anon.GetAsync(new Uri(await IssueVariantUrlAsync(StreamVariants.Aac)).PathAndQuery);
+        Assert.Equal(HttpStatusCode.TooManyRequests, audio2.StatusCode);
+        using (var body = JsonDocument.Parse(await audio2.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(StreamRelayError.AudioTranscodeLimitReached, body.RootElement.GetProperty("reason").GetString());
+        }
+
+        releaseAll.TrySetResult();
+
+        // Confirm the reverse order too: fill audio cap first, verify video still succeeds.
+        var releaseReverse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var audioOnlyFactory = CreateFactory(
+            catalog: catalog,
+            upstreamHandler: new StubUpstreamHandler((_, ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new WaitThenEndStream(releaseReverse.Task, ct)),
+            })),
+            backendsFile: backendsFile,
+            maxStreams: 6,
+            maxTranscodes: 1,
+            maxAudioTranscodes: 1);
+        await EnableUserAsync(audioOnlyFactory, "42", "alice", "alpha", streamLimit: 4);
+        using var alice2 = CreateClientForPort(audioOnlyFactory, PublicPort, AliceToken);
+        using var anon2 = CreateClientForPort(audioOnlyFactory, PublicPort, token: null);
+
+        async Task<string> IssueVariantUrl2Async(string variant)
+        {
+            using var issued = await alice2.PostAsync(
+                $"/livetv/api/v1/streams/101?variant={variant}", content: null);
+            using var doc = JsonDocument.Parse(await issued.Content.ReadAsStringAsync());
+            return doc.RootElement.GetProperty("url").GetString()!;
+        }
+
+        using var aFirst = await anon2.GetAsync(
+            new Uri(await IssueVariantUrl2Async(StreamVariants.Aac)).PathAndQuery,
+            HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, aFirst.StatusCode);
+
+        using var aSecond = await anon2.GetAsync(new Uri(await IssueVariantUrl2Async(StreamVariants.Aac)).PathAndQuery);
+        Assert.Equal(HttpStatusCode.TooManyRequests, aSecond.StatusCode);
+        using (var body = JsonDocument.Parse(await aSecond.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(StreamRelayError.AudioTranscodeLimitReached, body.RootElement.GetProperty("reason").GetString());
+        }
+
+        using var vAfterA = await anon2.GetAsync(
+            new Uri(await IssueVariantUrl2Async(StreamVariants.P720At60)).PathAndQuery,
+            HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, vAfterA.StatusCode);
+
+        releaseReverse.TrySetResult();
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("65")]
+    [InlineData("abc")]
+    public void GatewayOptionsValidator_RejectsInvalidMaxAudioTranscodes(string rawValue)
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["GRAINWAVE_SILO_BASE_URL"] = "http://127.0.0.1:8095",
+                ["GRAINWAVE_PUBLIC_URLS"] = $"http://127.0.0.1:{PublicPort}",
+                ["GRAINWAVE_ADMIN_URLS"] = $"http://127.0.0.1:{AdminPort}",
+                ["GRAINWAVE_MAX_AUDIO_TRANSCODES"] = rawValue,
+            })
+            .Build();
+
+        var options = GatewayOptions.FromConfiguration(config);
+        var result = new GatewayOptionsValidator().Validate(name: null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, f => f.Contains("GRAINWAVE_MAX_AUDIO_TRANSCODES", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GatewayOptionsValidator_AcceptsDefaultAndBoundaryMaxAudioTranscodes()
+    {
+        var baseSettings = new Dictionary<string, string?>
+        {
+            ["GRAINWAVE_SILO_BASE_URL"] = "http://127.0.0.1:8095",
+            ["GRAINWAVE_PUBLIC_URLS"] = $"http://127.0.0.1:{PublicPort}",
+            ["GRAINWAVE_ADMIN_URLS"] = $"http://127.0.0.1:{AdminPort}",
+        };
+
+        var defaultConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(baseSettings)
+            .Build();
+        var defaultOptions = GatewayOptions.FromConfiguration(defaultConfig);
+        Assert.Equal(6, GatewayOptions.DefaultMaxAudioTranscodes);
+        Assert.Equal(GatewayOptions.DefaultMaxAudioTranscodes, defaultOptions.MaxAudioTranscodes);
+        var defaultResult = new GatewayOptionsValidator().Validate(name: null, defaultOptions);
+        Assert.True(defaultResult.Succeeded);
+
+        foreach (var rawValue in new[] { "0", "64" })
+        {
+            var settings = new Dictionary<string, string?>(baseSettings)
+            {
+                ["GRAINWAVE_MAX_AUDIO_TRANSCODES"] = rawValue,
+            };
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(settings)
+                .Build();
+            var options = GatewayOptions.FromConfiguration(config);
+            var result = new GatewayOptionsValidator().Validate(name: null, options);
+            Assert.True(result.Succeeded, $"GRAINWAVE_MAX_AUDIO_TRANSCODES={rawValue} failed validation.");
+        }
+    }
+
+    [Fact]
+    public void FileBackendRegistry_AcceptsAacOutputProfileAndRejectsUnknownVariant()
+    {
+        var validFile = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int> { [StreamVariants.Aac] = 2 }));
+        var validRegistry = new FileBackendRegistry(Options.Create(new GatewayOptions { BackendsFile = validFile }));
+        Assert.Equal(2, validRegistry.Find("alpha")!.OutputProfiles![StreamVariants.Aac]);
+
+        var invalidFile = WriteBackendsFile(new DispatcharrBackendConfig(
+            "alpha", "Alpha", "http://127.0.0.1:19191", _alphaKeyFile, 1,
+            new Dictionary<string, int> { ["opus_bad"] = 4 }));
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            new FileBackendRegistry(Options.Create(new GatewayOptions { BackendsFile = invalidFile })));
+        Assert.Contains("opus_bad", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Hls_PlaylistAndSegments_AreRelayedUnderTheGatewaySessionTokenAndTheTsRelayRefusesIt()
     {
         var catalog = new FakeChannelCatalog();
@@ -1196,6 +1764,7 @@ public sealed class StreamRelayTests : IDisposable
         HttpMessageHandler? upstreamHandler = null,
         int maxStreams = 6,
         int maxTranscodes = 2,
+        int maxAudioTranscodes = GatewayOptions.DefaultMaxAudioTranscodes,
         ILoggerProvider? extraLogger = null,
         IDispatcharrProvisioner? provisioner = null,
         Func<IStreamAccountDirectory, IStreamAccountDirectory>? wrapAccountDirectory = null,
@@ -1230,6 +1799,7 @@ public sealed class StreamRelayTests : IDisposable
                     ["GRAINWAVE_ADMIN_URLS"] = $"http://127.0.0.1:{AdminPort}",
                     ["GRAINWAVE_MAX_STREAMS"] = maxStreams.ToString(),
                     ["GRAINWAVE_MAX_TRANSCODES"] = maxTranscodes.ToString(),
+                    ["GRAINWAVE_MAX_AUDIO_TRANSCODES"] = maxAudioTranscodes.ToString(),
                 });
             });
 

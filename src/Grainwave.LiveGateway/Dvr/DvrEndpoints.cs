@@ -318,7 +318,7 @@ public static class DvrEndpoints
                 currentAccount.SiloUserId,
                 currentAccount.StreamLimit,
                 claims.DispatcharrRecordingId,
-                isTranscode: false,
+                transcodeKind: StreamTranscodeKind.None,
                 groupId: currentAccount.GroupId,
                 groupStreamLimit: currentAccount.GroupLimit);
             if (registrationResult.Status != StreamRegistrationStatus.Registered
@@ -538,6 +538,7 @@ public static class DvrEndpoints
             StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
             StreamRegistrationStatus.GroupLimitReached => StreamRelayError.GroupLimitReached,
             StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
+            StreamRegistrationStatus.AudioTranscodeLimitReached => StreamRelayError.AudioTranscodeLimitReached,
             _ => StreamRelayError.GlobalLimitReached,
         };
         return StreamRelay.WriteJsonAsync(

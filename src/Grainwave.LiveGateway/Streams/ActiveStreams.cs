@@ -17,6 +17,7 @@ public enum StreamRegistrationStatus
     GroupLimitReached,
     GlobalLimitReached,
     TranscodeLimitReached,
+    AudioTranscodeLimitReached,
     Rejected,
 }
 
@@ -45,7 +46,7 @@ public sealed class StreamRegistration : IAsyncDisposable
         CancellationTokenSource cancellation,
         int? dispatcharrRecordingId = null,
         StreamRegistrationKind kind = StreamRegistrationKind.Stream,
-        bool isTranscode = false,
+        StreamTranscodeKind transcodeKind = StreamTranscodeKind.None,
         string? groupId = null)
     {
         _registry = registry;
@@ -54,7 +55,7 @@ public sealed class StreamRegistration : IAsyncDisposable
         ConnectionId = connectionId;
         DispatcharrRecordingId = dispatcharrRecordingId;
         Kind = kind;
-        IsTranscode = isTranscode;
+        TranscodeKind = transcodeKind;
         GroupId = groupId;
     }
 
@@ -63,8 +64,8 @@ public sealed class StreamRegistration : IAsyncDisposable
     /// <summary>The stream group id this registration was counted under at admit time, if any.</summary>
     public string? GroupId { get; }
 
-    /// <summary>True when the relay carries a transcoded variant, which counts against the transcode cap.</summary>
-    public bool IsTranscode { get; }
+    /// <summary>The transcode concurrency pool this relay draws from.</summary>
+    public StreamTranscodeKind TranscodeKind { get; }
 
     public Guid ConnectionId { get; }
 
@@ -84,7 +85,7 @@ public sealed class StreamRegistration : IAsyncDisposable
             return ValueTask.CompletedTask;
         }
 
-        _registry.Unregister(SiloUserId, ConnectionId, Kind, IsTranscode);
+        _registry.Unregister(SiloUserId, ConnectionId, Kind, TranscodeKind);
         _cancellation.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -124,25 +125,34 @@ public sealed class ActiveStreamRegistry : IDisposable
         new(StringComparer.Ordinal);
     private readonly int _maxStreams;
     private readonly int _maxTranscodes;
+    private readonly int _maxAudioTranscodes;
     private int _activeCount;
     private int _activeTranscodes;
+    private int _activeAudioTranscodes;
     private int _activeSegmentCount;
     private bool _disposed;
 
     public ActiveStreamRegistry(IOptions<GatewayOptions> options)
-        : this(options.Value.MaxStreams, options.Value.MaxTranscodes)
+        : this(options.Value.MaxStreams, options.Value.MaxTranscodes, options.Value.MaxAudioTranscodes)
     {
     }
 
-    internal ActiveStreamRegistry(int maxStreams, int maxTranscodes = GatewayOptions.DefaultMaxTranscodes)
+    internal ActiveStreamRegistry(
+        int maxStreams,
+        int maxTranscodes = GatewayOptions.DefaultMaxTranscodes,
+        int maxAudioTranscodes = GatewayOptions.DefaultMaxAudioTranscodes)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxStreams, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxTranscodes, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxAudioTranscodes, 0);
         _maxStreams = maxStreams;
         _maxTranscodes = maxTranscodes;
+        _maxAudioTranscodes = maxAudioTranscodes;
     }
 
     public int MaxTranscodes => _maxTranscodes;
+
+    public int MaxAudioTranscodes => _maxAudioTranscodes;
 
     public int MaxStreams => _maxStreams;
 
@@ -213,31 +223,31 @@ public sealed class ActiveStreamRegistry : IDisposable
         TryRegister(siloUserId, userStreamLimit, dispatcharrRecordingId: null);
 
     public StreamRegistrationResult TryRegister(string siloUserId, int userStreamLimit, int? dispatcharrRecordingId) =>
-        TryRegister(siloUserId, userStreamLimit, dispatcharrRecordingId, isTranscode: false);
+        TryRegister(siloUserId, userStreamLimit, dispatcharrRecordingId, transcodeKind: StreamTranscodeKind.None);
 
     public StreamRegistrationResult TryRegister(
         string siloUserId,
         int userStreamLimit,
         int? dispatcharrRecordingId,
-        bool isTranscode) =>
+        StreamTranscodeKind transcodeKind) =>
         TryRegister(
             siloUserId,
             userStreamLimit,
             dispatcharrRecordingId,
-            isTranscode,
+            transcodeKind,
             groupId: null,
             groupStreamLimit: null);
 
     /// <summary>
     /// Registers a live or DVR playback relay. Enforcement order is strictly:
     /// per-user limit → per-group limit (when in a group) → global <c>GRAINWAVE_MAX_STREAMS</c>
-    /// → transcode cap (for transcoded variants).
+    /// → video transcode cap (for video variants) or audio transcode cap (for <c>aac</c>).
     /// </summary>
     public StreamRegistrationResult TryRegister(
         string siloUserId,
         int userStreamLimit,
         int? dispatcharrRecordingId,
-        bool isTranscode,
+        StreamTranscodeKind transcodeKind,
         string? groupId,
         int? groupStreamLimit)
     {
@@ -274,9 +284,14 @@ public sealed class ActiveStreamRegistry : IDisposable
                 return StreamRegistrationResult.Rejected(StreamRegistrationStatus.GlobalLimitReached);
             }
 
-            if (isTranscode && _activeTranscodes >= _maxTranscodes)
+            if (transcodeKind == StreamTranscodeKind.Video && _activeTranscodes >= _maxTranscodes)
             {
                 return StreamRegistrationResult.Rejected(StreamRegistrationStatus.TranscodeLimitReached);
+            }
+
+            if (transcodeKind == StreamTranscodeKind.Audio && _activeAudioTranscodes >= _maxAudioTranscodes)
+            {
+                return StreamRegistrationResult.Rejected(StreamRegistrationStatus.AudioTranscodeLimitReached);
             }
 
             var connectionId = Guid.NewGuid();
@@ -287,7 +302,7 @@ public sealed class ActiveStreamRegistry : IDisposable
                 new CancellationTokenSource(),
                 dispatcharrRecordingId,
                 StreamRegistrationKind.Stream,
-                isTranscode,
+                transcodeKind,
                 countedGroupId);
 
             if (existing is null)
@@ -298,9 +313,13 @@ public sealed class ActiveStreamRegistry : IDisposable
 
             existing[connectionId] = registration;
             _activeCount++;
-            if (isTranscode)
+            if (transcodeKind == StreamTranscodeKind.Video)
             {
                 _activeTranscodes++;
+            }
+            else if (transcodeKind == StreamTranscodeKind.Audio)
+            {
+                _activeAudioTranscodes++;
             }
 
             if (countedGroupId is not null)
@@ -365,7 +384,7 @@ public sealed class ActiveStreamRegistry : IDisposable
                 new CancellationTokenSource(),
                 dispatcharrRecordingId,
                 StreamRegistrationKind.DvrSegment,
-                isTranscode: false,
+                transcodeKind: StreamTranscodeKind.None,
                 groupId: countedGroupId);
 
             if (existing is null)
@@ -481,7 +500,7 @@ public sealed class ActiveStreamRegistry : IDisposable
         string siloUserId,
         Guid connectionId,
         StreamRegistrationKind kind,
-        bool isTranscode = false)
+        StreamTranscodeKind transcodeKind = StreamTranscodeKind.None)
     {
         lock (_gate)
         {
@@ -510,9 +529,13 @@ public sealed class ActiveStreamRegistry : IDisposable
             }
 
             _activeCount--;
-            if (registration.IsTranscode)
+            if (registration.TranscodeKind == StreamTranscodeKind.Video)
             {
                 _activeTranscodes--;
+            }
+            else if (registration.TranscodeKind == StreamTranscodeKind.Audio)
+            {
+                _activeAudioTranscodes--;
             }
 
             DecrementGroupCount(_byGroup, registration.GroupId);

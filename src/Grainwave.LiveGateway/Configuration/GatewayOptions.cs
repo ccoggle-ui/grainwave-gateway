@@ -17,6 +17,7 @@ public sealed class GatewayOptions
     public const string DefaultSourceUrl = "https://github.com/ccoggle-ui/grainwave-gateway";
     public const int DefaultMaxStreams = 6;
     public const int DefaultMaxTranscodes = 2;
+    public const int DefaultMaxAudioTranscodes = 6;
 
     private static readonly string[] DefaultSportsPriorityLeagues =
     [
@@ -62,8 +63,11 @@ public sealed class GatewayOptions
     /// <summary>Global concurrent stream cap.</summary>
     public int MaxStreams { get; set; } = DefaultMaxStreams;
 
-    /// <summary>Concurrent transcoded (non-source) streams; 0 refuses every variant.</summary>
+    /// <summary>Concurrent video-transcoded variants; 0 refuses every video variant.</summary>
     public int MaxTranscodes { get; set; } = DefaultMaxTranscodes;
+
+    /// <summary>Concurrent audio-transcoded (<c>aac</c>) streams; 0 refuses the <c>aac</c> variant.</summary>
+    public int MaxAudioTranscodes { get; set; } = DefaultMaxAudioTranscodes;
 
     public string[] SportsPriorityLeagues { get; set; } = DefaultSportsPriorityLeagues;
 
@@ -90,6 +94,7 @@ public sealed class GatewayOptions
         SourceUrl = Read(configuration, "GRAINWAVE_SOURCE_URL") ?? DefaultSourceUrl;
         MaxStreams = ReadInt(configuration, "GRAINWAVE_MAX_STREAMS", DefaultMaxStreams);
         MaxTranscodes = ReadInt(configuration, "GRAINWAVE_MAX_TRANSCODES", DefaultMaxTranscodes);
+        MaxAudioTranscodes = ReadInt(configuration, "GRAINWAVE_MAX_AUDIO_TRANSCODES", DefaultMaxAudioTranscodes);
         SportsPriorityLeagues = ReadList(
             configuration,
             "GRAINWAVE_SPORTS_PRIORITY_LEAGUES",

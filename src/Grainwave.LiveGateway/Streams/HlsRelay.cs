@@ -164,7 +164,7 @@ public sealed class HlsRelay : IDisposable
                         currentAccount.SiloUserId,
                         currentAccount.StreamLimit,
                         dispatcharrRecordingId: null,
-                        isTranscode: StreamVariants.IsTranscoded(token.Variant),
+                        transcodeKind: StreamVariants.TranscodeKindFor(token.Variant),
                         groupId: currentAccount.GroupId,
                         groupStreamLimit: currentAccount.GroupLimit);
                     if (registered.Status != StreamRegistrationStatus.Registered || registered.Registration is null)
@@ -174,6 +174,7 @@ public sealed class HlsRelay : IDisposable
                             StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
                             StreamRegistrationStatus.GroupLimitReached => StreamRelayError.GroupLimitReached,
                             StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
+                            StreamRegistrationStatus.AudioTranscodeLimitReached => StreamRelayError.AudioTranscodeLimitReached,
                             _ => StreamRelayError.GlobalLimitReached,
                         };
                         await StreamRelay.WriteJsonAsync(

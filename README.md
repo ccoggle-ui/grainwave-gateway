@@ -69,7 +69,8 @@ Each variable is read from the environment at startup. A missing or invalid requ
 | `GRAINWAVE_TEAMARR_URL` | No | unset | Base URL of Teamarr. When set, Teamarr's event channels join the sports schedule. Must be an absolute `http(s)` URL. |
 | `GRAINWAVE_SOURCE_URL` | No | `https://github.com/ccoggle-ui/grainwave-gateway` | Where `/livetv/source` redirects, and the source URL the info response reports. Point it at the source for your build (see [Source offer](#source-offer-agpl-section-13)). |
 | `GRAINWAVE_MAX_STREAMS` | No | `6` | Global cap on concurrent streams, from 1 to 64. A value that is not an integer stops startup. |
-| `GRAINWAVE_MAX_TRANSCODES` | No | `2` | Cap on concurrent transcoded (non-source) streams, from 0 to 64. Each one runs an encoder on the Dispatcharr host. `0` refuses every variant and serves the source. |
+| `GRAINWAVE_MAX_TRANSCODES` | No | `2` | Cap on concurrent video-transcoded variants (`p720_60`, `p1080_30`, `p720_30`), from 0 to 64. Each one runs a video encoder on the Dispatcharr host. `0` refuses every video variant and serves the source. |
+| `GRAINWAVE_MAX_AUDIO_TRANSCODES` | No | `6` | Cap on concurrent audio-transcoded (`aac`) streams, from 0 to 64. Tracked independently from `GRAINWAVE_MAX_TRANSCODES`. `0` refuses the `aac` variant and serves the source. |
 | `GRAINWAVE_SPORTS_PRIORITY_LEAGUES` | No | `nfl,nba,college-football,mens-college-basketball` | Comma-separated league ids. Games from these leagues sort first in the sports schedule, ahead of the user's followed teams. |
 
 \* Optional in the code, but the gateway serves no channels without it.
@@ -96,9 +97,9 @@ Each variable is read from the environment at startup. A missing or invalid requ
 - `baseUrl` must be an absolute `http(s)` URL. It is the Dispatcharr API address, usually port 9191.
 - `adminApiKeyFile` is a file that holds the Dispatcharr API key. The gateway reads it at startup. Keep it out of the image and out of the repository.
 - `channelProfileId` is the Dispatcharr channel profile (1 or higher) that the gateway's users see.
-- `outputProfiles` (optional) maps a stream variant to the id of a Dispatcharr Output Profile (a transcode applied before delivery, Dispatcharr 0.25 or later). The variants are `p720_60`, `p1080_30` and `p720_30`. The gateway appends `?output_profile=<id>` to its own upstream request; a client never supplies the id. A variant with no entry is answered with the source stream.
+- `outputProfiles` (optional) maps a stream variant to the id of a Dispatcharr Output Profile (a transcode applied before delivery, Dispatcharr 0.25 or later). The variants are `p720_60`, `p1080_30`, `p720_30` (video transcodes), and `aac` (browser-compatible audio transcode). The gateway appends `?output_profile=<id>` to its own upstream request; a client never supplies the id. A variant with no entry is answered with the source stream.
 
-Example, with two variants:
+Example, with video and audio variants:
 
 ```json
 {
@@ -107,7 +108,7 @@ Example, with two variants:
   "baseUrl": "http://dispatcharr.lan:9191",
   "adminApiKeyFile": "/secrets/home-admin-api-key",
   "channelProfileId": 1,
-  "outputProfiles": { "p720_60": 3, "p720_30": 5 }
+  "outputProfiles": { "p720_60": 3, "p720_30": 5, "aac": 2 }
 }
 ```
 
@@ -250,7 +251,11 @@ Stream and recording URLs carry a signed token instead of a bearer token. Tokens
 1. Per-user limit (`streamLimit`) → `user_limit_reached`
 2. Per-group limit (when the user belongs to a group) → `group_limit_reached`
 3. Gateway total (`GRAINWAVE_MAX_STREAMS`, default `6`) → `global_limit_reached`
-4. Transcode cap (`GRAINWAVE_MAX_TRANSCODES`, default `2`, transcoded variants only) → `transcode_limit_reached`
+4. Matching transcode cap:
+   - Video transcode cap (`GRAINWAVE_MAX_TRANSCODES`, default `2`, `p720_60`/`p1080_30`/`p720_30` only) → `transcode_limit_reached`
+   - Audio transcode cap (`GRAINWAVE_MAX_AUDIO_TRANSCODES`, default `6`, `aac` only) → `audio_transcode_limit_reached`
+
+Video and audio transcode slots are tracked independently: `aac` streams never consume video transcode slots, and video variants never consume audio transcode slots. Both still count against the per-user, per-group, and global stream limits.
 
 TS, HLS, and DVR playback routes recheck group membership and limits after registering (up to 3 attempts) to avoid races with concurrent admin edits. A stream released later frees the count for the group it was admitted under.
 

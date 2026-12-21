@@ -866,18 +866,25 @@ public static class GatewayEndpoints
             }
         }
 
-        // A variant is honoured only when this backend maps it to an Output Profile and the
-        // transcode cap allows any. Anything else (unknown name, unmapped, cap of 0) is
-        // answered with the source stream and says so in the response, so a client never
-        // assumes a transcode it will not get.
+        // A variant is honoured only when this backend maps it to an Output Profile and its
+        // matching transcode cap (video or audio) allows any. Anything else (unknown name,
+        // unmapped, cap of 0) is answered with the source stream and says so in the response,
+        // so a client never assumes a transcode it will not get.
         var resolvedVariant = StreamVariants.Source;
-        if (variant is not null
-            && StreamVariants.IsKnown(variant)
-            && StreamVariants.IsTranscoded(variant)
-            && options.Value.MaxTranscodes > 0
-            && backends.Find(confirmedAccount.BackendId)?.OutputProfiles?.ContainsKey(variant) == true)
+        if (variant is not null && StreamVariants.IsKnown(variant))
         {
-            resolvedVariant = variant;
+            var transcodeKind = StreamVariants.TranscodeKindFor(variant);
+            var capAllows = transcodeKind switch
+            {
+                StreamTranscodeKind.Video => options.Value.MaxTranscodes > 0,
+                StreamTranscodeKind.Audio => options.Value.MaxAudioTranscodes > 0,
+                _ => false,
+            };
+            if (capAllows
+                && backends.Find(confirmedAccount.BackendId)?.OutputProfiles?.ContainsKey(variant) == true)
+            {
+                resolvedVariant = variant;
+            }
         }
 
         // HLS is for devices that cannot play a progressive stream, chiefly a Cast receiver, which
@@ -938,7 +945,7 @@ public static class GatewayEndpoints
                 currentAccount.SiloUserId,
                 currentAccount.StreamLimit,
                 dispatcharrRecordingId: null,
-                isTranscode: StreamVariants.IsTranscoded(claims.Variant),
+                transcodeKind: StreamVariants.TranscodeKindFor(claims.Variant),
                 groupId: currentAccount.GroupId,
                 groupStreamLimit: currentAccount.GroupLimit);
             if (registrationResult.Status != StreamRegistrationStatus.Registered
@@ -949,6 +956,7 @@ public static class GatewayEndpoints
                     StreamRegistrationStatus.UserLimitReached => StreamRelayError.UserLimitReached,
                     StreamRegistrationStatus.GroupLimitReached => StreamRelayError.GroupLimitReached,
                     StreamRegistrationStatus.TranscodeLimitReached => StreamRelayError.TranscodeLimitReached,
+                    StreamRegistrationStatus.AudioTranscodeLimitReached => StreamRelayError.AudioTranscodeLimitReached,
                     _ => StreamRelayError.GlobalLimitReached,
                 };
                 await StreamRelay.WriteJsonAsync(

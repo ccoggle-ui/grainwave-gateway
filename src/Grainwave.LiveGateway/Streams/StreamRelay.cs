@@ -276,5 +276,6 @@ public sealed record StreamRelayError(string Reason)
     public const string GroupLimitReached = "group_limit_reached";
     public const string GlobalLimitReached = "global_limit_reached";
     public const string TranscodeLimitReached = "transcode_limit_reached";
+    public const string AudioTranscodeLimitReached = "audio_transcode_limit_reached";
     public const string BackendUnavailable = "backend_unavailable";
 }
