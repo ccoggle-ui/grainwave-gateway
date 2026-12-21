@@ -68,7 +68,8 @@ public sealed class ScheduleCatalogTests : IDisposable
         var nbaGames = LeagueScheduleService.ParseScoreboard(Leagues.Resolve(new[] { "nba" }).Single(), espn2Nba);
         Assert.NotEmpty(nbaGames);
 
-        var dayTodayGame = nbaGames[0];
+        var dayTodayGame = nbaGames[0] with { StartUtc = now.AddHours(6) };
+        var dayTwoOutGame = nbaGames[0] with { EventId = "999002", StartUtc = now.AddHours(36) };
         var dayFiveOutGame = new ScheduledGame(
             "nfl",
             "KC @ BUF",
@@ -108,6 +109,7 @@ public sealed class ScheduleCatalogTests : IDisposable
             new[]
             {
                 new EspnDayResult(Leagues.Resolve(new[] { "nba" }).Single(), string.Empty, todayEt, EspnFetchStatus.Ok, new[] { dayTodayGame }, now),
+                new EspnDayResult(Leagues.Resolve(new[] { "nba" }).Single(), string.Empty, todayEt.AddDays(1), EspnFetchStatus.Ok, new[] { dayTwoOutGame }, now),
                 new EspnDayResult(Leagues.Resolve(new[] { "nfl" }).Single(), string.Empty, todayEt.AddDays(5), EspnFetchStatus.Ok, new[] { dayFiveOutGame }, now),
             },
             PriorityTimedOut: false,
@@ -119,8 +121,9 @@ public sealed class ScheduleCatalogTests : IDisposable
             now,
             guideGeneration: 1,
             sourceToken: "tok1",
-            scheduleDays: 7,
-            channelMatchHorizonHours: 72);
+            scheduleDays: 7);
+
+        Assert.Equal(GameIndex.WindowAheadHours, snapshot.ChannelMatchHorizonHours);
 
         var espnOnlyToday = Assert.Single(snapshot.Games, g => g.Id == "espn:" + dayTodayGame.EventId);
         Assert.Empty(espnOnlyToday.Channels);
@@ -128,6 +131,10 @@ public sealed class ScheduleCatalogTests : IDisposable
         Assert.Equal("basketball", espnOnlyToday.Sport);
         Assert.Equal("matchup", espnOnlyToday.Kind);
         Assert.Equal("none", catalog.GetAvailability(espnOnlyToday, 0, now));
+
+        var twoDaysOut = Assert.Single(snapshot.Games, g => g.Id == "espn:999002");
+        Assert.Empty(twoDaysOut.Channels);
+        Assert.Equal("pending", catalog.GetAvailability(twoDaysOut, 0, now));
 
         var fiveDaysOut = Assert.Single(snapshot.Games, g => g.Id == "espn:999005");
         Assert.Empty(fiveDaysOut.Channels);
@@ -406,7 +413,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         using var leagueService = CreateLeagueService(clock, handler, () => options);
         using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock, () => options, source);
 
-        var buildTask = catalog.BuildAsync(now, scheduleDays: 1, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        var buildTask = catalog.BuildAsync(now, scheduleDays: 1, cancellationToken: CancellationToken.None);
         Assert.True(allRequestsStarted.Wait(TimeSpan.FromSeconds(5)));
 
         // Advance fake clock by the 15 s priority budget deadline.
@@ -674,7 +681,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         using var leagueService = CreateLeagueService(clock, _ => new HttpResponseMessage(HttpStatusCode.InternalServerError), () => options);
         using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock, () => options, source);
 
-        await catalog.BuildAsync(now, scheduleDays: 2, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        await catalog.BuildAsync(now, scheduleDays: 2, cancellationToken: CancellationToken.None);
 
         Assert.NotNull(catalog.Current);
         Assert.Equal("degraded", catalog.Current!.EnrichmentStatus);
@@ -960,7 +967,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         using var leagueService = CreateLeagueService(clock, handler, () => options);
         using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock, () => options, source);
 
-        await catalog.BuildAsync(now, scheduleDays: 1, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        await catalog.BuildAsync(now, scheduleDays: 1, cancellationToken: CancellationToken.None);
 
         // v2 ScheduleCatalog remains filtered to configured dates (yesterday 11/28 .. today 11/29 when ScheduleDays=1).
         Assert.NotNull(catalog.Current);
@@ -1050,7 +1057,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         using var leagueService = CreateLeagueService(clock, handler, () => options);
         using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock, () => options, source);
 
-        await catalog.BuildAsync(clock.GetUtcNow().UtcDateTime, scheduleDays: 2, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        await catalog.BuildAsync(clock.GetUtcNow().UtcDateTime, scheduleDays: 2, cancellationToken: CancellationToken.None);
         Assert.Equal(1, source.CallCount);
 
         // 1. Apply live update at t0 + 5m (partial live payload without Broadcasts/Venue/Odds).
@@ -1134,7 +1141,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         Assert.NotNull(catalog.Resolve("espn:500003"));
 
         // 5. Full rebuild hitting cached t0 ESPN scoreboard preserves live overlay (tLive > t0).
-        await catalog.BuildAsync(clock.GetUtcNow().UtcDateTime, scheduleDays: 2, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        await catalog.BuildAsync(clock.GetUtcNow().UtcDateTime, scheduleDays: 2, cancellationToken: CancellationToken.None);
         var afterFullRebuild = catalog.Resolve("espn:500001")!;
         Assert.Equal("in", afterFullRebuild.State);
         Assert.Equal("Q3 4:12", afterFullRebuild.Detail);
@@ -1385,7 +1392,7 @@ public sealed class ScheduleCatalogTests : IDisposable
             }
         };
 
-        var buildTask = catalog.BuildAsync(now, scheduleDays: 1, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        var buildTask = catalog.BuildAsync(now, scheduleDays: 1, cancellationToken: CancellationToken.None);
 
         // Advance 1s per token-bucket refill and await each request's 6s timeout disposal (post-body-read)
         // so FakeTimeProvider never skips past an active request's 6s transport timeout.

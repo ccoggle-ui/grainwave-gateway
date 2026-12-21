@@ -69,7 +69,8 @@ public sealed record ScheduleGameDto(
     [property: JsonPropertyName("followed")] bool Followed,
     [property: JsonPropertyName("channelCount")] int ChannelCount,
     [property: JsonPropertyName("onNow")] bool OnNow,
-    [property: JsonPropertyName("availability")] string Availability);
+    [property: JsonPropertyName("availability")] string Availability,
+    [property: JsonPropertyName("confirmedChannelCount")] int ConfirmedChannelCount = 0);
 
 /// <summary>
 /// V2 sports schedule hub payload.
@@ -116,7 +117,10 @@ public sealed record DetailChannel(
     [property: JsonPropertyName("title")] string Title,
     [property: JsonPropertyName("airStartUtc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? AirStartUtc,
     [property: JsonPropertyName("airEndUtc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? AirEndUtc,
-    [property: JsonPropertyName("onNow")] bool OnNow);
+    [property: JsonPropertyName("onNow")] bool OnNow,
+    [property: JsonPropertyName("confirmed")] bool Confirmed = true,
+    [property: JsonPropertyName("label"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label = null,
+    [property: JsonPropertyName("teamId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TeamId = null);
 
 /// <summary>
 /// Broadcast market entry inside <see cref="GameDetailResponse"/>.

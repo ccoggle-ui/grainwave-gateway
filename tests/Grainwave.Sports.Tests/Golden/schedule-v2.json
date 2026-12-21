@@ -1,6 +1,6 @@
 {
   "v": 2,
-  "token": "613a9f4c6191504e3d808ce492caca9b",
+  "token": "3c95494c2a9965a345e019599b18ae43",
   "now": "2026-11-29T18:00:00Z",
   "tz": "America/New_York",
   "enrichment": "on",
@@ -71,7 +71,8 @@
       "followed": false,
       "channelCount": 1,
       "onNow": false,
-      "availability": "available"
+      "availability": "available",
+      "confirmedChannelCount": 1
     },
     {
       "id": "espn:401772891",
@@ -117,7 +118,8 @@
       "followed": true,
       "channelCount": 2,
       "onNow": true,
-      "availability": "available"
+      "availability": "available",
+      "confirmedChannelCount": 2
     },
     {
       "id": "t:abcdef012345",
@@ -133,7 +135,8 @@
       "followed": false,
       "channelCount": 0,
       "onNow": false,
-      "availability": "none"
+      "availability": "none",
+      "confirmedChannelCount": 0
     },
     {
       "id": "espn:401773100",
@@ -163,7 +166,8 @@
       "followed": false,
       "channelCount": 0,
       "onNow": false,
-      "availability": "pending"
+      "availability": "pending",
+      "confirmedChannelCount": 0
     }
   ]
 }

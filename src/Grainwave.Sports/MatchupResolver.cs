@@ -108,6 +108,48 @@ public static class MatchupResolver
         return todaysGames.Count == 1 ? new MatchupResolution(todaysGames[0], Confirmed: false) : null;
     }
 
+    /// <summary>
+    /// Computes the UTC air-window start for a resolved matchup channel using the time stated in
+    /// <paramref name="parsed"/> when present, falling back to <paramref name="game"/>'s scheduled start.
+    /// </summary>
+    public static DateTime ResolveChannelStartUtc(
+        ParsedMatchup parsed,
+        ScheduledGame game,
+        DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(parsed);
+        ArgumentNullException.ThrowIfNull(game);
+
+        var gameUtc = EnsureUtc(game.StartUtc);
+        if (parsed.Time is not { } parsedTime)
+        {
+            return gameUtc;
+        }
+
+        var utcNow = EnsureUtc(nowUtc);
+        var todayEastern = ToEasternDate(utcNow);
+        var sourceZone = ResolveZoneOrDefault(parsed.TimeZoneId);
+
+        if (parsed.Date is { } partialDate)
+        {
+            var resolvedDate = ResolveNearestDate(partialDate, todayEastern);
+            if (resolvedDate is not null)
+            {
+                return ConvertLocalToUtc(resolvedDate.Value, parsedTime, sourceZone);
+            }
+        }
+        else if (parsed.ImpliedDayOfWeek is { } impliedDow)
+        {
+            var resolvedDate = ResolveNearestDayOfWeek(impliedDow, todayEastern);
+            return ConvertLocalToUtc(resolvedDate, parsedTime, sourceZone);
+        }
+
+        var dateInZone = ReferenceEquals(sourceZone, EasternTimeZone)
+            ? todayEastern
+            : DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(gameUtc, sourceZone));
+        return ConvertLocalToUtc(dateInZone, parsedTime, sourceZone);
+    }
+
     private static MatchupResolution? ResolveWithDate(
         IReadOnlyList<ScheduledGame> matchedGames,
         DateOnly targetDateInSourceZone,

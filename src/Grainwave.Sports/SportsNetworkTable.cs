@@ -60,9 +60,63 @@ public static class SportsNetworkTable
     private static readonly Dictionary<string, SportsNetworkDefinition> ByForm = BuildFormIndex(Definitions);
     private static readonly Dictionary<string, SportsNetworkDefinition> ByKey = Definitions
         .ToDictionary(d => d.Key, StringComparer.OrdinalIgnoreCase);
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> DefaultEspnBroadcastIndex =
+        BuildEspnBroadcastIndex(Definitions);
 
     /// <summary>Gets all known sports network definitions.</summary>
     public static IReadOnlyList<SportsNetworkDefinition> All => Definitions;
+
+    /// <summary>
+    /// Builds a case-insensitive lookup from trimmed ESPN broadcast name to canonical network keys.
+    /// When <paramref name="definitions"/> is <see langword="null"/>, returns the cached index for <see cref="All"/>.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> BuildEspnBroadcastIndex(
+        IReadOnlyList<SportsNetworkDefinition>? definitions = null)
+    {
+        if (definitions is null)
+        {
+            return DefaultEspnBroadcastIndex;
+        }
+
+        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var def in definitions)
+        {
+            if (string.IsNullOrWhiteSpace(def.Key)
+                || def.EspnBroadcastNames is null
+                || def.EspnBroadcastNames.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var rawName in def.EspnBroadcastNames)
+            {
+                var trimmed = rawName?.Trim();
+                if (string.IsNullOrEmpty(trimmed))
+                {
+                    continue;
+                }
+
+                if (!map.TryGetValue(trimmed, out var keys))
+                {
+                    keys = new List<string>(1);
+                    map[trimmed] = keys;
+                }
+
+                if (!keys.Contains(def.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    keys.Add(def.Key);
+                }
+            }
+        }
+
+        var result = new Dictionary<string, IReadOnlyList<string>>(map.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, keys) in map)
+        {
+            result[name] = keys;
+        }
+
+        return result;
+    }
 
     /// <summary>Looks up a network definition by its canonical key.</summary>
     public static bool TryGetByKey(string? networkKey, out SportsNetworkDefinition network)

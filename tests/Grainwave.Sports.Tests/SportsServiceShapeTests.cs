@@ -141,19 +141,21 @@ public sealed class SportsServiceShapeTests
         var result = prepared.BuildPayload();
         Assert.Equal(result.Utf8Bytes, DecompressGzip(result.GzipBytes));
 
-        // Expected tier order: teamarr (0) -> favorite (1) -> national linear (2) -> local linear (3)
+        // Expected tier order: teamarr (0) -> favorite linear (1) -> national linear (2) -> local linear (3)
+        // idx is the final 0-based rank (0..3).
         Assert.Collection(
             result.Response.Channels,
-            c => { Assert.Equal("ch-teamarr-nfl-1", c.Id); Assert.Equal(40, c.Idx); Assert.True(c.OnNow); },
-            c => { Assert.Equal("ch-fav-cbs", c.Id); Assert.Equal(30, c.Idx); },
-            c => { Assert.Equal("ch-espn-488", c.Id); Assert.Equal(20, c.Idx); },
-            c => { Assert.Equal("ch-local-2", c.Id); Assert.Equal(10, c.Idx); });
+            c => { Assert.Equal("ch-teamarr-nfl-1", c.Id); Assert.Equal(0, c.Idx); Assert.True(c.OnNow); Assert.True(c.Confirmed); },
+            c => { Assert.Equal("ch-fav-cbs", c.Id); Assert.Equal(1, c.Idx); Assert.True(c.Confirmed); },
+            c => { Assert.Equal("ch-espn-488", c.Id); Assert.Equal(2, c.Idx); Assert.True(c.Confirmed); },
+            c => { Assert.Equal("ch-local-2", c.Id); Assert.Equal(3, c.Idx); Assert.True(c.Confirmed); });
 
         using var doc = JsonDocument.Parse(result.Utf8Bytes);
         var root = doc.RootElement;
         Assert.True(root.TryGetProperty("game", out var gameEl));
         Assert.True(gameEl.GetProperty("followed").GetBoolean());
         Assert.Equal(4, gameEl.GetProperty("channelCount").GetInt32());
+        Assert.Equal(4, gameEl.GetProperty("confirmedChannelCount").GetInt32());
         Assert.True(root.TryGetProperty("channels", out var channelsEl));
         Assert.Equal(4, channelsEl.GetArrayLength());
         Assert.Equal("ch-teamarr-nfl-1", channelsEl[0].GetProperty("id").GetString());
@@ -400,7 +402,7 @@ public sealed class SportsServiceShapeTests
             sourceToken: "ch-tok-001",
             minEtDate: new DateOnly(2026, 11, 28),
             maxEtDate: new DateOnly(2026, 12, 5),
-            channelMatchHorizonHours: 72,
+            channelMatchHorizonHours: ScheduleCatalog.DefaultChannelMatchHorizonHours,
             enrichmentStatus: "on",
             espnAsOfUtc: new DateTime(2026, 11, 29, 17, 58, 0, DateTimeKind.Utc),
             espnAsOfByLeagueDay: asOfByLeagueDay,

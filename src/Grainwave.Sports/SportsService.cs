@@ -331,8 +331,8 @@ public sealed class SportsService
             timeZone,
             resolvedTz,
             nowUtcOverride,
-            (CatalogGame g, DateTime now, out bool onNow) =>
-                ScheduleCatalog.CountVisibleChannels(g, visibleChannelIds, now, out onNow));
+            (CatalogGame g, DateTime now, out bool onNow, out int confirmedCount) =>
+                ScheduleCatalog.CountVisibleChannels(g, visibleChannelIds, now, out onNow, out confirmedCount));
     }
 
     /// <summary>
@@ -364,8 +364,8 @@ public sealed class SportsService
             timeZone,
             resolvedTz,
             nowUtcOverride,
-            (CatalogGame g, DateTime now, out bool onNow) =>
-                ScheduleCatalog.CountVisibleChannels(g, visibleChannelIndexes, now, out onNow));
+            (CatalogGame g, DateTime now, out bool onNow, out int confirmedCount) =>
+                ScheduleCatalog.CountVisibleChannels(g, visibleChannelIndexes, now, out onNow, out confirmedCount));
     }
 
     /// <summary>
@@ -560,12 +560,13 @@ public sealed class SportsService
         ArgumentNullException.ThrowIfNull(visibleChannelIds);
 
         var visibleChannels = ScheduleCatalog.GetVisibleChannels(game, visibleChannelIds);
-        return RankChannelList(visibleChannels, favoriteChannelIds, localChannelIds, nowUtc);
+        return RankChannelList(visibleChannels, game.State, favoriteChannelIds, localChannelIds, nowUtc);
     }
 
     /// <summary>
-    /// Filters <paramref name="game"/> channels to those present in <paramref name="visibleChannelIndexes"/> (remapping
-    /// <see cref="DetailChannel.Idx"/>) and ranks them using the shared tier/number/name channel ordering without any cap.
+    /// Filters <paramref name="game"/> channels to those present in <paramref name="visibleChannelIndexes"/>
+    /// and ranks them using the shared tier/number/name channel ordering without any cap, assigning
+    /// <see cref="DetailChannel.Idx"/> to the final 0-based rank.
     /// </summary>
     public static IReadOnlyList<DetailChannel> RankVisibleChannels(
         CatalogGame game,
@@ -578,7 +579,7 @@ public sealed class SportsService
         ArgumentNullException.ThrowIfNull(visibleChannelIndexes);
 
         var visibleChannels = ScheduleCatalog.GetVisibleChannels(game, visibleChannelIndexes);
-        return RankChannelList(visibleChannels, favoriteChannelIds, localChannelIds, nowUtc);
+        return RankChannelList(visibleChannels, game.State, favoriteChannelIds, localChannelIds, nowUtc);
     }
 
     /// <summary>
@@ -592,7 +593,7 @@ public sealed class SportsService
             : game.Title;
     }
 
-    private delegate int ChannelCounter(CatalogGame game, DateTime nowUtc, out bool onNow);
+    private delegate int ChannelCounter(CatalogGame game, DateTime nowUtc, out bool onNow, out int confirmedChannelCount);
 
     private async Task<IReadOnlyList<FollowedTeamDto>> GetFollowsOrEmptyAsync(
         string userId,
@@ -640,9 +641,9 @@ public sealed class SportsService
                 continue;
             }
 
-            var channelCount = countVisible(game, nowUtc, out var onNow);
+            var channelCount = countVisible(game, nowUtc, out var onNow, out var confirmedChannelCount);
             var availability = ScheduleCatalog.GetAvailability(game, channelCount, nowUtc, catalogSnapshot.ChannelMatchHorizonHours);
-            selected.Add(new SelectedScheduleGame(game, localDay, channelCount, onNow, availability));
+            selected.Add(new SelectedScheduleGame(game, localDay, channelCount, confirmedChannelCount, onNow, availability));
 
             var etDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(startUtc, EasternTimeZone));
             includedLeagueDays.Add((game.League, etDate));
@@ -719,6 +720,7 @@ public sealed class SportsService
 
     private static IReadOnlyList<DetailChannel> RankChannelList(
         IReadOnlyList<CatalogChannel> visibleChannels,
+        string? gameState,
         IReadOnlySet<string>? favoriteChannelIds,
         IReadOnlySet<string>? localChannelIds,
         DateTime nowUtc)
@@ -729,18 +731,18 @@ public sealed class SportsService
         }
 
         var normalizedNow = EnsureUtc(nowUtc);
-        var candidates = new List<(int Tier, decimal Number, string Name, string RawNum, string Id, DetailChannel Dto)>(visibleChannels.Count);
+        var candidates = new List<(int SourceTier, int SubTier, decimal Number, string Name, string RawNum, string Id, DetailChannel Dto)>(visibleChannels.Count);
         foreach (var ch in visibleChannels)
         {
-            var tier = ComputeChannelTier(ch.Source, ch.Id, favoriteChannelIds, localChannelIds);
+            var sourceTier = SportsChannelLinks.GetSourceRank(ch.Source, ch.Confirmed);
+            var subTier = ComputeWithinTierPriority(ch.Id, favoriteChannelIds, localChannelIds);
             var hasWindow = ch.AirStartUtc != default && ch.AirEndUtc != default;
             var airStart = hasWindow ? EnsureUtc(ch.AirStartUtc) : (DateTime?)null;
             var airEnd = hasWindow ? EnsureUtc(ch.AirEndUtc) : (DateTime?)null;
-            var channelOnNow = airStart.HasValue && airEnd.HasValue
-                && airStart.Value <= normalizedNow && normalizedNow < airEnd.Value;
+            var channelOnNow = SportsChannelLinks.IsChannelOnNow(ch, gameState, normalizedNow);
 
             var dto = new DetailChannel(
-                ch.Idx,
+                0,
                 ch.Id,
                 ch.Num,
                 ch.Name,
@@ -748,48 +750,42 @@ public sealed class SportsService
                 ch.Title,
                 airStart,
                 airEnd,
-                channelOnNow);
-            candidates.Add((tier, ParseChannelNumber(ch.Num), ch.Name, ch.Num, ch.Id, dto));
+                channelOnNow,
+                ch.Confirmed,
+                ch.Label,
+                ch.TeamId);
+            candidates.Add((sourceTier, subTier, ParseChannelNumber(ch.Num), ch.Name, ch.Num, ch.Id, dto));
         }
 
-        return OrderRankedChannels(candidates);
-    }
-
-    private static int ComputeChannelTier(
-        string source,
-        string channelId,
-        IReadOnlySet<string>? favoriteChannelIds,
-        IReadOnlySet<string>? localChannelIds)
-    {
-        if (string.Equals(source, "teamarr", StringComparison.OrdinalIgnoreCase))
-        {
-            return 0;
-        }
-
-        if (favoriteChannelIds is not null && favoriteChannelIds.Contains(channelId))
-        {
-            return 1;
-        }
-
-        return localChannelIds is not null && localChannelIds.Contains(channelId) ? 3 : 2;
-    }
-
-    private static IReadOnlyList<TResult> OrderRankedChannels<TResult>(
-        List<(int Tier, decimal Number, string Name, string RawNum, string Id, TResult Dto)> candidates)
-    {
-        if (candidates.Count == 0)
-        {
-            return Array.Empty<TResult>();
-        }
-
-        return candidates
-            .OrderBy(c => c.Tier)
+        var ordered = candidates
+            .OrderBy(c => c.SourceTier)
+            .ThenBy(c => c.SubTier)
             .ThenBy(c => c.Number)
             .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.RawNum, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.Id, StringComparer.Ordinal)
-            .Select(c => c.Dto)
             .ToList();
+
+        var ranked = new List<DetailChannel>(ordered.Count);
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            ranked.Add(ordered[i].Dto with { Idx = i });
+        }
+
+        return ranked;
+    }
+
+    private static int ComputeWithinTierPriority(
+        string channelId,
+        IReadOnlySet<string>? favoriteChannelIds,
+        IReadOnlySet<string>? localChannelIds)
+    {
+        if (favoriteChannelIds is not null && favoriteChannelIds.Contains(channelId))
+        {
+            return 0;
+        }
+
+        return localChannelIds is not null && localChannelIds.Contains(channelId) ? 2 : 1;
     }
 
     private static decimal ParseChannelNumber(string? raw)
@@ -855,6 +851,7 @@ public sealed class SportsService
                 item.LocalDay,
                 IsGameFollowed(item.Game, follows),
                 item.ChannelCount,
+                item.ConfirmedChannelCount,
                 item.OnNow,
                 item.Availability,
                 catalogSnapshot.EspnAsOfUtc,
@@ -890,11 +887,13 @@ public sealed class SportsService
     {
         var startUtc = EnsureUtc(game.StartUtc);
         var localDay = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(startUtc, timeZone));
+        var confirmedChannelCount = rankedChannels.Count(c => c.Confirmed);
         var gameDto = ToScheduleGameDto(
             game,
             localDay,
             IsGameFollowed(game, follows),
             rankedChannels.Count,
+            confirmedChannelCount,
             onNow,
             availability,
             catalogSnapshot.EspnAsOfUtc,
@@ -967,6 +966,7 @@ public sealed class SportsService
         DateOnly localDay,
         bool followed,
         int channelCount,
+        int confirmedChannelCount,
         bool onNow,
         string availability,
         DateTime? catalogEspnAsOfUtc,
@@ -1003,7 +1003,8 @@ public sealed class SportsService
             followed,
             channelCount,
             onNow,
-            availability);
+            availability,
+            confirmedChannelCount);
     }
 
     private static ScheduleTeamDto? ToScheduleTeamDto(CatalogTeam? team)
@@ -1101,7 +1102,7 @@ public sealed class SportsService
         {
             AppendHashPart(
                 hasher,
-                $"{item.Game.Id}|{item.ChannelCount}|{(item.OnNow ? '1' : '0')}|{item.Availability}");
+                $"{item.Game.Id}|{item.ChannelCount}|{item.ConfirmedChannelCount}|{(item.OnNow ? '1' : '0')}|{item.Availability}");
         }
 
         var hash = hasher.GetHashAndReset();
@@ -1154,7 +1155,7 @@ public sealed class SportsService
         {
             AppendHashPart(
                 hasher,
-                $"{ch.Idx}|{ch.Id}|{ch.AirStartUtc?.Ticks ?? 0}|{ch.AirEndUtc?.Ticks ?? 0}|{(ch.OnNow ? '1' : '0')}");
+                $"{ch.Idx}|{ch.Id}|{ch.Source}|{(ch.Confirmed ? '1' : '0')}|{ch.Label ?? string.Empty}|{ch.TeamId ?? string.Empty}|{ch.AirStartUtc?.Ticks ?? 0}|{ch.AirEndUtc?.Ticks ?? 0}|{(ch.OnNow ? '1' : '0')}");
         }
 
         var hash = hasher.GetHashAndReset();
@@ -1288,6 +1289,7 @@ public sealed class SportsService
         CatalogGame Game,
         DateOnly LocalDay,
         int ChannelCount,
+        int ConfirmedChannelCount,
         bool OnNow,
         string Availability);
 }
