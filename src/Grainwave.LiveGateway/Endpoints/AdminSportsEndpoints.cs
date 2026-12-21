@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -21,9 +20,6 @@ namespace Grainwave.LiveGateway.Endpoints;
 /// </summary>
 public static class AdminSportsEndpoints
 {
-    private const string LiveSportsGroupPrefix = "Live Sports";
-    private const int TeamarrNumberMin = 7000;
-    private const int TeamarrNumberMax = 7999;
     private const int MaxActorHeaderLength = 128;
     private const int MaxChannelNameLength = 512;
     private const int MaxLabelLength = 200;
@@ -63,18 +59,23 @@ public static class AdminSportsEndpoints
 
         var teamCatalog = teamCatalogProvider.Current;
         var overrideDocument = await overrideStore.GetDocumentAsync(backend.Id, cancellationToken);
-        var overrideMap = overrideStore.GetSnapshot(backend.Id).Overrides;
-        var teamarrIds = BuildTeamarrChannelSet(httpContext.RequestServices.GetService<ITeamarrEventChannelSource>());
+        var overrideSnapshot = overrideStore.GetSnapshot(backend.Id);
+        var teamarrIds = SportsChannelClassificationCache.BuildTeamarrChannelSet(
+            httpContext.RequestServices.GetService<ITeamarrEventChannelSource>());
 
-        var key = new SportsChannelClassificationCacheKey(
+        var key = SportsChannelClassificationCache.BuildKey(
             backend.Id,
             snapshot.ETag,
             teamCatalog.Revision,
-            overrideDocument.Revision);
+            overrideSnapshot.Revision,
+            teamarrIds);
 
         var classified = classificationCache.GetOrCompute(
             key,
-            () => ClassifySnapshot(backend.Id, snapshot, teamCatalog, overrideMap, teamarrIds));
+            snapshot,
+            teamCatalog,
+            overrideSnapshot.Overrides,
+            teamarrIds);
 
         var teams = teamCatalog.Teams
             .OrderBy(static t => t.League, StringComparer.OrdinalIgnoreCase)
@@ -151,7 +152,8 @@ public static class AdminSportsEndpoints
         }
 
         var teamCatalog = teamCatalogProvider.Current;
-        var teamarrIds = BuildTeamarrChannelSet(httpContext.RequestServices.GetService<ITeamarrEventChannelSource>());
+        var teamarrIds = SportsChannelClassificationCache.BuildTeamarrChannelSet(
+            httpContext.RequestServices.GetService<ITeamarrEventChannelSource>());
         var (validated, errors) = ValidateOverrides(backend.Id, snapshot, teamCatalog, teamarrIds, request.Overrides);
         if (errors.Count > 0)
         {
@@ -196,8 +198,8 @@ public static class AdminSportsEndpoints
         IReadOnlySet<string> teamarrIds,
         IReadOnlyList<SportsChannelOverrideInputDto> inputs)
     {
-        var groupsById = BuildGroupNameMap(snapshot);
-        var teamsByKey = BuildTeamLookup(teamCatalog);
+        var groupsById = SportsChannelClassificationCache.BuildGroupNameMap(snapshot);
+        var teamsByKey = SportsChannelClassificationCache.BuildTeamLookup(teamCatalog);
         var seenChannelIds = new HashSet<string>(StringComparer.Ordinal);
         var entries = new List<SportsChannelOverrideEntry>(inputs.Count);
         var errors = new List<string>();
@@ -243,7 +245,7 @@ public static class AdminSportsEndpoints
             }
 
             var groupName = groupsById.GetValueOrDefault(rawChannel.GroupId);
-            if (IsTeamarrChannel(rawChannel, groupName, channelId, teamarrIds))
+            if (SportsChannelClassificationCache.IsTeamarrChannel(rawChannel, groupName, channelId, teamarrIds))
             {
                 errors.Add($"overrides[{i}].channelId: Teamarr channel '{channelId}' cannot be overridden.");
                 continue;
@@ -363,89 +365,6 @@ public static class AdminSportsEndpoints
         return (entries, errors);
     }
 
-    private static ClassifiedChannelsResult ClassifySnapshot(
-        string backendId,
-        ChannelCatalogSnapshot snapshot,
-        SportsTeamCatalog teamCatalog,
-        IReadOnlyDictionary<string, SportsChannelOverride> overrides,
-        IReadOnlySet<string> teamarrIds)
-    {
-        var groupsById = BuildGroupNameMap(snapshot);
-        var teamsByKey = BuildTeamLookup(teamCatalog);
-
-        var detected = new List<ClassifiedSportsChannelDto>();
-        var unresolved = new List<ClassifiedSportsChannelDto>();
-
-        foreach (var channel in snapshot.Channels)
-        {
-            var encodedId = SportsChannelId.Encode(backendId, channel.Id);
-            var groupName = groupsById.GetValueOrDefault(channel.GroupId);
-
-            if (IsTeamarrChannel(channel, groupName, encodedId, teamarrIds))
-            {
-                detected.Add(new ClassifiedSportsChannelDto(
-                    encodedId,
-                    channel.Name,
-                    groupName,
-                    "teamarr",
-                    [],
-                    null,
-                    null,
-                    null,
-                    null,
-                    "teamarr"));
-                continue;
-            }
-
-            overrides.TryGetValue(encodedId, out var channelOverride);
-            var result = SportsChannelClassifier.Classify(channel.Name, groupName, teamCatalog, channelOverride);
-
-            if (result.Kind != SportsChannelKind.None)
-            {
-                string? teamName = null;
-                if (result.Kind == SportsChannelKind.Team
-                    && result.EspnTeamId is not null
-                    && result.Leagues.Count > 0
-                    && teamsByKey.TryGetValue((result.Leagues[0].ToLowerInvariant(), result.EspnTeamId), out var matchedTeam))
-                {
-                    teamName = matchedTeam.DisplayName;
-                }
-
-                detected.Add(new ClassifiedSportsChannelDto(
-                    encodedId,
-                    channel.Name,
-                    groupName,
-                    FormatKind(result.Kind),
-                    result.Leagues,
-                    result.EspnTeamId,
-                    teamName,
-                    result.NetworkKey,
-                    result.Label,
-                    result.Reason));
-            }
-            else if (!string.Equals(result.Reason, "placeholder", StringComparison.Ordinal))
-            {
-                var context = LeagueTokens.ResolveContext(channel.Name, groupName);
-                if (context is { Leagues.Count: > 0 })
-                {
-                    unresolved.Add(new ClassifiedSportsChannelDto(
-                        encodedId,
-                        channel.Name,
-                        groupName,
-                        "none",
-                        context.Leagues,
-                        null,
-                        null,
-                        null,
-                        null,
-                        result.Reason));
-                }
-            }
-        }
-
-        return new ClassifiedChannelsResult(detected, unresolved);
-    }
-
     private static List<SportsChannelOverrideDto> BuildOverrideDtos(
         string backendId,
         ChannelCatalogSnapshot snapshot,
@@ -476,93 +395,6 @@ public static class AdminSportsEndpoints
 
         return result;
     }
-
-    private static Dictionary<int, string> BuildGroupNameMap(ChannelCatalogSnapshot snapshot)
-    {
-        var map = new Dictionary<int, string>(snapshot.Groups.Count);
-        foreach (var group in snapshot.Groups)
-        {
-            map[group.Id] = group.Name;
-        }
-
-        return map;
-    }
-
-    private static Dictionary<(string League, string EspnId), SportsTeam> BuildTeamLookup(SportsTeamCatalog catalog)
-    {
-        var map = new Dictionary<(string, string), SportsTeam>(catalog.Teams.Count);
-        foreach (var team in catalog.Teams)
-        {
-            map[(team.League.ToLowerInvariant(), team.EspnId)] = team;
-        }
-
-        return map;
-    }
-
-    private static HashSet<string> BuildTeamarrChannelSet(ITeamarrEventChannelSource? teamarrSource)
-    {
-        if (teamarrSource is null)
-        {
-            return [];
-        }
-
-        var events = teamarrSource.GetEventChannels();
-        if (events.Count == 0)
-        {
-            return [];
-        }
-
-        var set = new HashSet<string>(events.Count, StringComparer.Ordinal);
-        foreach (var ev in events)
-        {
-            set.Add(ev.ChannelId);
-        }
-
-        return set;
-    }
-
-    /// <summary>
-    /// Mirrors <c>GameIndex.IsTeamarr</c> (internal to <c>Grainwave.Sports</c>): Teamarr metadata,
-    /// <c>teamarr-event-</c> EPG id prefix, <c>Live Sports</c> group prefix, or channel 7000-7999.
-    /// </summary>
-    private static bool IsTeamarrChannel(
-        Grainwave.LiveGateway.Catalog.CatalogChannel channel,
-        string? groupName,
-        string encodedChannelId,
-        IReadOnlySet<string> teamarrIds)
-    {
-        if (teamarrIds.Contains(encodedChannelId))
-        {
-            return true;
-        }
-
-        var tvgId = channel.TvgId?.Trim();
-        if (!string.IsNullOrEmpty(tvgId)
-            && tvgId.StartsWith(GameIndex.TeamarrEventTvgIdPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        var group = groupName?.Trim();
-        if (!string.IsNullOrEmpty(group)
-            && group.StartsWith(LiveSportsGroupPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        var numberText = channel.Number?.ToString("0.###", CultureInfo.InvariantCulture);
-        return int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
-            && number is >= TeamarrNumberMin and <= TeamarrNumberMax;
-    }
-
-    private static string FormatKind(SportsChannelKind kind) => kind switch
-    {
-        SportsChannelKind.Team => "team",
-        SportsChannelKind.Network => "network",
-        SportsChannelKind.Matchup => "matchup",
-        SportsChannelKind.Excluded => "excluded",
-        _ => "none",
-    };
 
     private static string FormatETag(long revision) =>
         string.Create(CultureInfo.InvariantCulture, $"\"{revision}\"");
@@ -626,46 +458,6 @@ public static class AdminSportsEndpoints
         IReadOnlyList<string> Errors);
 }
 
-public sealed record SportsChannelClassificationCacheKey(
-    string BackendId,
-    string RawCatalogETag,
-    long TeamCatalogRevision,
-    long OverrideRevision);
-
-public sealed record ClassifiedChannelsResult(
-    IReadOnlyList<ClassifiedSportsChannelDto> Detected,
-    IReadOnlyList<ClassifiedSportsChannelDto> Unresolved);
-
-/// <summary>
-/// Keeps the latest classification result per backend, invalidated whenever the raw catalog ETag,
-/// team catalogue revision, or override revision changes.
-/// </summary>
-public sealed class SportsChannelClassificationCache
-{
-    private readonly ConcurrentDictionary<string, CacheEntry> _entries = new(StringComparer.Ordinal);
-
-    public ClassifiedChannelsResult GetOrCompute(
-        SportsChannelClassificationCacheKey key,
-        Func<ClassifiedChannelsResult> compute)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(compute);
-
-        if (_entries.TryGetValue(key.BackendId, out var existing) && existing.Key == key)
-        {
-            return existing.Result;
-        }
-
-        var computed = compute();
-        _entries[key.BackendId] = new CacheEntry(key, computed);
-        return computed;
-    }
-
-    private sealed record CacheEntry(
-        SportsChannelClassificationCacheKey Key,
-        ClassifiedChannelsResult Result);
-}
-
 public sealed record AdminSportsChannelsResponse(
     long Revision,
     IReadOnlyList<SportsChannelOverrideDto> Overrides,
@@ -699,18 +491,6 @@ public sealed record SportsChannelOverrideDto(
     string? NetworkKey,
     string? Label,
     bool NameChanged);
-
-public sealed record ClassifiedSportsChannelDto(
-    string ChannelId,
-    string Name,
-    string? Group,
-    string Kind,
-    IReadOnlyList<string> Leagues,
-    string? TeamId,
-    string? TeamName,
-    string? NetworkKey,
-    string? Label,
-    string Reason);
 
 public sealed record SportsTeamOptionDto(
     string League,

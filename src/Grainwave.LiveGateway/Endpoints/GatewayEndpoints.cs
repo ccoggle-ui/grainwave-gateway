@@ -1254,9 +1254,9 @@ internal static class GatewayFeatures
     /// Capabilities the gateway currently implements. Later task batches append to this
     /// list as auth, channels, guide, sports, streams and DVR endpoints land.
     /// </summary>
-    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", "dvr", "stream_variants", "stream_hls"];
+    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", SportsTeamChannels, "dvr", "stream_variants", "stream_hls"];
 
-    // Reserved per-track feature flags. Do NOT add to All yet; each track adds its own when done.
+    // Feature flag constants. Only add to All when each track is complete.
     public const string SportsTeamChannels = "sports.teamChannels";
     public const string SportsTeams = "sports.teams";
     public const string ChannelsGroupLayout = "channels.groupLayout";

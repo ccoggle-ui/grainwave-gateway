@@ -285,7 +285,7 @@ public sealed class FoundationsScaffoldTests : IDisposable
             .Select(static element => element.GetString())
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.DoesNotContain(GatewayFeatures.SportsTeamChannels, features);
+        Assert.Contains(GatewayFeatures.SportsTeamChannels, features);
         Assert.DoesNotContain(GatewayFeatures.SportsTeams, features);
         Assert.DoesNotContain(GatewayFeatures.ChannelsGroupLayout, features);
     }

@@ -369,6 +369,13 @@ public sealed class SportsEndpointTests : IDisposable
 
     private static async Task WarmAsync(WebApplicationFactory<Program> factory)
     {
+        var teamCatalog = factory.Services.GetService<SportsTeamCatalogService>();
+        if (teamCatalog is { IsFixtureMode: true })
+        {
+            await teamCatalog.Loaded;
+            await teamCatalog.LoadFromFixturesAsync();
+        }
+
         var teamarr = factory.Services.GetService<TeamarrEventChannelSource>();
         if (teamarr is not null)
         {

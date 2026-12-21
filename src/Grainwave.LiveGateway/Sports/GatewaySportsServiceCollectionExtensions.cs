@@ -57,13 +57,19 @@ public static class GatewaySportsServiceCollectionExtensions
         services.TryAddSingleton<ITeamarrEventChannelSource>(provider =>
             provider.GetRequiredService<TeamarrEventChannelSource>());
 
+        services.TryAddSingleton<SportsChannelClassificationCache>();
+        services.TryAddSingleton<GatewaySportsChannelLinkSource>();
+        services.TryAddSingleton<ISportsChannelLinkSource>(provider =>
+            provider.GetRequiredService<GatewaySportsChannelLinkSource>());
+
         services.TryAddSingleton(provider => new GameIndex(
             provider.GetRequiredService<LeagueScheduleService>(),
             provider.GetRequiredService<IGameGuideSource>(),
             provider.GetService<ITeamarrEventChannelSource>(),
             provider.GetRequiredService<ILogger<GameIndex>>(),
             provider.GetService<TimeProvider>(),
-            () => provider.GetRequiredService<SportsOptions>()));
+            () => provider.GetRequiredService<SportsOptions>(),
+            provider.GetRequiredService<ISportsChannelLinkSource>()));
         services.TryAddSingleton<IGameChannelSource>(provider => provider.GetRequiredService<GameIndex>());
 
         services.TryAddSingleton(TimeProvider.System);
@@ -92,7 +98,6 @@ public static class GatewaySportsServiceCollectionExtensions
         services.TryAddSingleton<ISportsChannelOverrideStore>(provider =>
             provider.GetRequiredService<SportsChannelOverrideStore>());
         services.AddHostedService<SportsChannelOverrideLoaderHostedService>();
-        services.TryAddSingleton<Endpoints.SportsChannelClassificationCache>();
 
         return services;
     }
