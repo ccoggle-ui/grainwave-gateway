@@ -212,6 +212,9 @@ public sealed class SportsAdaptersTests
             string league,
             IReadOnlyList<Grainwave.LiveGateway.Storage.StoredSportsTeam> teams,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<int> MigrateFollowKeysAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private const string ManagedChannelsJson = """

@@ -369,6 +369,55 @@ public sealed class SportsService
     }
 
     /// <summary>
+    /// Prepares the v2 schedule payload for <paramref name="team"/>'s games only. Games and the weak ETag
+    /// follow the same rules as the full schedule, and a game matches the team as it would a followed team.
+    /// </summary>
+    public PreparedSchedule PrepareTeamSchedule(
+        SportsTeam team,
+        string channelToken,
+        string visibilityHash,
+        IReadOnlySet<string> visibleChannelIds,
+        ScheduleCatalogSnapshot catalogSnapshot,
+        IReadOnlyList<FollowedTeamDto> follows,
+        DateOnly rangeStart,
+        DateOnly rangeEnd,
+        int days,
+        TimeZoneInfo timeZone,
+        string resolvedTz,
+        DateTime? nowUtcOverride = null)
+    {
+        ArgumentNullException.ThrowIfNull(team);
+        ArgumentNullException.ThrowIfNull(catalogSnapshot);
+
+        FollowedTeamDto[] match = [new FollowedTeamDto(team.League, team.EspnId, team.DisplayName)];
+        var teamSnapshot = new ScheduleCatalogSnapshot(
+            catalogSnapshot.Generation,
+            catalogSnapshot.BuiltUtc,
+            catalogSnapshot.GuideGeneration,
+            catalogSnapshot.SourceToken,
+            catalogSnapshot.MinEtDate,
+            catalogSnapshot.MaxEtDate,
+            catalogSnapshot.ChannelMatchHorizonHours,
+            catalogSnapshot.EnrichmentStatus,
+            catalogSnapshot.EspnAsOfUtc,
+            catalogSnapshot.EspnAsOfByLeagueDay,
+            catalogSnapshot.Games.Where(game => IsGameFollowed(game, match)).ToList());
+
+        return PrepareSchedule(
+            channelToken,
+            visibilityHash,
+            visibleChannelIds,
+            teamSnapshot,
+            follows,
+            rangeStart,
+            rangeEnd,
+            days,
+            timeZone,
+            resolvedTz,
+            nowUtcOverride);
+    }
+
+    /// <summary>
     /// Loads the caller's followed teams via <see cref="IUserFollows"/> and prepares a channel-first
     /// <see cref="GameDetailResponse"/> for <paramref name="game"/> without touching ESPN.
     /// </summary>

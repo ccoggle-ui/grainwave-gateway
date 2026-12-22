@@ -199,7 +199,7 @@ public sealed class FoundationsScaffoldTests : IDisposable
     }
 
     [Fact]
-    public async Task StubRoutes_Return404AndRespectAuthAndListenerIsolation()
+    public async Task SportsRoutes_RespectAuthAndListenerIsolation()
     {
         using var factory = CreateFactory(new FakeChannelCatalog());
         using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
@@ -234,6 +234,7 @@ public sealed class FoundationsScaffoldTests : IDisposable
         using var viewerClient = CreateClientForPort(factory, PublicPort, UserToken);
         using var unauthViewerClient = CreateClientForPort(factory, PublicPort, token: null);
 
+        // The teams routes are implemented too, and also return 503 with no catalog snapshot.
         foreach (var path in new[]
                  {
                      "/livetv/api/v1/sports/teams",
@@ -241,7 +242,7 @@ public sealed class FoundationsScaffoldTests : IDisposable
                  })
         {
             using var viewerGet = await viewerClient.GetAsync(path);
-            Assert.Equal(HttpStatusCode.NotFound, viewerGet.StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, viewerGet.StatusCode);
 
             using var unauthViewerGet = await unauthViewerClient.GetAsync(path);
             Assert.Equal(HttpStatusCode.Unauthorized, unauthViewerGet.StatusCode);
@@ -249,7 +250,7 @@ public sealed class FoundationsScaffoldTests : IDisposable
     }
 
     [Fact]
-    public async Task Info_DoesNotAdvertiseReservedTrackFeatures()
+    public async Task Info_AdvertisesSportsAndChannelLayoutFeatures()
     {
         using var factory = CreateFactory(new FakeChannelCatalog());
         using var client = CreateClientForPort(factory, PublicPort, token: null);
@@ -265,7 +266,7 @@ public sealed class FoundationsScaffoldTests : IDisposable
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.Contains(GatewayFeatures.SportsTeamChannels, features);
-        Assert.DoesNotContain(GatewayFeatures.SportsTeams, features);
+        Assert.Contains(GatewayFeatures.SportsTeams, features);
         Assert.Contains(GatewayFeatures.ChannelsGroupLayout, features);
     }
 

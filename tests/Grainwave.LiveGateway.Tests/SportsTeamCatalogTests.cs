@@ -328,6 +328,129 @@ public sealed class SportsTeamCatalogTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task FollowMigration_MovesSlugsToEspnIds_WithinTheirLeague()
+    {
+        using var store = CreateStore("follows-migrate.db");
+        await SeedFollowsAsync(
+            store,
+            "follows-migrate.db",
+            "42",
+            new UserFollow("utah-utes", "college-football"),
+            new UserFollow("utah-jazz", "nba"),
+            new UserFollow("26", "nfl"),
+            new UserFollow("26", "nba"),
+            new UserFollow("seattle_seahawks", "nba"),
+            new UserFollow("LAL", "nba"));
+        await SeedFollowsAsync(store, "follows-migrate.db", "43", new UserFollow("utah-jazz", "nba"));
+        await store.ReplaceLeagueTeamsAsync("nba", LoadFixtureTeams("nba", DateTimeOffset.UnixEpoch));
+        await store.ReplaceLeagueTeamsAsync("nfl", LoadFixtureTeams("nfl", DateTimeOffset.UnixEpoch));
+
+        Assert.Equal(4, await store.MigrateFollowKeysAsync());
+
+        // Jazz was followed as both a slug and an id. The NFL team with the same id is another team, and
+        // an NFL name stored under the NBA is not resolved.
+        Assert.Equal(
+            [
+                new UserFollow("utah-utes", "college-football"),
+                new UserFollow("26", "nba"),
+                new UserFollow("26", "nfl"),
+                new UserFollow("seattle_seahawks", "nba"),
+                new UserFollow("13", "nba"),
+            ],
+            await store.GetFollowsAsync("42"));
+        Assert.Equal([new UserFollow("26", "nba")], await store.GetFollowsAsync("43"));
+    }
+
+    [Fact]
+    public async Task FollowMigration_RunsOncePerLeague_AndWaitsForLeaguesNotFetchedYet()
+    {
+        const string db = "follows-once.db";
+        using var store = CreateStore(db);
+        await SeedFollowsAsync(
+            store,
+            db,
+            "42",
+            new UserFollow("utah-jazz", "nba"),
+            new UserFollow("seattle-seahawks", "nfl"));
+
+        // An empty catalogue must not count as migrated.
+        Assert.Equal(0, await store.MigrateFollowKeysAsync());
+
+        await store.ReplaceLeagueTeamsAsync("nba", LoadFixtureTeams("nba", DateTimeOffset.UnixEpoch));
+        Assert.Equal(1, await store.MigrateFollowKeysAsync());
+        Assert.Equal(
+            [new UserFollow("26", "nba"), new UserFollow("seattle-seahawks", "nfl")],
+            await store.GetFollowsAsync("42"));
+
+        // A slug written behind the store's back stays, because the NBA is done.
+        await ExecuteSqlAsync(db, "INSERT INTO follows (silo_user_id, team_key, league) VALUES ('42', 'boston-celtics', 'nba');");
+        Assert.Equal(0, await store.MigrateFollowKeysAsync());
+
+        await store.ReplaceLeagueTeamsAsync("nfl", LoadFixtureTeams("nfl", DateTimeOffset.UnixEpoch));
+        Assert.Equal(1, await store.MigrateFollowKeysAsync());
+        Assert.Equal(
+            [new UserFollow("26", "nba"), new UserFollow("26", "nfl"), new UserFollow("boston-celtics", "nba")],
+            await store.GetFollowsAsync("42"));
+    }
+
+    [Fact]
+    public async Task LoadFromStore_MigratesFollows()
+    {
+        const string db = "follows-load.db";
+        using var store = CreateStore(db);
+        await SeedFollowsAsync(store, db, "42", new UserFollow("utah-jazz", "nba"));
+        await store.ReplaceLeagueTeamsAsync("nba", LoadFixtureTeams("nba", DateTimeOffset.UnixEpoch));
+
+        using var schedule = new LeagueScheduleService(
+            new StubHttpClientFactory(new StubHttpMessageHandler(_ => throw new HttpRequestException("ESPN unreachable"))),
+            NullLogger<LeagueScheduleService>.Instance,
+            scoreboardBaseUrl: "http://espn.test");
+        using var service = new SportsTeamCatalogService(
+            store,
+            schedule,
+            SportsFixtureMode.Disabled,
+            TimeProvider.System,
+            NullLogger<SportsTeamCatalogService>.Instance);
+
+        await service.LoadFromStoreAsync();
+
+        Assert.Equal(30, service.Current.Teams.Count);
+        Assert.Equal([new UserFollow("26", "nba")], await store.GetFollowsAsync("42"));
+    }
+
+    [Theory]
+    [InlineData("nba", "26", "26")]
+    [InlineData("nba", "utah-jazz", "26")]
+    [InlineData("nba", "Utah Jazz", "26")]
+    [InlineData("NBA", "jazz", "26")]
+    [InlineData("nba", "philadelphia-76ers", "20")]
+    [InlineData("nfl", "26", "26")]
+    [InlineData("nfl", "utah-jazz", null)]
+    [InlineData("nba", "9999", null)]
+    [InlineData("nba", "los-angeles", null)]
+    [InlineData("college-football", "utah-utes", null)]
+    public void TeamKeyIndex_ResolvesIdsAndNamesWithinOneLeague(string league, string teamKey, string? expected)
+    {
+        var teams = new[] { "nba", "nfl" }.SelectMany(id =>
+            SportsTeamParser.Parse(id, File.ReadAllBytes(Path.Combine(_teamsFixtureDir, $"{id}.json"))));
+
+        Assert.Equal(expected, new SportsTeamKeyIndex(teams).ResolveEspnId(league, teamKey));
+    }
+
+    [Fact]
+    public void TeamKeyIndex_NameSharedByTwoTeams_ResolvesToNeither()
+    {
+        var index = new SportsTeamKeyIndex(
+        [
+            new SportsTeam("mls", "1", "City One", "City", "CTY", "City", "One", null, null, null),
+            new SportsTeam("mls", "2", "City Two", "City", "CIT", "City", "Two", null, null, null),
+        ]);
+
+        Assert.Null(index.ResolveEspnId("mls", "city"));
+        Assert.Equal("2", index.ResolveEspnId("mls", "city-two"));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
@@ -354,6 +477,29 @@ public sealed class SportsTeamCatalogTests : IDisposable
             DataKeyFile = keyPath,
         })));
         return new SqliteStore(Path.Combine(_tempDir, dbName), protector, TimeProvider.System);
+    }
+
+    // Follows are stored before the catalogue exists, so their keys are kept as written.
+    private async Task SeedFollowsAsync(SqliteStore store, string dbName, string siloUserId, params UserFollow[] follows)
+    {
+        await store.InitializeAsync();
+        await ExecuteSqlAsync(
+            dbName,
+            $"INSERT INTO users (silo_user_id, created_at, updated_at) VALUES ('{siloUserId}', '', '');");
+        foreach (var follow in follows)
+        {
+            var result = await store.UpsertFollowAsync(siloUserId, follow, IfMatchCondition.None);
+            Assert.Equal(UserSyncMutationStatus.Succeeded, result.Status);
+        }
+    }
+
+    private async Task ExecuteSqlAsync(string dbName, string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(_tempDir, dbName)}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
     }
 
     private IReadOnlyList<StoredSportsTeam> LoadFixtureTeams(string leagueId, DateTimeOffset fetchedAt)

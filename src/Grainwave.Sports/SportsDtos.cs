@@ -149,6 +149,57 @@ public sealed record GameDetailResponse(
     [property: JsonPropertyName("venue"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VenueDto? Venue);
 
 /// <summary>
+/// Catalogue team inside <see cref="SportsTeamsResponse"/> and <see cref="SportsTeamDetailResponse"/>.
+/// <paramref name="Id"/> is the ESPN team id, which is only unique within <paramref name="League"/>.
+/// </summary>
+public sealed record SportsTeamDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("league")] string League,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("shortName")] string ShortName,
+    [property: JsonPropertyName("abbr")] string Abbr,
+    [property: JsonPropertyName("location")] string Location,
+    [property: JsonPropertyName("logo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Logo,
+    [property: JsonPropertyName("logoLarge"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LogoLarge,
+    [property: JsonPropertyName("color"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color,
+    [property: JsonPropertyName("altColor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AltColor,
+    [property: JsonPropertyName("followed")] bool Followed,
+    [property: JsonPropertyName("channelCount")] int ChannelCount);
+
+/// <summary>
+/// Catalogue league and its teams inside <see cref="SportsTeamsResponse"/>.
+/// </summary>
+public sealed record SportsTeamLeagueDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("teams")] IReadOnlyList<SportsTeamDto> Teams);
+
+/// <summary>
+/// Sports team catalogue payload.
+/// </summary>
+public sealed record SportsTeamsResponse(
+    [property: JsonPropertyName("leagues")] IReadOnlyList<SportsTeamLeagueDto> Leagues);
+
+/// <summary>
+/// Channel dedicated to a team inside <see cref="SportsTeamDetailResponse"/>.
+/// Shares its field names with <see cref="DetailChannel"/>.
+/// </summary>
+public sealed record SportsTeamChannelDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("num")] string Num,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("label"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label,
+    [property: JsonPropertyName("logo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Logo);
+
+/// <summary>
+/// Single team payload: the team, its channels and its games in the schedule window.
+/// </summary>
+public sealed record SportsTeamDetailResponse(
+    [property: JsonPropertyName("team")] SportsTeamDto Team,
+    [property: JsonPropertyName("channels")] IReadOnlyList<SportsTeamChannelDto> Channels,
+    [property: JsonPropertyName("games")] IReadOnlyList<ScheduleGameDto> Games);
+
+/// <summary>
 /// Normalized player injury entry inside <see cref="InjuryTeamDto"/>.
 /// </summary>
 public sealed record InjuryEntryDto(

@@ -313,6 +313,7 @@ public sealed class SportsTeamCatalogService : ISportsTeamCatalogProvider, IDisp
         bool notifyOnlyIfChanged = true)
     {
         var stored = await _store.GetSportsTeamCatalogAsync(cancellationToken).ConfigureAwait(false);
+        await MigrateFollowKeysAsync(cancellationToken).ConfigureAwait(false);
         var fetchedAt = BuildLeagueFetchedMap(stored.Teams);
         var catalog = new SportsTeamCatalog(
             stored.Revision,
@@ -341,6 +342,23 @@ public sealed class SportsTeamCatalogService : ISportsTeamCatalogProvider, IDisp
         }
 
         handler?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task MigrateFollowKeysAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var migrated = await _store.MigrateFollowKeysAsync(cancellationToken).ConfigureAwait(false);
+            if (migrated > 0)
+            {
+                _logger.LogInformation("Moved {Count} followed teams to their ESPN team ids", migrated);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The catalogue is still usable, and the migration runs again on the next load.
+            _logger.LogWarning(ex, "Could not move followed teams to their ESPN team ids");
+        }
     }
 
     private async Task RefreshFetchedTimestampsOnlyAsync(CancellationToken cancellationToken)

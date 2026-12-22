@@ -282,7 +282,8 @@ public sealed class SportsChannelLinkingWiringTests : IDisposable
     {
         Assert.Contains(GatewayFeatures.SportsTeamChannels, GatewayFeatures.All);
         Assert.Contains(GatewayFeatures.SportsTeamChannels, GatewayFeatures.AllWithFixtureMode);
-        Assert.DoesNotContain(GatewayFeatures.SportsTeams, GatewayFeatures.All);
+        Assert.Contains(GatewayFeatures.SportsTeams, GatewayFeatures.All);
+        Assert.Contains(GatewayFeatures.SportsTeams, GatewayFeatures.AllWithFixtureMode);
     }
 
     public void Dispose()

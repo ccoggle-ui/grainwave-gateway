@@ -1311,6 +1311,9 @@ public sealed class SportsRebuildChainTests : IDisposable
 
     private sealed class UnusedSportsTeamStore : ISportsTeamStore
     {
+        public Task<int> MigrateFollowKeysAsync(CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
         public Task<StoredSportsTeamCatalog> GetSportsTeamCatalogAsync(CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 

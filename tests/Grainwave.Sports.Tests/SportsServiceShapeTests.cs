@@ -105,6 +105,58 @@ public sealed class SportsServiceShapeTests
     }
 
     [Fact]
+    public void TeamSchedule_ListsOnlyTheTeamsGames_AndHidesItsTitleOnlyGamesWithoutAChannel()
+    {
+        var (catalog, visibleChannelIds, follows, timeZone) = CreateFakeScheduleFixture();
+        var service = new SportsService(() => FixedNowUtc);
+        var chiefsGame = catalog.Games.Single(g => g.Id == "espn:401772891");
+        var withTitleOnlyGame = new ScheduleCatalogSnapshot(
+            catalog.Generation,
+            catalog.BuiltUtc,
+            catalog.GuideGeneration,
+            catalog.SourceToken,
+            catalog.MinEtDate,
+            catalog.MaxEtDate,
+            catalog.ChannelMatchHorizonHours,
+            catalog.EnrichmentStatus,
+            catalog.EspnAsOfUtc,
+            catalog.EspnAsOfByLeagueDay,
+            [
+                .. catalog.Games,
+                chiefsGame with
+                {
+                    Id = "t:0123456789ab",
+                    Aliases = [],
+                    Away = null,
+                    Home = new CatalogTeam(null, "Buffalo Bills", "BUF"),
+                    StartUtc = new DateTime(2026, 11, 30, 18, 0, 0, DateTimeKind.Utc),
+                    EndUtc = null,
+                    Channels = chiefsGame.Channels.Where(c => c.Id == "ch-hidden-999").ToList(),
+                },
+            ]);
+
+        // The NBA team with the same ESPN id is not the Bills.
+        var bills = new SportsTeam("nfl", "2", "Buffalo Bills", "Bills", "BUF", "Buffalo", "Bills", null, null, null);
+        string[] Ids(IReadOnlySet<string> visible) => service.PrepareTeamSchedule(
+            bills,
+            channelToken: "ch-tok-001",
+            visibilityHash: "0",
+            visibleChannelIds: visible,
+            catalogSnapshot: withTitleOnlyGame,
+            follows: follows,
+            rangeStart: new DateOnly(2026, 11, 28),
+            rangeEnd: new DateOnly(2026, 12, 5),
+            days: SportsService.MaxScheduleDays,
+            timeZone: timeZone,
+            resolvedTz: SportsService.DefaultTimeZoneId).BuildPayload().Response.Games.Select(g => g.Id).ToArray();
+
+        Assert.Equal(["espn:401772891"], Ids(visibleChannelIds));
+        Assert.Equal(
+            ["espn:401772891", "t:0123456789ab"],
+            Ids(new HashSet<string>(StringComparer.Ordinal) { "ch-hidden-999" }));
+    }
+
+    [Fact]
     public void GoldenComparator_ReportsVisibleDiff_OnDrift()
     {
         const string golden = "{\n  \"v\": 2,\n  \"tz\": \"America/New_York\"\n}";

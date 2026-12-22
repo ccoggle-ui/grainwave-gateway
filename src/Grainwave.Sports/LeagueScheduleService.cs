@@ -1330,7 +1330,11 @@ public class LeagueScheduleService : IDisposable
         return $"#{trimmed.ToLowerInvariant()}";
     }
 
-    private static string? ToBoundedLogoUrl(string? rawLogo, int size = 64, int depth = 0)
+    /// <summary>
+    /// Rewrites an ESPN CDN logo URL to the resizing combiner at <paramref name="size"/> pixels square.
+    /// Logos from other hosts are returned as they are.
+    /// </summary>
+    public static string? ToBoundedLogoUrl(string? rawLogo, int size = 64, int depth = 0)
     {
         if (depth > 2 || string.IsNullOrWhiteSpace(rawLogo))
         {

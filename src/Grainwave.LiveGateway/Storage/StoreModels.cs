@@ -499,6 +499,13 @@ public interface ISportsTeamStore
         string league,
         IReadOnlyList<StoredSportsTeam> teams,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Rewrites stored follows whose team key names a catalogue team to that team's ESPN id, once
+    /// for each league the catalogue holds. Keys that match no team are kept.
+    /// </summary>
+    /// <returns>The number of follow rows rewritten or removed as duplicates.</returns>
+    Task<int> MigrateFollowKeysAsync(CancellationToken cancellationToken = default);
 }
 
 public sealed record StoredSportsChannelOverrideDocument(

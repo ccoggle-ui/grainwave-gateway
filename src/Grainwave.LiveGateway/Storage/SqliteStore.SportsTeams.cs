@@ -2,11 +2,20 @@
 using System.Data;
 using System.Globalization;
 using Dapper;
+using Grainwave.LiveGateway.Sports;
+using Grainwave.Sports;
+using Microsoft.Data.Sqlite;
 
 namespace Grainwave.LiveGateway.Storage;
 
 public sealed partial class SqliteStore
 {
+    /// <summary>
+    /// Prefix of the <c>schema_migrations</c> ids that mark a league's follows as migrated. The rows
+    /// need the ESPN catalogue, so this migration cannot be one of the embedded SQL files.
+    /// </summary>
+    private const string FollowMigrationIdPrefix = "follows_espn_ids:";
+
     public async Task<StoredSportsTeamCatalog> GetSportsTeamCatalogAsync(
         CancellationToken cancellationToken = default)
     {
@@ -191,6 +200,116 @@ public sealed partial class SqliteStore
         return new ReplaceLeagueTeamsResult(nextRevision, Changed: true);
     }
 
+    public async Task<int> MigrateFollowKeysAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenReadyConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+        // Each league counts on its own: ESPN may have answered for only some of them so far.
+        var leagues = (await connection.QueryAsync<string>(
+            new CommandDefinition(
+                """
+                SELECT DISTINCT league
+                FROM sports_teams
+                WHERE @Prefix || league NOT IN (SELECT id FROM schema_migrations);
+                """,
+                new { Prefix = FollowMigrationIdPrefix },
+                transaction: transaction,
+                cancellationToken: cancellationToken))).ToList();
+        if (leagues.Count == 0)
+        {
+            return 0;
+        }
+
+        var teamKeys = await ReadTeamKeyIndexAsync(connection, transaction, leagues, cancellationToken);
+        var follows = await connection.QueryAsync<StoredFollowRow>(
+            new CommandDefinition(
+                """
+                SELECT rowid        AS RowId,
+                       silo_user_id AS SiloUserId,
+                       team_key     AS TeamKey,
+                       league       AS League
+                FROM follows
+                ORDER BY rowid ASC;
+                """,
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        var changed = 0;
+        foreach (var sameTeam in follows.GroupBy(row =>
+                     (row.SiloUserId, Follow: teamKeys.Canonicalize(new UserFollow(row.TeamKey, row.League)))))
+        {
+            // The oldest row stays, so the user's follow order does not change.
+            var kept = sameTeam.First();
+            var duplicates = sameTeam.Skip(1).Select(static row => new { row.RowId }).ToList();
+            if (duplicates.Count > 0)
+            {
+                changed += await connection.ExecuteAsync(
+                    new CommandDefinition(
+                        "DELETE FROM follows WHERE rowid = @RowId;",
+                        duplicates,
+                        transaction: transaction,
+                        cancellationToken: cancellationToken));
+            }
+
+            var canonical = sameTeam.Key.Follow;
+            if (canonical != new UserFollow(kept.TeamKey, kept.League))
+            {
+                changed += await connection.ExecuteAsync(
+                    new CommandDefinition(
+                        "UPDATE follows SET team_key = @TeamKey, league = @League WHERE rowid = @RowId;",
+                        new { canonical.TeamKey, canonical.League, kept.RowId },
+                        transaction: transaction,
+                        cancellationToken: cancellationToken));
+            }
+        }
+
+        var appliedAt = NowIso();
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                "INSERT INTO schema_migrations (id, applied_at) VALUES (@Id, @AppliedAt);",
+                leagues.Select(league => new { Id = FollowMigrationIdPrefix + league, AppliedAt = appliedAt }),
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        await transaction.CommitAsync(cancellationToken);
+        return changed;
+    }
+
+    private static async Task<SportsTeamKeyIndex> ReadTeamKeyIndexAsync(
+        SqliteConnection connection,
+        System.Data.Common.DbTransaction transaction,
+        IReadOnlyList<string> leagues,
+        CancellationToken cancellationToken)
+    {
+        var teams = await connection.QueryAsync<SportsTeamRow>(
+            new CommandDefinition(
+                """
+                SELECT league             AS League,
+                       espn_id            AS EspnId,
+                       display_name       AS DisplayName,
+                       short_display_name AS ShortDisplayName,
+                       abbreviation       AS Abbreviation
+                FROM sports_teams
+                WHERE league IN @Leagues;
+                """,
+                new { Leagues = leagues.Select(static league => league.Trim().ToLowerInvariant()) },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        return new SportsTeamKeyIndex(teams.Select(static row => new SportsTeam(
+            row.League,
+            row.EspnId,
+            row.DisplayName,
+            row.ShortDisplayName,
+            row.Abbreviation,
+            row.Location,
+            row.Nickname,
+            row.Color,
+            row.AltColor,
+            row.Logo)));
+    }
+
     private static bool TeamContentEquals(
         IReadOnlyList<SportsTeamRow> existing,
         IReadOnlyList<StoredSportsTeam> incoming)
@@ -229,6 +348,14 @@ public sealed partial class SqliteStore
             out var parsed)
             ? parsed
             : DateTimeOffset.MinValue;
+
+    private sealed class StoredFollowRow
+    {
+        public long RowId { get; init; }
+        public string SiloUserId { get; init; } = string.Empty;
+        public string TeamKey { get; init; } = string.Empty;
+        public string League { get; init; } = string.Empty;
+    }
 
     private sealed class SportsTeamRow
     {
