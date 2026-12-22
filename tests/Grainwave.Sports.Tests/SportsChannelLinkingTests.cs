@@ -71,11 +71,13 @@ public sealed class SportsChannelLinkingTests : IDisposable
         var visible = new HashSet<string>(StringComparer.Ordinal) { "ch-1" };
         CatalogGame Final(string source) => MakeCatalogGame("espn:90003", "nba", gameStart, "post", new[]
         {
-            new CatalogChannel(0, "ch-1", "7001", "NBA | IND/LAL", source, "IND @ LAL", gameStart, gameStart.AddHours(6)),
+            new CatalogChannel(0, "ch-1", "7001", "NBA | IND/LAL", source, "IND @ LAL", gameStart.AddHours(3), gameStart.AddHours(6)),
         });
 
         ScheduleCatalog.CountVisibleChannels(Final("teamarr"), visible, afterFinal, out var gameChannel);
         Assert.False(gameChannel);
+        var tile = Assert.Single(SportsService.RankVisibleChannels(Final("teamarr"), visible, null, null, afterFinal));
+        Assert.Equal(gameStart, tile.AirStartUtc);
         ScheduleCatalog.CountVisibleChannels(Final("linear"), visible, afterFinal, out var network);
         Assert.True(network);
     }

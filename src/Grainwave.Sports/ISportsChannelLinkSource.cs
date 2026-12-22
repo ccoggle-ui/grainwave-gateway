@@ -102,8 +102,7 @@ internal static class SportsChannelLinks
                 return false;
             }
 
-            if (string.Equals(channel.Source, TeamarrSource, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(gameState, "post", StringComparison.OrdinalIgnoreCase))
+            if (IsGameChannelAfterFinal(channel.Source, gameState))
             {
                 return false;
             }
@@ -125,6 +124,11 @@ internal static class SportsChannelLinks
     public static bool IsBeforePreGame(string? gameState, DateTime gameStartUtc, DateTime normalizedNowUtc)
         => string.Equals(gameState, "pre", StringComparison.OrdinalIgnoreCase)
             && EnsureUtc(gameStartUtc) - normalizedNowUtc >= PreGameLead;
+
+    /// <summary>Whether this is a game channel whose game ESPN lists as final, so it shows a placeholder again.</summary>
+    public static bool IsGameChannelAfterFinal(string? source, string? gameState)
+        => string.Equals(source, TeamarrSource, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(gameState, "post", StringComparison.OrdinalIgnoreCase);
 
     private static DateTime EnsureUtc(DateTime value) => value.Kind switch
     {
