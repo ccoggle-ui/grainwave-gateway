@@ -501,7 +501,7 @@ public sealed class GameIndex : IGameChannelSource
             return null;
         }
 
-        var s = name.Trim();
+        var s = SportMatching.MatchupLine(name).Trim();
         var bar = s.IndexOf('|');
         if (bar >= 0)
         {
@@ -537,6 +537,7 @@ public sealed class GameIndex : IGameChannelSource
             return null;
         }
 
+        text = SportMatching.MatchupLine(text);
         if (SplitScheduledSides(text) is { } scheduled)
         {
             return scheduled;
@@ -554,6 +555,7 @@ public sealed class GameIndex : IGameChannelSource
     /// <returns>The two sides, or <see langword="null"/> when the title states no date or time.</returns>
     internal static string[]? SplitScheduledSides(string text)
     {
+        text = SportMatching.MatchupLine(text);
         foreach (var candidate in new[] { text, StripCompetitionHead(text) })
         {
             if (MatchupNameParser.Parse(candidate) is { } parsed

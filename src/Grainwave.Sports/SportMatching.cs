@@ -357,7 +357,7 @@ public static class SportMatching
         ("ligue1", new[] { "ligue 1" }),
         ("ligue2", new[] { "ligue 2" }),
         ("epl", new[] { "premier league", "epl" }),
-        ("ligaportugal", new[] { "liga portugal" }),
+        ("ligaportugal", new[] { "liga portugal", "primeira liga" }),
         ("laliga", new[] { "la liga", "laliga", "primera division", "liga" }),
         ("seriea", new[] { "serie a" }),
         ("bundesliga", new[] { "bundesliga" }),
@@ -525,6 +525,25 @@ public static class SportMatching
         return null;
     }
 
+    /// <summary>
+    /// Picks the line of a multi-line guide title that names the matchup, so a competition line above it
+    /// ("Primeira Liga Soccer\nRio Ave FC vs. Benfica") does not end up in a team name.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <returns>The matchup line, or <paramref name="title"/> when it has one line or no line names a matchup.</returns>
+    internal static string MatchupLine(string title)
+    {
+        if (title.AsSpan().IndexOfAny('\r', '\n') < 0)
+        {
+            return title;
+        }
+
+        var lines = title.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return lines.FirstOrDefault(line => SepStrong.IsMatch(line))
+            ?? lines.FirstOrDefault(HasMatchSeparator)
+            ?? title;
+    }
+
     private static bool HasMatchSeparator(string text) =>
         SepStrong.IsMatch(text) || TrySplitAtSeparator(text) is not null || TrySplitDashSeparator(text) is not null;
 
@@ -570,7 +589,7 @@ public static class SportMatching
 
     private static ParsedEvent ParseUncached(string title)
     {
-        var s = Brackets.Replace(title, " ").Trim();
+        var s = Brackets.Replace(MatchupLine(title), " ").Trim();
         s = LivePrefix.Replace(s, string.Empty);
 
         string prev;

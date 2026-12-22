@@ -1075,7 +1075,9 @@ public sealed class SportsService
                 team.Winner,
                 team.Color,
                 team.AltColor,
-                team.LogoLarge);
+                team.LogoLarge,
+                team.ShortName,
+                team.LogoDark);
 
     private static IReadOnlyList<ScheduleSportDto> BuildOrderedSports(List<SelectedScheduleGame> selected)
     {

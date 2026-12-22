@@ -168,6 +168,7 @@ public static class Leagues
         ["uel"] = "UEL",
         ["uecl"] = "UECL",
         ["afcon"] = "AFCON",
+        ["ligaportugal"] = "Liga Portugal",
     };
 
     /// <summary>
