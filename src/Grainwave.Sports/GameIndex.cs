@@ -80,6 +80,9 @@ public sealed class GameIndex : IGameChannelSource
 
     private static readonly Regex TeamarrSidesSeparatorRegex = new(@"\s+(?:vs\.?|v|versus|@|at)\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex SidesSeparatorRegex = new(@"\s+(?:vs\.?|v|versus|contre|x|@|at|[-\u2013\u2014/\u00d7])\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // The last ':' or '|' in a title, skipping the colon of a clock time ("8:20pm").
+    private static readonly Regex HeadDelimiterRegex = new(@"\||:(?!\d{2}\s*[ap]m\b)", RegexOptions.IgnoreCase | RegexOptions.RightToLeft | RegexOptions.Compiled);
     private static readonly Regex NonAlphanumericRegex = new("[^a-z0-9]+", RegexOptions.Compiled);
 
     private readonly LeagueScheduleService _leagueSchedules;
@@ -332,9 +335,11 @@ public sealed class GameIndex : IGameChannelSource
                 continue;
             }
 
-            if (channelProgrammes is not null)
+            var guideRepeatsName = channelProgrammes is not null
+                && accumulator.AddLinear(channel, channelProgrammes);
+            if (guideRepeatsName || classification?.Kind == SportsChannelKind.Matchup)
             {
-                accumulator.AddLinear(channel, channelProgrammes);
+                accumulator.AddEvent(channel, classification, guideRepeatsName);
             }
 
             if (classification is null)
@@ -344,9 +349,6 @@ public sealed class GameIndex : IGameChannelSource
 
             switch (classification.Kind)
             {
-                case SportsChannelKind.Matchup:
-                    accumulator.AddEvent(channel, classification);
-                    break;
                 case SportsChannelKind.Network:
                     accumulator.AddBroadcast(channel, classification);
                     break;
@@ -355,6 +357,8 @@ public sealed class GameIndex : IGameChannelSource
                     break;
             }
         }
+
+        accumulator.AddUnscheduledEvents();
 
         return new GameIndexSnapshot(nowUtc, accumulator.ToGames(), channels.Count, programmes.Count, buildSequence);
     }
@@ -440,7 +444,9 @@ public sealed class GameIndex : IGameChannelSource
             }
 
             matchedTitle = text;
-            return new ParsedEvent(competition, parsed.Key, true);
+            return SplitScheduledSides(text) is { } sides && ParsedFromSides(sides[0], sides[1], competition) is { } scheduled
+                ? scheduled
+                : new ParsedEvent(competition, parsed.Key, true);
         }
 
         matchedTitle = string.Empty;
@@ -531,19 +537,33 @@ public sealed class GameIndex : IGameChannelSource
             return null;
         }
 
-        var s = text.Trim();
-        var cut = s.LastIndexOfAny(new[] { ':', '|' });
-        if (cut > 0 && cut < s.Length - 1)
+        if (SplitScheduledSides(text) is { } scheduled)
         {
-            var head = s[..cut].Trim();
-            if (SportMatching.CompetitionOf(head) is not null || SportDetector.IsSportProgramme(head))
+            return scheduled;
+        }
+
+        var parts = SidesSeparatorRegex.Split(StripCompetitionHead(text)).Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
+        return parts.Length == 2 ? parts : null;
+    }
+
+    /// <summary>
+    /// Splits a title that also states a kickoff date or time, such as
+    /// <c>NFL | SNF 8:20pm Lions at Vikings</c>, without leaving the schedule text in a side.
+    /// </summary>
+    /// <param name="text">The title.</param>
+    /// <returns>The two sides, or <see langword="null"/> when the title states no date or time.</returns>
+    internal static string[]? SplitScheduledSides(string text)
+    {
+        foreach (var candidate in new[] { text, StripCompetitionHead(text) })
+        {
+            if (MatchupNameParser.Parse(candidate) is { } parsed
+                && (parsed.Date is not null || parsed.ImpliedDayOfWeek is not null || parsed.Time is not null))
             {
-                s = s[(cut + 1)..].Trim();
+                return new[] { parsed.AwaySide, parsed.HomeSide };
             }
         }
 
-        var parts = SidesSeparatorRegex.Split(s).Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
-        return parts.Length == 2 ? parts : null;
+        return null;
     }
 
     internal static string FirstNonEmpty(params string?[] values)
@@ -633,6 +653,44 @@ public sealed class GameIndex : IGameChannelSource
             .ToList();
     }
 
+    private static string StripCompetitionHead(string text)
+    {
+        var s = text.Trim();
+        var delimiter = HeadDelimiterRegex.Match(s);
+        if (delimiter.Success && delimiter.Index > 0 && delimiter.Index < s.Length - 1)
+        {
+            var head = s[..delimiter.Index].Trim();
+            if (SportMatching.CompetitionOf(head) is not null || SportDetector.IsSportProgramme(head))
+            {
+                return s[(delimiter.Index + 1)..].Trim();
+            }
+        }
+
+        return s;
+    }
+
+    /// <summary>
+    /// Finds the guide blocks that only repeat a matchup channel's own name. Providers fill such a
+    /// channel's guide with back-to-back blocks, so their times say nothing about the game. A single
+    /// name-titled block is a real airing unless the name states its own date.
+    /// </summary>
+    private static HashSet<GameGuideProgramme>? FindNameFiller(
+        GameGuideChannel channel,
+        IReadOnlyList<GameGuideProgramme> programmes)
+    {
+        if (MatchupNameParser.Parse(channel.Name) is not { } named)
+        {
+            return null;
+        }
+
+        var name = GameMatcher.Normalize(channel.Name);
+        var filler = programmes
+            .Where(p => string.Equals(GameMatcher.Normalize(p.Title), name, StringComparison.Ordinal))
+            .ToHashSet<GameGuideProgramme>(ReferenceEqualityComparer.Instance);
+        var statesDate = named.Date is not null || named.ImpliedDayOfWeek is not null;
+        return filler.Count > 1 || (filler.Count == 1 && statesDate) ? filler : null;
+    }
+
     private static string? Clean(string? value)
     {
         var cleaned = (value ?? string.Empty).Trim();
@@ -656,6 +714,7 @@ public sealed class GameIndex : IGameChannelSource
         private readonly Dictionary<string, GameBuilder> _byEventId = new(StringComparer.Ordinal);
         private readonly List<GameBuilder> _unmatched = new();
         private readonly List<GameBuilder> _unique = new();
+        private readonly List<(GameGuideChannel Channel, ParsedMatchup Parsed, string? Label)> _unscheduledEvents = new();
 
         public GameAccumulator(
             DateTime nowUtc,
@@ -827,10 +886,21 @@ public sealed class GameIndex : IGameChannelSource
                 airEnd);
         }
 
-        public void AddLinear(GameGuideChannel channel, IReadOnlyList<GameGuideProgramme> programmes)
+        /// <summary>Adds the channel's guide airings.</summary>
+        /// <returns>
+        /// <see langword="true"/> when the guide repeats the channel's own matchup name, so the game has to
+        /// come from that name through <see cref="AddEvent"/>.
+        /// </returns>
+        public bool AddLinear(GameGuideChannel channel, IReadOnlyList<GameGuideProgramme> programmes)
         {
+            var nameFiller = FindNameFiller(channel, programmes);
             foreach (var programme in programmes)
             {
+                if (nameFiller is not null && nameFiller.Contains(programme))
+                {
+                    continue;
+                }
+
                 if (programme.StartUtc.UtcDateTime > _windowEnd || programme.EndUtc.UtcDateTime < _windowStart)
                 {
                     continue;
@@ -902,19 +972,27 @@ public sealed class GameIndex : IGameChannelSource
                     programme.StartUtc,
                     programme.EndUtc);
             }
+
+            return nameFiller is not null;
         }
 
-        public void AddEvent(GameGuideChannel channel, SportsChannelClassification classification)
+        public void AddEvent(GameGuideChannel channel, SportsChannelClassification? classification, bool guideRepeatsName)
         {
-            var parsed = MatchupNameParser.Parse(channel.Name, classification.Leagues);
+            var parsed = MatchupNameParser.Parse(channel.Name, classification?.Leagues);
             if (parsed is null)
             {
                 return;
             }
 
+            var label = !string.IsNullOrWhiteSpace(classification?.Label) ? classification.Label : parsed.FeedNote;
             var resolution = MatchupResolver.Resolve(parsed, _schedule, _nowUtc);
             if (resolution is null)
             {
+                if (guideRepeatsName)
+                {
+                    _unscheduledEvents.Add((channel, parsed, label));
+                }
+
                 return;
             }
 
@@ -923,7 +1001,6 @@ public sealed class GameIndex : IGameChannelSource
             var airStart = new DateTimeOffset(airStartUtc, TimeSpan.Zero);
             var airEnd = airStart + SportsChannelLinks.SyntheticAirDuration;
             var title = ResolveScheduledGameTitle(game, channel.Name);
-            var label = !string.IsNullOrWhiteSpace(classification.Label) ? classification.Label : parsed.FeedNote;
 
             AddCandidate(
                 BuildSyntheticCandidate(game, title),
@@ -936,6 +1013,59 @@ public sealed class GameIndex : IGameChannelSource
                 label: label,
                 teamId: null);
         }
+
+        /// <summary>
+        /// Adds the filler channels whose named game ESPN does not have, at the start the name states.
+        /// Runs after every channel so they can join a game another channel's guide described.
+        /// </summary>
+        public void AddUnscheduledEvents()
+        {
+            foreach (var (channel, parsed, label) in _unscheduledEvents)
+            {
+                if (SportMatching.CompetitionOf(channel.Name) is not { } competition
+                    || ParsedFromSides(parsed.AwaySide, parsed.HomeSide, competition) is not { } parsedEvent
+                    || MatchupResolver.ResolveStatedStartUtc(parsed, _nowUtc) is not { } statedStart)
+                {
+                    continue;
+                }
+
+                var existing = _unmatched.FirstOrDefault(b =>
+                    b.Parsed is not null
+                    && SportMatching.SameEvent(b.Parsed, b.StartUtc, parsedEvent, b.StartUtc)
+                    && (b.StartUtc - statedStart).Duration() <= GameMatcher.StartTolerance);
+                if (existing is null
+                    && (statedStart + SportsChannelLinks.SyntheticAirDuration <= _nowUtc
+                        || IsScheduledNearby(parsed, statedStart)))
+                {
+                    // The stated date has passed, or ESPN has the game but the name did not pin it down.
+                    continue;
+                }
+
+                var airStart = new DateTimeOffset(statedStart, TimeSpan.Zero);
+                var title = $"{parsed.AwaySide} @ {parsed.HomeSide}";
+                AddCandidate(
+                    new GameBuilder
+                    {
+                        League = competition,
+                        LeagueName = Leagues.DisplayName(competition),
+                        Title = title,
+                        Away = parsed.AwaySide,
+                        Home = parsed.HomeSide,
+                        StartUtc = existing?.StartUtc ?? statedStart,
+                        Parsed = parsedEvent,
+                    },
+                    channel,
+                    SportsChannelLinks.EventSource,
+                    title,
+                    airStart,
+                    airStart + SportsChannelLinks.SyntheticAirDuration,
+                    label: label);
+            }
+        }
+
+        private bool IsScheduledNearby(ParsedMatchup parsed, DateTime startUtc)
+            => _matcher.FindGames($"{parsed.AwaySide} vs {parsed.HomeSide}")
+                .Any(g => (g.StartUtc - startUtc).Duration() < TimeSpan.FromHours(12));
 
         public void AddBroadcast(GameGuideChannel channel, SportsChannelClassification classification)
         {

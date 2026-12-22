@@ -549,7 +549,6 @@ public sealed class ScheduleCatalog : IDisposable
     private static readonly TimeZoneInfo EasternTimeZone = ResolveEasternTimeZone();
 
     private static readonly Regex TeamarrSidesSeparatorRegex = new(@"\s+(?:vs\.?|v|versus|@|at)\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex SidesSeparatorRegex = new(@"\s+(?:vs\.?|v|versus|contre|x|@|at|[-\u2013\u2014/\u00d7])\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly LeagueScheduleService _leagueSchedules;
     private readonly IGameChannelSource? _channelSource;
@@ -1959,28 +1958,6 @@ public sealed class ScheduleCatalog : IDisposable
         return parts[0].Length is >= 2 and <= 40 && parts[1].Length is >= 2 and <= 40 ? parts : null;
     }
 
-    private static string[]? SplitSides(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        var s = text.Trim();
-        var cut = s.LastIndexOfAny(new[] { ':', '|' });
-        if (cut > 0 && cut < s.Length - 1)
-        {
-            var head = s[..cut].Trim();
-            if (SportMatching.CompetitionOf(head) is not null || SportDetector.IsSportProgramme(head))
-            {
-                s = s[(cut + 1)..].Trim();
-            }
-        }
-
-        var parts = SidesSeparatorRegex.Split(s).Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
-        return parts.Length == 2 ? parts : null;
-    }
-
     private static decimal ParseChannelNumber(string? number)
         => decimal.TryParse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
             ? value
@@ -2396,7 +2373,7 @@ public sealed class ScheduleCatalog : IDisposable
 
             string[]? sides = hasTeamarr
                 ? SplitTeamarrSides(game.Title)
-                : SplitSides(game.Title);
+                : GameIndex.SplitSides(game.Title);
 
             if (sides is null)
             {
@@ -2404,7 +2381,7 @@ public sealed class ScheduleCatalog : IDisposable
                 {
                     sides = hasTeamarr
                         ? SplitTeamarrSides(ch.Title) ?? SplitTeamarrSides(ch.Name)
-                        : SplitSides(ch.Title);
+                        : GameIndex.SplitSides(ch.Title);
                     if (sides is not null)
                     {
                         break;

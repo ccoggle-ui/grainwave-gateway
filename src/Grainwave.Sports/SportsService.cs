@@ -642,6 +642,12 @@ public sealed class SportsService
             }
 
             var channelCount = countVisible(game, nowUtc, out var onNow, out var confirmedChannelCount);
+            if (channelCount == 0 && game.Id.StartsWith("t:", StringComparison.Ordinal))
+            {
+                // Known only from a channel title, and none of those channels are visible to this caller.
+                continue;
+            }
+
             var availability = ScheduleCatalog.GetAvailability(game, channelCount, nowUtc, catalogSnapshot.ChannelMatchHorizonHours);
             selected.Add(new SelectedScheduleGame(game, localDay, channelCount, confirmedChannelCount, onNow, availability));
 

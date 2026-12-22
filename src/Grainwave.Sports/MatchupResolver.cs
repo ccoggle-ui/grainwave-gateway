@@ -126,28 +126,45 @@ public static class MatchupResolver
             return gameUtc;
         }
 
-        var utcNow = EnsureUtc(nowUtc);
-        var todayEastern = ToEasternDate(utcNow);
-        var sourceZone = ResolveZoneOrDefault(parsed.TimeZoneId);
+        if (ResolveStatedStartUtc(parsed, nowUtc) is { } statedUtc)
+        {
+            return statedUtc;
+        }
 
+        var sourceZone = ResolveZoneOrDefault(parsed.TimeZoneId);
+        var dateInZone = ReferenceEquals(sourceZone, EasternTimeZone)
+            ? ToEasternDate(EnsureUtc(nowUtc))
+            : DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(gameUtc, sourceZone));
+        return ConvertLocalToUtc(dateInZone, parsedTime, sourceZone);
+    }
+
+    /// <summary>
+    /// Computes the UTC start a channel name states on its own, or <see langword="null"/> unless it
+    /// carries both a time and a date (or an implied weekday such as <c>SNF</c>).
+    /// </summary>
+    public static DateTime? ResolveStatedStartUtc(ParsedMatchup parsed, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(parsed);
+
+        if (parsed.Time is not { } parsedTime)
+        {
+            return null;
+        }
+
+        var todayEastern = ToEasternDate(EnsureUtc(nowUtc));
+        DateOnly? date = null;
         if (parsed.Date is { } partialDate)
         {
-            var resolvedDate = ResolveNearestDate(partialDate, todayEastern);
-            if (resolvedDate is not null)
-            {
-                return ConvertLocalToUtc(resolvedDate.Value, parsedTime, sourceZone);
-            }
+            date = ResolveNearestDate(partialDate, todayEastern);
         }
         else if (parsed.ImpliedDayOfWeek is { } impliedDow)
         {
-            var resolvedDate = ResolveNearestDayOfWeek(impliedDow, todayEastern);
-            return ConvertLocalToUtc(resolvedDate, parsedTime, sourceZone);
+            date = ResolveNearestDayOfWeek(impliedDow, todayEastern);
         }
 
-        var dateInZone = ReferenceEquals(sourceZone, EasternTimeZone)
-            ? todayEastern
-            : DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(gameUtc, sourceZone));
-        return ConvertLocalToUtc(dateInZone, parsedTime, sourceZone);
+        return date is { } resolvedDate
+            ? ConvertLocalToUtc(resolvedDate, parsedTime, ResolveZoneOrDefault(parsed.TimeZoneId))
+            : null;
     }
 
     private static MatchupResolution? ResolveWithDate(

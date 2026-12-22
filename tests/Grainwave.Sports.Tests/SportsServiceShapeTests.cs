@@ -68,7 +68,7 @@ public sealed class SportsServiceShapeTests
         var result = preparedAsync.BuildPayload();
         Assert.Equal(2, result.Response.Version);
         Assert.Equal(preparedSync.Token, result.Response.Token);
-        Assert.Equal(4, result.Response.Games.Count);
+        Assert.Equal(3, result.Response.Games.Count);
 
         // Verify gzip payload round-trips to the exact UTF-8 bytes.
         Assert.Equal(result.Utf8Bytes, DecompressGzip(result.GzipBytes));
@@ -79,6 +79,29 @@ public sealed class SportsServiceShapeTests
         var goldenJson = NormalizeLineEndings(File.ReadAllText(goldenPath, Encoding.UTF8)).TrimEnd('\n');
 
         AssertMatchesGolden(goldenJson, actualPrettyJson);
+    }
+
+    [Fact]
+    public void Schedule_ListsATitleOnlyGame_OnlyToCallersWhoSeeOneOfItsChannels()
+    {
+        var (catalog, visibleChannelIds, follows, timeZone) = CreateFakeScheduleFixture();
+        var service = new SportsService(() => FixedNowUtc);
+        Assert.DoesNotContain("ch-hidden-999", visibleChannelIds);
+
+        bool Lists(IReadOnlySet<string> visible) => service.PrepareSchedule(
+            channelToken: "ch-tok-001",
+            visibilityHash: "0",
+            visibleChannelIds: visible,
+            catalogSnapshot: catalog,
+            follows: follows,
+            rangeStart: new DateOnly(2026, 11, 29),
+            rangeEnd: new DateOnly(2026, 12, 6),
+            days: 8,
+            timeZone: timeZone,
+            resolvedTz: SportsService.DefaultTimeZoneId).BuildPayload().Response.Games.Any(g => g.Id == "t:abcdef012345");
+
+        Assert.False(Lists(visibleChannelIds));
+        Assert.True(Lists(new HashSet<string>(StringComparer.Ordinal) { "ch-hidden-999" }));
     }
 
     [Fact]
