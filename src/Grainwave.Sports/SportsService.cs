@@ -796,9 +796,11 @@ public sealed class SportsService
             var airStart = hasWindow ? EnsureUtc(ch.AirStartUtc) : (DateTime?)null;
             var airEnd = hasWindow ? EnsureUtc(ch.AirEndUtc) : (DateTime?)null;
             var channelOnNow = SportsChannelLinks.IsChannelOnNow(ch, gameState, gameStartUtc, normalizedNow);
-            if (airStart <= normalizedNow && SportsChannelLinks.IsBeforePreGame(gameState, gameStartUtc, normalizedNow))
+            if (airStart <= normalizedNow
+                && (SportsChannelLinks.IsBeforePreGame(gameState, gameStartUtc, normalizedNow)
+                    || SportsChannelLinks.IsGameChannelAfterFinal(ch.Source, gameState)))
             {
-                // The placeholder before the game is running; the viewer wants to know when the game is on.
+                // A placeholder around the game is running; the viewer wants to know when the game is on.
                 airStart = EnsureUtc(gameStartUtc);
                 airEnd = airEnd > airStart ? airEnd : null;
             }
