@@ -1255,7 +1255,9 @@ public class LeagueScheduleService : IDisposable
             winner,
             color,
             altColor,
-            logoLarge);
+            logoLarge,
+            Text(team, "shortDisplayName"),
+            ToDarkLogoUrl(rawLogo));
     }
 
     private static (string State, string? Detail) ReadStatus(JsonElement ev, JsonElement competition)
@@ -1402,6 +1404,18 @@ public class LeagueScheduleService : IDisposable
 
         return $"https://a.espncdn.com/combiner/i?img={imgPath}&w={size}&h={size}";
     }
+
+    /// <summary>
+    /// Derives the 160-pixel logo ESPN draws for dark backgrounds, or <see langword="null"/> when
+    /// <paramref name="rawLogo"/> is not an ESPN CDN logo with a <c>/500/</c> path segment.
+    /// ESPN lacks the dark variant of some teams, so the URL can answer 404.
+    /// </summary>
+    public static string? ToDarkLogoUrl(string? rawLogo)
+        => ToBoundedLogoUrl(rawLogo, size: 160) is { } bounded
+            && bounded.StartsWith("https://a.espncdn.com/combiner/i?img=/", StringComparison.Ordinal)
+            && bounded.Contains("/500/", StringComparison.Ordinal)
+            ? bounded.Replace("/500/", "/500-dark/", StringComparison.Ordinal)
+            : null;
 
     private static string? ParseImgQueryValue(string? query)
     {

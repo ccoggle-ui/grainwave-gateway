@@ -251,6 +251,7 @@ public static class SportsTeamsEndpoints
             team.Location,
             LeagueScheduleService.ToBoundedLogoUrl(team.Logo),
             LeagueScheduleService.ToBoundedLogoUrl(team.Logo, LargeLogoSize),
+            LeagueScheduleService.ToDarkLogoUrl(team.Logo),
             team.Color,
             team.AltColor,
             followedTeams.Contains((team.League, team.EspnId)),

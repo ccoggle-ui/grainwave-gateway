@@ -117,7 +117,7 @@ public sealed class SportsTeamsEndpointTests : IDisposable
             SportsTeamCatalogService.CatalogLeagues.Select(static league => league.Id),
             list.RootElement.GetProperty("leagues").EnumerateArray().Select(static l => l.GetProperty("id").GetString()));
         const string expectedTeam =
-            """{"id":"26","league":"nba","name":"Utah Jazz","shortName":"Jazz","abbr":"UTAH","location":"Utah","logo":"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/500/utah.png&w=64&h=64","logoLarge":"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/500/utah.png&w=160&h=160","color":"#4e008e","altColor":"#79a3dc","followed":false,"channelCount":1}""";
+            """{"id":"26","league":"nba","name":"Utah Jazz","shortName":"Jazz","abbr":"UTAH","location":"Utah","logo":"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/500/utah.png&w=64&h=64","logoLarge":"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/500/utah.png&w=160&h=160","logoDark":"https://a.espncdn.com/combiner/i?img=/i/teamlogos/nba/500-dark/utah.png&w=160&h=160","color":"#4e008e","altColor":"#79a3dc","followed":false,"channelCount":1}""";
         AssertJsonEqual(expectedTeam, FindTeam(list, "nba", "26"));
 
         using var detail = await GetJsonAsync(alice, JazzPath);

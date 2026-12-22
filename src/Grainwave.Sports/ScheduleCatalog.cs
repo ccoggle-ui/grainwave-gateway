@@ -31,7 +31,9 @@ public sealed record CatalogTeam(
     bool? Winner = null,
     string? Color = null,
     string? AltColor = null,
-    string? LogoLarge = null);
+    string? LogoLarge = null,
+    string? ShortName = null,
+    string? LogoDark = null);
 
 /// <summary>
 /// A channel carrying a catalog game, retaining its independent programme airing window.
@@ -545,6 +547,7 @@ public sealed class ScheduleCatalog : IDisposable
 
     private const int MaxLiveOverlayEntries = 500;
     private static readonly TimeSpan WindowBack = TimeSpan.FromHours(6);
+    private static readonly TimeSpan ReplayWindow = TimeSpan.FromHours(24);
     private static readonly TimeSpan AmbiguityMinDeltaDiff = TimeSpan.FromMinutes(60);
     private static readonly TimeZoneInfo EasternTimeZone = ResolveEasternTimeZone();
 
@@ -1820,7 +1823,9 @@ public sealed class ScheduleCatalog : IDisposable
             live.Winner,
             live.Color ?? existing?.Color,
             live.AltColor ?? existing?.AltColor,
-            live.LogoLarge ?? existing?.LogoLarge);
+            live.LogoLarge ?? existing?.LogoLarge,
+            live.ShortName ?? existing?.ShortName,
+            live.LogoDark ?? existing?.LogoDark);
 
     private static ScheduledTeam MergeScheduledTeam(ScheduledTeam? baseTeam, ScheduledTeam live)
         => new(
@@ -1833,7 +1838,9 @@ public sealed class ScheduleCatalog : IDisposable
             live.Winner,
             live.Color ?? baseTeam?.Color,
             live.AltColor ?? baseTeam?.AltColor,
-            live.LogoLarge ?? baseTeam?.LogoLarge);
+            live.LogoLarge ?? baseTeam?.LogoLarge,
+            live.ShortName ?? baseTeam?.ShortName,
+            live.LogoDark ?? baseTeam?.LogoDark);
 
     private static ScheduledGame MergeScheduledWithLive(ScheduledGame baseGame, ScheduledGame live)
         => baseGame with
@@ -1859,7 +1866,9 @@ public sealed class ScheduleCatalog : IDisposable
             team.Winner,
             team.Color,
             team.AltColor,
-            team.LogoLarge);
+            team.LogoLarge,
+            team.ShortName,
+            team.LogoDark);
 
     private static DateTime NormalizeUtc(DateTime dt) => dt.Kind switch
     {
@@ -1929,7 +1938,7 @@ public sealed class ScheduleCatalog : IDisposable
             return null;
         }
 
-        var s = name.Trim();
+        var s = SportMatching.MatchupLine(name).Trim();
         var bar = s.IndexOf('|');
         if (bar >= 0)
         {
@@ -2215,6 +2224,11 @@ public sealed class ScheduleCatalog : IDisposable
             }
 
             var (awaySide, homeSide) = ResolveSides(channelGame, activeChannels, hasTeamarr);
+            if (!ambiguous && IsReplay(leagueId, title, awaySide, homeSide, startUtc))
+            {
+                return;
+            }
+
             var away = awaySide is not null ? new CatalogTeam(null, awaySide, awaySide) : null;
             var home = homeSide is not null ? new CatalogTeam(null, homeSide, homeSide) : null;
 
@@ -2485,6 +2499,25 @@ public sealed class ScheduleCatalog : IDisposable
 
                 target.AddOrMergeChannel(ch);
             }
+        }
+
+        /// <summary>
+        /// Gets whether a title without an ESPN game of its own is a re-air: the same league has a game of
+        /// the same two teams that started within the previous 24 hours. Decided here and not in
+        /// <see cref="GameIndex"/>, so the airing is judged again when a late ESPN day arrives.
+        /// </summary>
+        private bool IsReplay(string leagueId, string title, string? away, string? home, DateTime startUtc)
+        {
+            IEnumerable<ScheduledGame> games = _matcher.FindGames(title);
+            if (away is not null && home is not null)
+            {
+                games = games.Concat(_matcher.FindGames($"{away} vs {home}"));
+            }
+
+            return games.Any(g => string.Equals(g.LeagueId, leagueId, StringComparison.Ordinal)
+                && g.State is not ("postponed" or "canceled")
+                && g.StartUtc < startUtc
+                && startUtc - g.StartUtc <= ReplayWindow);
         }
 
         private ScheduledGame? FindLinearScheduleUnambiguous(

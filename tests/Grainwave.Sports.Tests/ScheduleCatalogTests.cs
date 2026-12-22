@@ -1201,6 +1201,7 @@ public sealed class ScheduleCatalogTests : IDisposable
                       "team": {
                         "id": "22",
                         "displayName": "Arizona Cardinals",
+                        "shortDisplayName": "Cardinals",
                         "abbreviation": "ARI",
                         "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/ari.png",
                         "color": "A40227",
@@ -1228,6 +1229,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         var nfl = Leagues.All.Single(l => l.Id == "nfl");
         var parsed = Assert.Single(LeagueScheduleService.ParseScoreboard(nfl, Encoding.UTF8.GetBytes(json)));
 
+        const string darkLogo = "https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500-dark/ari.png&w=160&h=160";
         Assert.Equal("#a40227", parsed.Away?.Color);
         Assert.Equal("#ffffff", parsed.Away?.AltColor);
         Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=64&h=64", parsed.Away?.Logo);
@@ -1237,6 +1239,10 @@ public sealed class ScheduleCatalogTests : IDisposable
         Assert.Null(parsed.Home?.AltColor);
         Assert.Null(parsed.Home?.Logo);
         Assert.Null(parsed.Home?.LogoLarge);
+        Assert.Equal("Cardinals", parsed.Away?.ShortName);
+        Assert.Equal(darkLogo, parsed.Away?.LogoDark);
+        Assert.Null(parsed.Home?.ShortName);
+        Assert.Null(parsed.Home?.LogoDark);
 
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 29, 18, 0, 0, TimeSpan.Zero));
         var now = clock.GetUtcNow().UtcDateTime;
@@ -1253,7 +1259,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         {
             State = "in",
             Detail = "Q1 10:00",
-            Away = parsed.Away! with { Score = "7", Color = null, AltColor = null, LogoLarge = null },
+            Away = parsed.Away! with { Score = "7", Color = null, AltColor = null, LogoLarge = null, ShortName = null, LogoDark = null },
             Home = parsed.Home! with { Score = "3", Color = "#00338d", AltColor = null, LogoLarge = null },
         };
         Assert.True(catalog.ApplyLiveScores(new[] { liveUpdate }, now.AddMinutes(5)));
@@ -1265,6 +1271,8 @@ public sealed class ScheduleCatalogTests : IDisposable
         Assert.Equal("#00338d", merged.Home?.Color);
         Assert.Null(merged.Home?.AltColor);
         Assert.Null(merged.Home?.LogoLarge);
+        Assert.Equal("Cardinals", merged.Away?.ShortName);
+        Assert.Equal(darkLogo, merged.Away?.LogoDark);
 
         var sportsService = new SportsService(() => now);
         Assert.True(SportsService.TryResolveScheduleWindow(
@@ -1302,6 +1310,10 @@ public sealed class ScheduleCatalogTests : IDisposable
         Assert.Equal("#00338d", homeJson.GetProperty("color").GetString());
         Assert.False(homeJson.TryGetProperty("altColor", out _));
         Assert.False(homeJson.TryGetProperty("logoLarge", out _));
+        Assert.Equal("Cardinals", awayJson.GetProperty("shortName").GetString());
+        Assert.Equal(darkLogo, awayJson.GetProperty("logoDark").GetString());
+        Assert.False(homeJson.TryGetProperty("shortName", out _));
+        Assert.False(homeJson.TryGetProperty("logoDark", out _));
     }
 
     [Fact]

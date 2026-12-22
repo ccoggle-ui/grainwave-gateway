@@ -55,6 +55,8 @@ public sealed record ScheduledOdds(
 /// <param name="Color">Primary colour as lowercase <c>#rrggbb</c>, or null.</param>
 /// <param name="AltColor">Alternate colour as lowercase <c>#rrggbb</c>, or null.</param>
 /// <param name="LogoLarge">Bounded large logo URL (160x160 combiner for ESPN CDN), if any.</param>
+/// <param name="ShortName">Short display name, e.g. "Maple Leafs", if any.</param>
+/// <param name="LogoDark">Bounded large logo URL for dark backgrounds, for ESPN CDN logos only.</param>
 public record ScheduledTeam(
     string? EspnId,
     string Name,
@@ -65,7 +67,9 @@ public record ScheduledTeam(
     bool? Winner = null,
     string? Color = null,
     string? AltColor = null,
-    string? LogoLarge = null);
+    string? LogoLarge = null,
+    string? ShortName = null,
+    string? LogoDark = null);
 
 /// <summary>
 /// A game on a league's schedule.
