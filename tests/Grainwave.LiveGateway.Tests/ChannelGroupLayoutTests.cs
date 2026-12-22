@@ -730,6 +730,162 @@ public sealed class ChannelGroupLayoutTests : IDisposable
     }
 
     [Fact]
+    public async Task PutLayout_StaleRevisionOrIfMatchWithInvalidDocument_ReturnsConflictNotValidationFailed()
+    {
+        using var harness = await CreateStoreHarnessAsync();
+        var initial = await harness.Store.GetLayoutAsync("main");
+
+        var save1 = await harness.Store.PutLayoutAsync(
+            "main",
+            new ChannelGroupLayoutDocument(
+                Groups: [new ChannelGroupOverride(10, DisplayName: "Sports")],
+                MergedGroups: [],
+                NameRules: []),
+            expectedRevision: 0);
+        Assert.Equal(ChannelGroupLayoutPutStatus.Succeeded, save1.Status);
+
+        var invalidDoc = new ChannelGroupLayoutDocument(
+            Groups:
+            [
+                new ChannelGroupOverride(10, MergeTargetId: 11),
+                new ChannelGroupOverride(11, MergeTargetId: 10),
+            ],
+            MergedGroups: [],
+            NameRules: []);
+
+        var conflictByRev = await harness.Store.PutLayoutAsync("main", invalidDoc, expectedRevision: 0);
+        Assert.Equal(ChannelGroupLayoutPutStatus.Conflict, conflictByRev.Status);
+        Assert.Equal(1, conflictByRev.CurrentRevision);
+        Assert.Equal(save1.Layout!.ETag, conflictByRev.CurrentETag);
+
+        var conflictByIfMatch = await harness.Store.PutLayoutAsync(
+            "main",
+            invalidDoc,
+            IfMatchCondition.Exact(initial.ETag));
+        Assert.Equal(ChannelGroupLayoutPutStatus.Conflict, conflictByIfMatch.Status);
+        Assert.Equal(1, conflictByIfMatch.CurrentRevision);
+        Assert.Equal(save1.Layout.ETag, conflictByIfMatch.CurrentETag);
+
+        // HTTP endpoint returns 412 PreconditionFailed (not 400 BadRequest) for a stale editor.
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(BuildSampleSnapshot(
+            "3333333333333333333333333333333333333333",
+            groups: [new CatalogGroup(10, "Sports", Order: 0, ChannelCount: 1)],
+            channels: [new CatalogChannel(101, "u101", 10.0, "ESPN", null, null, 10, null, null)]));
+
+        using var factory = CreateFactory(catalog);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+
+        string etag0;
+        using (var get0 = await adminClient.GetAsync("/admin/api/backends/main/group-layout"))
+        {
+            etag0 = get0.Headers.ETag!.Tag;
+        }
+
+        string etag1;
+        using (var put1 = new HttpRequestMessage(HttpMethod.Put, "/admin/api/backends/main/group-layout")
+               {
+                   Content = JsonContent.Create(new ChannelGroupLayoutDocument(
+                       Groups: [new ChannelGroupOverride(10, DisplayName: "Sports HQ")],
+                       MergedGroups: [],
+                       NameRules: [])),
+               })
+        {
+            put1.Headers.TryAddWithoutValidation("If-Match", etag0);
+            using var res1 = await adminClient.SendAsync(put1);
+            Assert.Equal(HttpStatusCode.OK, res1.StatusCode);
+            etag1 = res1.Headers.ETag!.Tag;
+        }
+
+        using (var staleInvalid = new HttpRequestMessage(HttpMethod.Put, "/admin/api/backends/main/group-layout")
+               {
+                   Content = JsonContent.Create(invalidDoc),
+               })
+        {
+            staleInvalid.Headers.TryAddWithoutValidation("If-Match", etag0);
+            using var staleRes = await adminClient.SendAsync(staleInvalid);
+            Assert.Equal(HttpStatusCode.PreconditionFailed, staleRes.StatusCode);
+            Assert.Equal(etag1, staleRes.Headers.ETag?.Tag);
+        }
+    }
+
+    [Fact]
+    public async Task ProjectionAndAdminGet_PositiveNameRuleTarget_IsProtectedFromOtherNameRules()
+    {
+        var raw = BuildSampleSnapshot(
+            "4444444444444444444444444444444444444444",
+            groups:
+            [
+                new CatalogGroup(10, "Live Sports | NBA", Order: 0, ChannelCount: 1),
+                new CatalogGroup(11, "Live Sports | NHL", Order: 1, ChannelCount: 1),
+                new CatalogGroup(12, "Live Sports | MLB", Order: 2, ChannelCount: 1),
+            ],
+            channels:
+            [
+                new CatalogChannel(101, "u101", 10.0, "NBA 1", null, null, 10, null, null),
+                new CatalogChannel(111, "u111", 11.0, "NHL 1", null, null, 11, null, null),
+                new CatalogChannel(121, "u121", 12.0, "MLB 1", null, null, 12, null, null),
+            ]);
+
+        var catalog = new FakeChannelCatalog();
+        catalog.SetSnapshot(raw);
+
+        using var factory = CreateFactory(catalog);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+
+        string initialETag;
+        using (var initialGet = await adminClient.GetAsync("/admin/api/backends/main/group-layout"))
+        {
+            Assert.Equal(HttpStatusCode.OK, initialGet.StatusCode);
+            initialETag = initialGet.Headers.ETag!.Tag;
+        }
+
+        // Empty layout still produces the exact raw snapshot and ETag.
+        var projection = factory.Services.GetRequiredService<IChannelLayoutProjection>();
+        var emptyProjected = projection.Project(raw);
+        Assert.Same(raw, emptyProjected);
+        Assert.Equal(raw.ETag, emptyProjected.ETag);
+
+        var doc = new ChannelGroupLayoutDocument(
+            Groups: [],
+            MergedGroups: [new MergedChannelGroup(-1, "Other Sports", Position: 0, SportsOnly: true)],
+            NameRules:
+            [
+                new ChannelGroupNameRule("prefix", "Live Sports | NHL", MergeTargetId: 10),
+                new ChannelGroupNameRule("prefix", "Live Sports | ", MergeTargetId: -1),
+            ]);
+
+        int mergedId;
+        using (var putReq = new HttpRequestMessage(HttpMethod.Put, "/admin/api/backends/main/group-layout")
+               {
+                   Content = JsonContent.Create(doc),
+               })
+        {
+            putReq.Headers.TryAddWithoutValidation("If-Match", initialETag);
+            using var putRes = await adminClient.SendAsync(putReq);
+            Assert.Equal(HttpStatusCode.OK, putRes.StatusCode);
+
+            using var json = JsonDocument.Parse(await putRes.Content.ReadAsStringAsync());
+            mergedId = json.RootElement.GetProperty("layout").GetProperty("mergedGroups")[0].GetProperty("id").GetInt32();
+            var liveGroups = json.RootElement.GetProperty("liveGroups").EnumerateArray().ToList();
+            Assert.Equal(10, liveGroups.Single(g => g.GetProperty("id").GetInt32() == 10).GetProperty("effectiveGroupId").GetInt32());
+            Assert.Equal(10, liveGroups.Single(g => g.GetProperty("id").GetInt32() == 11).GetProperty("effectiveGroupId").GetInt32());
+            Assert.Equal(mergedId, liveGroups.Single(g => g.GetProperty("id").GetInt32() == 12).GetProperty("effectiveGroupId").GetInt32());
+        }
+
+        var projected = projection.Project(raw);
+        Assert.Equal(2, projected.Groups.Count);
+        var group10 = Assert.Single(projected.Groups, static g => g.Id == 10);
+        Assert.Equal(2, group10.ChannelCount);
+        var otherGroup = Assert.Single(projected.Groups, g => g.Id == mergedId);
+        Assert.Equal(1, otherGroup.ChannelCount);
+
+        Assert.Equal(10, projected.Channels.Single(static c => c.Id == 101).GroupId);
+        Assert.Equal(10, projected.Channels.Single(static c => c.Id == 111).GroupId);
+        Assert.Equal(mergedId, projected.Channels.Single(static c => c.Id == 121).GroupId);
+    }
+
+    [Fact]
     public async Task AdminGroupLayout_EndToEnd_ConcurrencyValidationChannelsAuditAndIsolation()
     {
         var raw = BuildSampleSnapshot(

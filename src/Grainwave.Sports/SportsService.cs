@@ -797,7 +797,7 @@ public sealed class SportsService
             var airEnd = hasWindow ? EnsureUtc(ch.AirEndUtc) : (DateTime?)null;
             var channelOnNow = SportsChannelLinks.IsChannelOnNow(ch, gameState, gameStartUtc, normalizedNow);
             if (airStart <= normalizedNow
-                && (SportsChannelLinks.IsBeforePreGame(gameState, gameStartUtc, normalizedNow)
+                && (SportsChannelLinks.IsBeforePreGame(ch.Source, gameState, gameStartUtc, normalizedNow)
                     || SportsChannelLinks.IsGameChannelAfterFinal(ch.Source, gameState)))
             {
                 // A placeholder around the game is running; the viewer wants to know when the game is on.

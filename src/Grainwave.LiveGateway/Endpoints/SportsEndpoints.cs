@@ -249,8 +249,7 @@ public static class SportsEndpoints
                 continue;
             }
 
-            var visible = ScheduleCatalog.CountVisibleChannels(game, caller.VisibleChannelIds, nowUtc, out _);
-            if (visible == 0 && game.Id.StartsWith("t:", StringComparison.Ordinal))
+            if (IsHiddenTitleOnlyGame(game, caller.VisibleChannelIds, nowUtc))
             {
                 // Hidden from the schedule too, so the counts match the games it lists.
                 continue;
@@ -311,7 +310,7 @@ public static class SportsEndpoints
         }
 
         var game = scheduleCatalog.Resolve(gameId);
-        if (game is null)
+        if (game is null || IsHiddenTitleOnlyGame(game, caller.VisibleChannelIds, sports.GetUtcNow()))
         {
             return GameNotFound();
         }
@@ -376,7 +375,7 @@ public static class SportsEndpoints
         }
 
         var game = scheduleCatalog.Resolve(gameId);
-        if (game is null)
+        if (game is null || IsHiddenTitleOnlyGame(game, caller.VisibleChannelIds, sports.GetUtcNow()))
         {
             return GameNotFound();
         }
@@ -609,6 +608,13 @@ public static class SportsEndpoints
 
     internal static IResult SportsNotReady() =>
         GatewayProblem.Result(StatusCodes.Status503ServiceUnavailable, GatewayProblemCodes.SportsNotReady);
+
+    private static bool IsHiddenTitleOnlyGame(
+        CatalogGame game,
+        IReadOnlySet<string> visibleChannelIds,
+        DateTime nowUtc)
+        => game.Id.StartsWith("t:", StringComparison.Ordinal)
+            && ScheduleCatalog.CountVisibleChannels(game, visibleChannelIds, nowUtc, out _) == 0;
 
     private static IResult GameNotFound() =>
         GatewayProblem.Result(StatusCodes.Status404NotFound, GatewayProblemCodes.GameNotFound);

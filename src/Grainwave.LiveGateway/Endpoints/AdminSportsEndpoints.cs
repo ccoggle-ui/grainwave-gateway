@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Catalog;
@@ -58,8 +59,8 @@ public static class AdminSportsEndpoints
         }
 
         var teamCatalog = teamCatalogProvider.Current;
-        var overrideDocument = await overrideStore.GetDocumentAsync(backend.Id, cancellationToken);
-        var overrideSnapshot = overrideStore.GetSnapshot(backend.Id);
+        var (overrideDocument, overrideSnapshot) =
+            await overrideStore.GetDocumentAndSnapshotAsync(backend.Id, cancellationToken);
         var teamarrIds = SportsChannelClassificationCache.BuildTeamarrChannelSet(
             httpContext.RequestServices.GetService<ITeamarrEventChannelSource>());
 
@@ -152,9 +153,16 @@ public static class AdminSportsEndpoints
         }
 
         var teamCatalog = teamCatalogProvider.Current;
+        var existingDocument = await overrideStore.GetDocumentAsync(backend.Id, cancellationToken);
         var teamarrIds = SportsChannelClassificationCache.BuildTeamarrChannelSet(
             httpContext.RequestServices.GetService<ITeamarrEventChannelSource>());
-        var (validated, errors) = ValidateOverrides(backend.Id, snapshot, teamCatalog, teamarrIds, request.Overrides);
+        var (validated, errors) = ValidateOverrides(
+            backend.Id,
+            snapshot,
+            teamCatalog,
+            teamarrIds,
+            existingDocument.Overrides,
+            request.Overrides);
         if (errors.Count > 0)
         {
             return ValidationProblem(errors);
@@ -196,10 +204,19 @@ public static class AdminSportsEndpoints
         ChannelCatalogSnapshot snapshot,
         SportsTeamCatalog teamCatalog,
         IReadOnlySet<string> teamarrIds,
+        IReadOnlyList<SportsChannelOverrideEntry> existingOverrides,
         IReadOnlyList<SportsChannelOverrideInputDto> inputs)
     {
         var groupsById = SportsChannelClassificationCache.BuildGroupNameMap(snapshot);
         var teamsByKey = SportsChannelClassificationCache.BuildTeamLookup(teamCatalog);
+        var existingByChannelId = new Dictionary<string, SportsChannelOverrideEntry>(
+            existingOverrides.Count,
+            StringComparer.Ordinal);
+        foreach (var existing in existingOverrides)
+        {
+            existingByChannelId[existing.ChannelId] = existing;
+        }
+
         var seenChannelIds = new HashSet<string>(StringComparer.Ordinal);
         var entries = new List<SportsChannelOverrideEntry>(inputs.Count);
         var errors = new List<string>();
@@ -238,8 +255,15 @@ public static class AdminSportsEndpoints
                 continue;
             }
 
+            existingByChannelId.TryGetValue(channelId, out var stored);
             if (!snapshot.TryGetChannel(rawChannelId, out var rawChannel) || rawChannel is null)
             {
+                if (stored is not null && MatchesStoredInput(stored, input))
+                {
+                    entries.Add(stored);
+                    continue;
+                }
+
                 errors.Add($"overrides[{i}].channelId: channel '{channelId}' does not exist in backend '{backendId}'.");
                 continue;
             }
@@ -288,6 +312,12 @@ public static class AdminSportsEndpoints
 
                     if (!teamsByKey.TryGetValue((league, teamId), out var team))
                     {
+                        if (stored is not null && MatchesStoredInput(stored, input))
+                        {
+                            entries.Add(stored);
+                            break;
+                        }
+
                         errors.Add($"overrides[{i}]: unknown team '{league}:{teamId}' in current team catalogue.");
                         continue;
                     }
@@ -365,6 +395,27 @@ public static class AdminSportsEndpoints
         return (entries, errors);
     }
 
+    private static bool MatchesStoredInput(
+        SportsChannelOverrideEntry stored,
+        SportsChannelOverrideInputDto input)
+    {
+        var channelName = string.IsNullOrWhiteSpace(input.ChannelName)
+            ? stored.ChannelName
+            : input.ChannelName.Trim();
+        var kind = input.Kind?.Trim().ToLowerInvariant() ?? string.Empty;
+        var league = string.IsNullOrWhiteSpace(input.League) ? null : input.League.Trim().ToLowerInvariant();
+        var teamId = string.IsNullOrWhiteSpace(input.TeamId) ? null : input.TeamId.Trim();
+        var networkKey = string.IsNullOrWhiteSpace(input.NetworkKey) ? null : input.NetworkKey.Trim();
+        var label = string.IsNullOrWhiteSpace(input.Label) ? null : input.Label.Trim();
+
+        return string.Equals(stored.ChannelName, channelName, StringComparison.Ordinal)
+            && string.Equals(stored.Kind, kind, StringComparison.Ordinal)
+            && string.Equals(stored.League, league, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(stored.TeamId, teamId, StringComparison.Ordinal)
+            && string.Equals(stored.NetworkKey, networkKey, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(stored.Label, label, StringComparison.Ordinal);
+    }
+
     private static List<SportsChannelOverrideDto> BuildOverrideDtos(
         string backendId,
         ChannelCatalogSnapshot snapshot,
@@ -374,11 +425,13 @@ public static class AdminSportsEndpoints
         foreach (var entry in entries)
         {
             var nameChanged = false;
+            var missing = true;
             if (SportsChannelId.TryDecode(entry.ChannelId, out var decodedBackendId, out var rawChannelId)
                 && string.Equals(decodedBackendId, backendId, StringComparison.Ordinal)
                 && snapshot.TryGetChannel(rawChannelId, out var currentChannel)
                 && currentChannel is not null)
             {
+                missing = false;
                 nameChanged = !string.Equals(currentChannel.Name, entry.ChannelName, StringComparison.Ordinal);
             }
 
@@ -390,7 +443,8 @@ public static class AdminSportsEndpoints
                 entry.TeamId,
                 entry.NetworkKey,
                 entry.Label,
-                nameChanged));
+                nameChanged,
+                missing));
         }
 
         return result;
@@ -490,7 +544,9 @@ public sealed record SportsChannelOverrideDto(
     string? TeamId,
     string? NetworkKey,
     string? Label,
-    bool NameChanged);
+    bool NameChanged,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    bool Missing = false);
 
 public sealed record SportsTeamOptionDto(
     string League,

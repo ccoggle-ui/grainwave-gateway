@@ -135,15 +135,12 @@ public static class AdminGroupLayoutEndpoints
     {
         var doc = layout.Document;
         var overridesById = new Dictionary<int, ChannelGroupOverride>(doc.Groups.Count);
-        var explicitTargets = new HashSet<int>();
         foreach (var ov in doc.Groups)
         {
             overridesById[ov.GroupId] = ov;
-            if (ov.MergeTargetId is int target && target != 0)
-            {
-                explicitTargets.Add(target);
-            }
         }
+
+        var protectedTargets = ChannelLayoutProjection.CollectProtectedTargets(doc);
 
         var mergedById = new Dictionary<int, MergedChannelGroup>(doc.MergedGroups.Count);
         foreach (var merged in doc.MergedGroups)
@@ -164,11 +161,12 @@ public static class AdminGroupLayoutEndpoints
         for (var i = 0; i < rawGroups.Count; i++)
         {
             var rawGroup = rawGroups[i];
-            var effectiveId = ResolveEffectiveGroupId(
-                rawGroup,
+            var effectiveId = ChannelLayoutProjection.ResolveEffectiveGroupId(
+                rawGroup.Id,
+                rawGroup.Name,
                 overridesById,
                 mergedById,
-                explicitTargets,
+                protectedTargets,
                 doc.NameRules);
 
             string effectiveName;
@@ -204,64 +202,6 @@ public static class AdminGroupLayoutEndpoints
             liveGroups,
             catalogStale);
     }
-
-    private static int ResolveEffectiveGroupId(
-        RawChannelGroupSummary rawGroup,
-        Dictionary<int, ChannelGroupOverride> overridesById,
-        Dictionary<int, MergedChannelGroup> mergedById,
-        HashSet<int> explicitTargets,
-        IReadOnlyList<ChannelGroupNameRule> nameRules)
-    {
-        if (overridesById.TryGetValue(rawGroup.Id, out var ov)
-            && ov.MergeTargetId is int explicitTarget
-            && explicitTarget != rawGroup.Id
-            && IsValidRuntimeTarget(explicitTarget, mergedById))
-        {
-            return explicitTarget;
-        }
-
-        if (explicitTargets.Contains(rawGroup.Id))
-        {
-            return rawGroup.Id;
-        }
-
-        for (var i = 0; i < nameRules.Count; i++)
-        {
-            var rule = nameRules[i];
-            if (!MatchesRule(rawGroup.Name, rule))
-            {
-                continue;
-            }
-
-            if (rule.MergeTargetId != rawGroup.Id
-                && IsValidRuntimeTarget(rule.MergeTargetId, mergedById))
-            {
-                return rule.MergeTargetId;
-            }
-        }
-
-        return rawGroup.Id;
-    }
-
-    private static bool MatchesRule(string groupName, ChannelGroupNameRule rule)
-    {
-        if (string.Equals(rule.Match, ChannelGroupNameRuleMatchTypes.Exact, StringComparison.OrdinalIgnoreCase))
-        {
-            return string.Equals(groupName, rule.Pattern, StringComparison.OrdinalIgnoreCase);
-        }
-
-        if (string.Equals(rule.Match, ChannelGroupNameRuleMatchTypes.Prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return groupName.StartsWith(rule.Pattern, StringComparison.OrdinalIgnoreCase);
-        }
-
-        return false;
-    }
-
-    private static bool IsValidRuntimeTarget(
-        int targetId,
-        Dictionary<int, MergedChannelGroup> mergedById) =>
-        targetId > 0 || (targetId < 0 && mergedById.ContainsKey(targetId));
 }
 
 public sealed record AdminLiveChannelGroupDto(
