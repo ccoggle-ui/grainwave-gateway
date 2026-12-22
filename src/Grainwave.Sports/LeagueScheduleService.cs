@@ -1233,7 +1233,11 @@ public class LeagueScheduleService : IDisposable
             return null;
         }
 
-        var logo = ToBoundedLogoUrl(Text(team, "logo"));
+        var rawLogo = Text(team, "logo");
+        var logo = ToBoundedLogoUrl(rawLogo);
+        var logoLarge = ToBoundedLogoUrl(rawLogo, size: 160);
+        var color = NormalizeTeamColor(Text(team, "color"));
+        var altColor = NormalizeTeamColor(Text(team, "alternateColor"));
         var record = ReadTotalRecord(competitor);
         var score = ReadScore(competitor);
         bool? winner = competitor.TryGetProperty("winner", out var winnerEl)
@@ -1241,7 +1245,17 @@ public class LeagueScheduleService : IDisposable
             ? winnerEl.GetBoolean()
             : null;
 
-        return new ScheduledTeam(Text(team, "id"), name, abbreviation, logo, record, score, winner);
+        return new ScheduledTeam(
+            Text(team, "id"),
+            name,
+            abbreviation,
+            logo,
+            record,
+            score,
+            winner,
+            color,
+            altColor,
+            logoLarge);
     }
 
     private static (string State, string? Detail) ReadStatus(JsonElement ev, JsonElement competition)
@@ -1292,7 +1306,31 @@ public class LeagueScheduleService : IDisposable
         return (state, detail);
     }
 
-    private static string? ToBoundedLogoUrl(string? rawLogo, int depth = 0)
+    private static string? NormalizeTeamColor(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var trimmed = raw.Trim();
+        if (trimmed.Length != 6)
+        {
+            return null;
+        }
+
+        foreach (var ch in trimmed)
+        {
+            if (!char.IsAsciiHexDigit(ch))
+            {
+                return null;
+            }
+        }
+
+        return $"#{trimmed.ToLowerInvariant()}";
+    }
+
+    private static string? ToBoundedLogoUrl(string? rawLogo, int size = 64, int depth = 0)
     {
         if (depth > 2 || string.IsNullOrWhiteSpace(rawLogo))
         {
@@ -1331,7 +1369,7 @@ public class LeagueScheduleService : IDisposable
 
                 if (nestedUri.Host.Equals("a.espncdn.com", StringComparison.OrdinalIgnoreCase))
                 {
-                    return ToBoundedLogoUrl(rawImg, depth + 1);
+                    return ToBoundedLogoUrl(rawImg, size, depth + 1);
                 }
 
                 imgPath = Uri.EscapeDataString(rawImg);
@@ -1358,7 +1396,7 @@ public class LeagueScheduleService : IDisposable
             imgPath = uri.AbsolutePath;
         }
 
-        return $"https://a.espncdn.com/combiner/i?img={imgPath}&w=64&h=64";
+        return $"https://a.espncdn.com/combiner/i?img={imgPath}&w={size}&h={size}";
     }
 
     private static string? ParseImgQueryValue(string? query)

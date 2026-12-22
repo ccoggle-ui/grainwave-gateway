@@ -1184,6 +1184,127 @@ public sealed class ScheduleCatalogTests : IDisposable
     }
 
     [Fact]
+    public void TeamColorsAndLargeLogo_ParseNormalizeMergeAndSerialize()
+    {
+        var json = """
+        {
+          "events": [
+            {
+              "id": "color-test",
+              "date": "2026-11-29T20:00Z",
+              "shortName": "ARI @ BUF",
+              "competitions": [
+                {
+                  "competitors": [
+                    {
+                      "homeAway": "away",
+                      "team": {
+                        "id": "22",
+                        "displayName": "Arizona Cardinals",
+                        "abbreviation": "ARI",
+                        "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/ari.png",
+                        "color": "A40227",
+                        "alternateColor": "FFFFFF"
+                      }
+                    },
+                    {
+                      "homeAway": "home",
+                      "team": {
+                        "id": "2",
+                        "displayName": "Buffalo Bills",
+                        "abbreviation": "BUF",
+                        "color": "#00338d",
+                        "alternateColor": "12345"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+        """;
+
+        var nfl = Leagues.All.Single(l => l.Id == "nfl");
+        var parsed = Assert.Single(LeagueScheduleService.ParseScoreboard(nfl, Encoding.UTF8.GetBytes(json)));
+
+        Assert.Equal("#a40227", parsed.Away?.Color);
+        Assert.Equal("#ffffff", parsed.Away?.AltColor);
+        Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=64&h=64", parsed.Away?.Logo);
+        Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=160&h=160", parsed.Away?.LogoLarge);
+
+        Assert.Null(parsed.Home?.Color);
+        Assert.Null(parsed.Home?.AltColor);
+        Assert.Null(parsed.Home?.Logo);
+        Assert.Null(parsed.Home?.LogoLarge);
+
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 29, 18, 0, 0, TimeSpan.Zero));
+        var now = clock.GetUtcNow().UtcDateTime;
+        using var leagueService = CreateLeagueService(clock, _ => JsonResponse("""{"events":[]}"""));
+        using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock);
+
+        var window = new EspnWindowResult(
+            new[] { new EspnDayResult(nfl, string.Empty, new DateOnly(2026, 11, 29), EspnFetchStatus.Ok, new[] { parsed }, now) },
+            false,
+            leagueService.GetHealth());
+        catalog.PublishBuild(Array.Empty<ChannelGame>(), window, now);
+
+        var liveUpdate = parsed with
+        {
+            State = "in",
+            Detail = "Q1 10:00",
+            Away = parsed.Away! with { Score = "7", Color = null, AltColor = null, LogoLarge = null },
+            Home = parsed.Home! with { Score = "3", Color = "#00338d", AltColor = null, LogoLarge = null },
+        };
+        Assert.True(catalog.ApplyLiveScores(new[] { liveUpdate }, now.AddMinutes(5)));
+
+        var merged = catalog.Resolve("espn:color-test")!;
+        Assert.Equal("#a40227", merged.Away?.Color);
+        Assert.Equal("#ffffff", merged.Away?.AltColor);
+        Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=160&h=160", merged.Away?.LogoLarge);
+        Assert.Equal("#00338d", merged.Home?.Color);
+        Assert.Null(merged.Home?.AltColor);
+        Assert.Null(merged.Home?.LogoLarge);
+
+        var sportsService = new SportsService(() => now);
+        Assert.True(SportsService.TryResolveScheduleWindow(
+            from: "2026-11-29",
+            days: 1,
+            tz: SportsService.DefaultTimeZoneId,
+            nowUtc: now,
+            out var rangeStart,
+            out var rangeEnd,
+            out var resolvedTimeZone,
+            out var resolvedTz,
+            out var error));
+        Assert.Null(error);
+
+        var payload = sportsService.PrepareSchedule(
+            channelToken: "0",
+            visibilityHash: "0",
+            visibleChannelIds: new HashSet<string>(StringComparer.Ordinal),
+            catalogSnapshot: catalog.Current!,
+            follows: Array.Empty<FollowedTeamDto>(),
+            rangeStart: rangeStart,
+            rangeEnd: rangeEnd,
+            days: 1,
+            timeZone: resolvedTimeZone,
+            resolvedTz: resolvedTz).BuildPayload();
+
+        using var doc = JsonDocument.Parse(payload.Utf8Bytes);
+        var gameJson = doc.RootElement.GetProperty("games")[0];
+        var awayJson = gameJson.GetProperty("away");
+        Assert.Equal("#a40227", awayJson.GetProperty("color").GetString());
+        Assert.Equal("#ffffff", awayJson.GetProperty("altColor").GetString());
+        Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=160&h=160", awayJson.GetProperty("logoLarge").GetString());
+
+        var homeJson = gameJson.GetProperty("home");
+        Assert.Equal("#00338d", homeJson.GetProperty("color").GetString());
+        Assert.False(homeJson.TryGetProperty("altColor", out _));
+        Assert.False(homeJson.TryGetProperty("logoLarge", out _));
+    }
+
+    [Fact]
     public void AddGrainwaveSports_RegistersScheduleCatalogAsSingleton()
     {
         var services = new ServiceCollection();

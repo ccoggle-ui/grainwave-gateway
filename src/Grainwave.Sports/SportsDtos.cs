@@ -32,7 +32,10 @@ public sealed record ScheduleTeamDto(
     [property: JsonPropertyName("logo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Logo = null,
     [property: JsonPropertyName("record"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Record = null,
     [property: JsonPropertyName("score"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Score = null,
-    [property: JsonPropertyName("winner"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Winner = null);
+    [property: JsonPropertyName("winner"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Winner = null,
+    [property: JsonPropertyName("color"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Color = null,
+    [property: JsonPropertyName("altColor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AltColor = null,
+    [property: JsonPropertyName("logoLarge"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LogoLarge = null);
 
 /// <summary>
 /// Betting odds snapshot inside <see cref="ScheduleGameDto"/> or <see cref="OddsBlockDto"/>.
