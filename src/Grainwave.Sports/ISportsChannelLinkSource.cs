@@ -26,6 +26,9 @@ public interface ISportsChannelLinkSource
 /// </summary>
 internal static class SportsChannelLinks
 {
+    /// <summary>How long before its start a game's own programme counts as on now.</summary>
+    public static readonly TimeSpan PreGameLead = TimeSpan.FromMinutes(30);
+
     public const string TeamarrSource = "teamarr";
     public const string LinearSource = "linear";
     public const string EventSource = "event";
@@ -86,12 +89,18 @@ internal static class SportsChannelLinks
     /// Computes whether <paramref name="channel"/> is airing the game right now:
     /// <c>teamarr</c> and <c>linear</c> use their air window; <c>event</c>, <c>broadcast</c>,
     /// and <c>team</c> are on now exclusively while ESPN's game state is <c>"in"</c>
-    /// (<c>"delayed"</c> is not <c>"in"</c>).
+    /// (<c>"delayed"</c> is not <c>"in"</c>). A game channel fills the hours before its game with a
+    /// placeholder that names it, so nothing is on now while the game is still <see cref="PreGameLead"/> away.
     /// </summary>
-    public static bool IsChannelOnNow(CatalogChannel channel, string? gameState, DateTime normalizedNowUtc)
+    public static bool IsChannelOnNow(CatalogChannel channel, string? gameState, DateTime gameStartUtc, DateTime normalizedNowUtc)
     {
         if (HasRealAirWindow(channel.Source))
         {
+            if (IsBeforePreGame(gameState, gameStartUtc, normalizedNowUtc))
+            {
+                return false;
+            }
+
             if (channel.AirStartUtc == default || channel.AirEndUtc == default)
             {
                 return false;
@@ -104,6 +113,11 @@ internal static class SportsChannelLinks
 
         return string.Equals(gameState, "in", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Whether ESPN lists the game as not started and it is still <see cref="PreGameLead"/> or more away.</summary>
+    public static bool IsBeforePreGame(string? gameState, DateTime gameStartUtc, DateTime normalizedNowUtc)
+        => string.Equals(gameState, "pre", StringComparison.OrdinalIgnoreCase)
+            && EnsureUtc(gameStartUtc) - normalizedNowUtc >= PreGameLead;
 
     private static DateTime EnsureUtc(DateTime value) => value.Kind switch
     {

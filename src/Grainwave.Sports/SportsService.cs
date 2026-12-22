@@ -609,7 +609,7 @@ public sealed class SportsService
         ArgumentNullException.ThrowIfNull(visibleChannelIds);
 
         var visibleChannels = ScheduleCatalog.GetVisibleChannels(game, visibleChannelIds);
-        return RankChannelList(visibleChannels, game.State, favoriteChannelIds, localChannelIds, nowUtc);
+        return RankChannelList(visibleChannels, game.State, game.StartUtc, favoriteChannelIds, localChannelIds, nowUtc);
     }
 
     /// <summary>
@@ -628,7 +628,7 @@ public sealed class SportsService
         ArgumentNullException.ThrowIfNull(visibleChannelIndexes);
 
         var visibleChannels = ScheduleCatalog.GetVisibleChannels(game, visibleChannelIndexes);
-        return RankChannelList(visibleChannels, game.State, favoriteChannelIds, localChannelIds, nowUtc);
+        return RankChannelList(visibleChannels, game.State, game.StartUtc, favoriteChannelIds, localChannelIds, nowUtc);
     }
 
     /// <summary>
@@ -776,6 +776,7 @@ public sealed class SportsService
     private static IReadOnlyList<DetailChannel> RankChannelList(
         IReadOnlyList<CatalogChannel> visibleChannels,
         string? gameState,
+        DateTime gameStartUtc,
         IReadOnlySet<string>? favoriteChannelIds,
         IReadOnlySet<string>? localChannelIds,
         DateTime nowUtc)
@@ -794,7 +795,13 @@ public sealed class SportsService
             var hasWindow = ch.AirStartUtc != default && ch.AirEndUtc != default;
             var airStart = hasWindow ? EnsureUtc(ch.AirStartUtc) : (DateTime?)null;
             var airEnd = hasWindow ? EnsureUtc(ch.AirEndUtc) : (DateTime?)null;
-            var channelOnNow = SportsChannelLinks.IsChannelOnNow(ch, gameState, normalizedNow);
+            var channelOnNow = SportsChannelLinks.IsChannelOnNow(ch, gameState, gameStartUtc, normalizedNow);
+            if (airStart <= normalizedNow && SportsChannelLinks.IsBeforePreGame(gameState, gameStartUtc, normalizedNow))
+            {
+                // The placeholder before the game is running; the viewer wants to know when the game is on.
+                airStart = EnsureUtc(gameStartUtc);
+                airEnd = airEnd > airStart ? airEnd : null;
+            }
 
             var dto = new DetailChannel(
                 0,

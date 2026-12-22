@@ -45,6 +45,25 @@ public sealed class SportsChannelLinkingTests : IDisposable
     }
 
     [Fact]
+    public void PlaceholderBeforeTheGame_IsNotOnNow_AndCarriesTheGameStart()
+    {
+        var gameStart = new DateTime(2026, 12, 23, 1, 0, 0, DateTimeKind.Utc);
+        var dayBefore = gameStart.AddHours(-19);
+        var channel = new CatalogChannel(
+            0, "ch-1", "7093", "NBA | DET/OKC", "teamarr", "DET @ OKC", dayBefore.AddHours(-2), gameStart.AddHours(4));
+        var visible = new HashSet<string>(StringComparer.Ordinal) { "ch-1" };
+        var game = MakeCatalogGame("espn:90002", "nba", gameStart, "pre", new[] { channel });
+
+        ScheduleCatalog.CountVisibleChannels(game, visible, dayBefore, out var early);
+        Assert.False(early);
+        var tile = Assert.Single(SportsService.RankVisibleChannels(game, visible, null, null, dayBefore));
+        Assert.False(tile.OnNow);
+        Assert.Equal(gameStart, tile.AirStartUtc);
+
+        ScheduleCatalog.CountVisibleChannels(game, visible, gameStart.AddMinutes(-10), out var justBefore);
+        Assert.True(justBefore);
+    }
+    [Fact]
     public void Overtime_InPastFourHourWindow_StaysOnNow_AndPreOrDelayedIsNotOnNow()
     {
         var gameStart = new DateTime(2026, 12, 21, 18, 0, 0, DateTimeKind.Utc);

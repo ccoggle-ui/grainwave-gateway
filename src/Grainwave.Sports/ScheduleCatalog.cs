@@ -1269,7 +1269,7 @@ public sealed class ScheduleCatalog : IDisposable
                     confirmedChannelCount++;
                 }
 
-                if (!onNow && SportsChannelLinks.IsChannelOnNow(ch, game.State, normalizedNow))
+                if (!onNow && SportsChannelLinks.IsChannelOnNow(ch, game.State, game.StartUtc, normalizedNow))
                 {
                     onNow = true;
                 }
@@ -1323,7 +1323,7 @@ public sealed class ScheduleCatalog : IDisposable
                     confirmedChannelCount++;
                 }
 
-                if (!onNow && SportsChannelLinks.IsChannelOnNow(ch, game.State, normalizedNow))
+                if (!onNow && SportsChannelLinks.IsChannelOnNow(ch, game.State, game.StartUtc, normalizedNow))
                 {
                     onNow = true;
                 }
