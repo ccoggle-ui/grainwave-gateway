@@ -91,12 +91,19 @@ internal static class SportsChannelLinks
     /// and <c>team</c> are on now exclusively while ESPN's game state is <c>"in"</c>
     /// (<c>"delayed"</c> is not <c>"in"</c>). A game channel fills the hours before its game with a
     /// placeholder that names it, so nothing is on now while the game is still <see cref="PreGameLead"/> away.
+    /// It shows one again after the final whistle; a network's own window can be a replay, so that one still counts.
     /// </summary>
     public static bool IsChannelOnNow(CatalogChannel channel, string? gameState, DateTime gameStartUtc, DateTime normalizedNowUtc)
     {
         if (HasRealAirWindow(channel.Source))
         {
             if (IsBeforePreGame(gameState, gameStartUtc, normalizedNowUtc))
+            {
+                return false;
+            }
+
+            if (string.Equals(channel.Source, TeamarrSource, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(gameState, "post", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }

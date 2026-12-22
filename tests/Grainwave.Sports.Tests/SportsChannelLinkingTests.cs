@@ -64,6 +64,23 @@ public sealed class SportsChannelLinkingTests : IDisposable
         Assert.True(justBefore);
     }
     [Fact]
+    public void AfterTheFinal_GameChannelIsNotOnNow_ButANetworkReplayIs()
+    {
+        var gameStart = new DateTime(2026, 12, 22, 3, 0, 0, DateTimeKind.Utc);
+        var afterFinal = gameStart.AddHours(3.5);
+        var visible = new HashSet<string>(StringComparer.Ordinal) { "ch-1" };
+        CatalogGame Final(string source) => MakeCatalogGame("espn:90003", "nba", gameStart, "post", new[]
+        {
+            new CatalogChannel(0, "ch-1", "7001", "NBA | IND/LAL", source, "IND @ LAL", gameStart, gameStart.AddHours(6)),
+        });
+
+        ScheduleCatalog.CountVisibleChannels(Final("teamarr"), visible, afterFinal, out var gameChannel);
+        Assert.False(gameChannel);
+        ScheduleCatalog.CountVisibleChannels(Final("linear"), visible, afterFinal, out var network);
+        Assert.True(network);
+    }
+
+    [Fact]
     public void Overtime_InPastFourHourWindow_StaysOnNow_AndPreOrDelayedIsNotOnNow()
     {
         var gameStart = new DateTime(2026, 12, 21, 18, 0, 0, DateTimeKind.Utc);
