@@ -57,20 +57,47 @@ public static class GatewaySportsServiceCollectionExtensions
         services.TryAddSingleton<ITeamarrEventChannelSource>(provider =>
             provider.GetRequiredService<TeamarrEventChannelSource>());
 
+        services.TryAddSingleton<SportsChannelClassificationCache>();
+        services.TryAddSingleton<GatewaySportsChannelLinkSource>();
+        services.TryAddSingleton<ISportsChannelLinkSource>(provider =>
+            provider.GetRequiredService<GatewaySportsChannelLinkSource>());
+
         services.TryAddSingleton(provider => new GameIndex(
             provider.GetRequiredService<LeagueScheduleService>(),
             provider.GetRequiredService<IGameGuideSource>(),
             provider.GetService<ITeamarrEventChannelSource>(),
             provider.GetRequiredService<ILogger<GameIndex>>(),
             provider.GetService<TimeProvider>(),
-            () => provider.GetRequiredService<SportsOptions>()));
+            () => provider.GetRequiredService<SportsOptions>(),
+            provider.GetRequiredService<ISportsChannelLinkSource>()));
         services.TryAddSingleton<IGameChannelSource>(provider => provider.GetRequiredService<GameIndex>());
 
-        services.AddHostedService(provider => new GameIndexHostedService(
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<SportsTeamCatalogService>(provider => new SportsTeamCatalogService(
+            provider.GetRequiredService<Storage.ISportsTeamStore>(),
+            provider.GetRequiredService<LeagueScheduleService>(),
+            provider.GetService<SportsFixtureMode>() ?? SportsFixtureMode.Disabled,
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<SportsTeamCatalogService>>()));
+        services.TryAddSingleton<ISportsTeamCatalogProvider>(provider =>
+            provider.GetRequiredService<SportsTeamCatalogService>());
+        services.AddHostedService<SportsTeamCatalogHostedService>();
+
+        services.TryAddSingleton(provider => new GameIndexHostedService(
             provider.GetRequiredService<GameIndex>(),
             provider.GetRequiredService<ILogger<GameIndexHostedService>>(),
             provider.GetService<TeamarrEventChannelSource>(),
-            provider.GetService<IGuideIndex>()));
+            provider.GetService<IGuideIndex>(),
+            provider.GetService<IChannelCatalog>(),
+            provider.GetService<ISportsTeamCatalogProvider>(),
+            provider.GetService<TimeProvider>()));
+        services.AddHostedService(provider => provider.GetRequiredService<GameIndexHostedService>());
+        services.TryAddSingleton<ISportsRebuildTrigger>(provider =>
+            provider.GetRequiredService<GameIndexHostedService>());
+        services.TryAddSingleton<SportsChannelOverrideStore>();
+        services.TryAddSingleton<ISportsChannelOverrideStore>(provider =>
+            provider.GetRequiredService<SportsChannelOverrideStore>());
+        services.AddHostedService<SportsChannelOverrideLoaderHostedService>();
 
         return services;
     }

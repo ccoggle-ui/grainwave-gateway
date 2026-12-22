@@ -28,7 +28,10 @@ public sealed record CatalogTeam(
     string? Logo = null,
     string? Record = null,
     string? Score = null,
-    bool? Winner = null);
+    bool? Winner = null,
+    string? Color = null,
+    string? AltColor = null,
+    string? LogoLarge = null);
 
 /// <summary>
 /// A channel carrying a catalog game, retaining its independent programme airing window.
@@ -42,7 +45,10 @@ public sealed record CatalogChannel(
     string Title,
     DateTime AirStartUtc,
     DateTime AirEndUtc,
-    string? LogoUrl = null);
+    string? LogoUrl = null,
+    bool Confirmed = true,
+    string? Label = null,
+    string? TeamId = null);
 
 /// <summary>
 /// One game or non-team event in the v2 <see cref="ScheduleCatalogSnapshot"/>.
@@ -534,8 +540,8 @@ public sealed class ScheduleCatalog : IDisposable
     /// <summary>Maximum allowed channel-matching horizon in hours.</summary>
     public const int MaxChannelMatchHorizonHours = 168;
 
-    /// <summary>Default channel-matching horizon in hours.</summary>
-    public const int DefaultChannelMatchHorizonHours = 72;
+    /// <summary>Default channel-matching horizon in hours, tied to <see cref="GameIndex.WindowAhead"/>.</summary>
+    public const int DefaultChannelMatchHorizonHours = GameIndex.WindowAheadHours;
 
     private const int MaxLiveOverlayEntries = 500;
     private static readonly TimeSpan WindowBack = TimeSpan.FromHours(6);
@@ -543,7 +549,6 @@ public sealed class ScheduleCatalog : IDisposable
     private static readonly TimeZoneInfo EasternTimeZone = ResolveEasternTimeZone();
 
     private static readonly Regex TeamarrSidesSeparatorRegex = new(@"\s+(?:vs\.?|v|versus|@|at)\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex SidesSeparatorRegex = new(@"\s+(?:vs\.?|v|versus|contre|x|@|at|[-\u2013\u2014/\u00d7])\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly LeagueScheduleService _leagueSchedules;
     private readonly IGameChannelSource? _channelSource;
@@ -1226,11 +1231,24 @@ public sealed class ScheduleCatalog : IDisposable
         IReadOnlySet<string> visibleChannelIds,
         DateTime nowUtc,
         out bool onNow)
+        => CountVisibleChannels(game, visibleChannelIds, nowUtc, out onNow, out _);
+
+    /// <summary>
+    /// Counts the channels carrying <paramref name="game"/> present in <paramref name="visibleChannelIds"/>,
+    /// counts confirmed channels among them, and determines whether any visible channel is airing it at <paramref name="nowUtc"/>.
+    /// </summary>
+    public static int CountVisibleChannels(
+        CatalogGame game,
+        IReadOnlySet<string> visibleChannelIds,
+        DateTime nowUtc,
+        out bool onNow,
+        out int confirmedChannelCount)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(visibleChannelIds);
 
         onNow = false;
+        confirmedChannelCount = 0;
         if (game.Channels.Count == 0 || visibleChannelIds.Count == 0)
         {
             return 0;
@@ -1243,7 +1261,12 @@ public sealed class ScheduleCatalog : IDisposable
             if (visibleChannelIds.Contains(ch.Id))
             {
                 count++;
-                if (!onNow && ch.AirStartUtc <= normalizedNow && normalizedNow < ch.AirEndUtc)
+                if (ch.Confirmed)
+                {
+                    confirmedChannelCount++;
+                }
+
+                if (!onNow && SportsChannelLinks.IsChannelOnNow(ch, game.State, normalizedNow))
                 {
                     onNow = true;
                 }
@@ -1262,11 +1285,24 @@ public sealed class ScheduleCatalog : IDisposable
         IReadOnlyDictionary<string, int> visibleChannelIndexes,
         DateTime nowUtc,
         out bool onNow)
+        => CountVisibleChannels(game, visibleChannelIndexes, nowUtc, out onNow, out _);
+
+    /// <summary>
+    /// Counts the channels carrying <paramref name="game"/> present in <paramref name="visibleChannelIndexes"/>,
+    /// counts confirmed channels among them, and determines whether any visible channel is airing it at <paramref name="nowUtc"/>.
+    /// </summary>
+    public static int CountVisibleChannels(
+        CatalogGame game,
+        IReadOnlyDictionary<string, int> visibleChannelIndexes,
+        DateTime nowUtc,
+        out bool onNow,
+        out int confirmedChannelCount)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(visibleChannelIndexes);
 
         onNow = false;
+        confirmedChannelCount = 0;
         if (game.Channels.Count == 0 || visibleChannelIndexes.Count == 0)
         {
             return 0;
@@ -1279,7 +1315,12 @@ public sealed class ScheduleCatalog : IDisposable
             if (visibleChannelIndexes.ContainsKey(ch.Id))
             {
                 count++;
-                if (!onNow && ch.AirStartUtc <= normalizedNow && normalizedNow < ch.AirEndUtc)
+                if (ch.Confirmed)
+                {
+                    confirmedChannelCount++;
+                }
+
+                if (!onNow && SportsChannelLinks.IsChannelOnNow(ch, game.State, normalizedNow))
                 {
                     onNow = true;
                 }
@@ -1776,7 +1817,10 @@ public sealed class ScheduleCatalog : IDisposable
             live.Logo ?? existing?.Logo,
             live.Record ?? existing?.Record,
             live.Score,
-            live.Winner);
+            live.Winner,
+            live.Color ?? existing?.Color,
+            live.AltColor ?? existing?.AltColor,
+            live.LogoLarge ?? existing?.LogoLarge);
 
     private static ScheduledTeam MergeScheduledTeam(ScheduledTeam? baseTeam, ScheduledTeam live)
         => new(
@@ -1786,7 +1830,10 @@ public sealed class ScheduleCatalog : IDisposable
             live.Logo ?? baseTeam?.Logo,
             live.Record ?? baseTeam?.Record,
             live.Score,
-            live.Winner);
+            live.Winner,
+            live.Color ?? baseTeam?.Color,
+            live.AltColor ?? baseTeam?.AltColor,
+            live.LogoLarge ?? baseTeam?.LogoLarge);
 
     private static ScheduledGame MergeScheduledWithLive(ScheduledGame baseGame, ScheduledGame live)
         => baseGame with
@@ -1809,7 +1856,10 @@ public sealed class ScheduleCatalog : IDisposable
             team.Logo,
             team.Record,
             team.Score,
-            team.Winner);
+            team.Winner,
+            team.Color,
+            team.AltColor,
+            team.LogoLarge);
 
     private static DateTime NormalizeUtc(DateTime dt) => dt.Kind switch
     {
@@ -1906,28 +1956,6 @@ public sealed class ScheduleCatalog : IDisposable
         }
 
         return parts[0].Length is >= 2 and <= 40 && parts[1].Length is >= 2 and <= 40 ? parts : null;
-    }
-
-    private static string[]? SplitSides(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        var s = text.Trim();
-        var cut = s.LastIndexOfAny(new[] { ':', '|' });
-        if (cut > 0 && cut < s.Length - 1)
-        {
-            var head = s[..cut].Trim();
-            if (SportMatching.CompetitionOf(head) is not null || SportDetector.IsSportProgramme(head))
-            {
-                s = s[(cut + 1)..].Trim();
-            }
-        }
-
-        var parts = SidesSeparatorRegex.Split(s).Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
-        return parts.Length == 2 ? parts : null;
     }
 
     private static decimal ParseChannelNumber(string? number)
@@ -2051,7 +2079,10 @@ public sealed class ScheduleCatalog : IDisposable
                     ch.Title,
                     airStart,
                     airEnd,
-                    ch.LogoUrl));
+                    ch.LogoUrl,
+                    ch.Confirmed,
+                    ch.Label,
+                    ch.TeamId));
             }
 
             if (activeChannels.Count == 0)
@@ -2060,7 +2091,15 @@ public sealed class ScheduleCatalog : IDisposable
             }
 
             var startUtc = channelGame.StartUtc.UtcDateTime;
-            var endUtc = channelGame.EndUtc?.UtcDateTime ?? activeChannels.Max(c => c.AirEndUtc);
+            DateTime? endUtc = null;
+            foreach (var ch in activeChannels)
+            {
+                if (SportsChannelLinks.HasRealAirWindow(ch.Source)
+                    && (!endUtc.HasValue || ch.AirEndUtc > endUtc.Value))
+                {
+                    endUtc = ch.AirEndUtc;
+                }
+            }
 
             var leagueId = ResolveLeagueId(channelGame);
             var sport = !string.IsNullOrWhiteSpace(channelGame.Sport)
@@ -2242,21 +2281,31 @@ public sealed class ScheduleCatalog : IDisposable
                             b.Channels.FirstOrDefault()?.Id);
 
                 var orderedChannels = b.Channels
-                    .OrderBy(c => string.Equals(c.Source, "teamarr", StringComparison.Ordinal) ? 0 : 1)
+                    .OrderBy(c => SportsChannelLinks.GetSourceRank(c.Source, c.Confirmed))
                     .ThenBy(c => ParseChannelNumber(c.Num))
                     .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(c => c.Id, StringComparer.Ordinal)
                     .ToList();
 
-                DateTime? endUtc = orderedChannels.Count > 0
-                    ? orderedChannels.Max(c => c.AirEndUtc)
-                    : b.EndUtc;
+                // Derive game end time and espnChannelMap from real-window sources (teamarr / linear) only.
+                DateTime? endUtc = null;
+                foreach (var ch in orderedChannels)
+                {
+                    if (SportsChannelLinks.HasRealAirWindow(ch.Source)
+                        && (!endUtc.HasValue || ch.AirEndUtc > endUtc.Value))
+                    {
+                        endUtc = ch.AirEndUtc;
+                    }
+                }
 
                 if (b.EventId is not null)
                 {
                     foreach (var ch in orderedChannels)
                     {
-                        espnChannelMap[(ch.Id, ch.AirStartUtc)] = id;
+                        if (SportsChannelLinks.HasRealAirWindow(ch.Source))
+                        {
+                            espnChannelMap[(ch.Id, ch.AirStartUtc)] = id;
+                        }
                     }
                 }
 
@@ -2324,7 +2373,7 @@ public sealed class ScheduleCatalog : IDisposable
 
             string[]? sides = hasTeamarr
                 ? SplitTeamarrSides(game.Title)
-                : SplitSides(game.Title);
+                : GameIndex.SplitSides(game.Title);
 
             if (sides is null)
             {
@@ -2332,7 +2381,7 @@ public sealed class ScheduleCatalog : IDisposable
                 {
                     sides = hasTeamarr
                         ? SplitTeamarrSides(ch.Title) ?? SplitTeamarrSides(ch.Name)
-                        : SplitSides(ch.Title);
+                        : GameIndex.SplitSides(ch.Title);
                     if (sides is not null)
                     {
                         break;
@@ -2428,7 +2477,8 @@ public sealed class ScheduleCatalog : IDisposable
 
             foreach (var ch in channels)
             {
-                if (ch.AirEndUtc > target.EndUtc)
+                if (SportsChannelLinks.HasRealAirWindow(ch.Source)
+                    && (!target.EndUtc.HasValue || ch.AirEndUtc > target.EndUtc.Value))
                 {
                     target.EndUtc = ch.AirEndUtc;
                 }
@@ -2646,16 +2696,26 @@ public sealed class ScheduleCatalog : IDisposable
 
             public void AddOrMergeChannel(CatalogChannel incoming)
             {
+                var incomingRank = SportsChannelLinks.GetSourceRank(incoming.Source, incoming.Confirmed);
                 for (var i = 0; i < Channels.Count; i++)
                 {
                     var existing = Channels[i];
                     if (string.Equals(existing.Id, incoming.Id, StringComparison.Ordinal))
                     {
-                        var minStart = incoming.AirStartUtc < existing.AirStartUtc ? incoming.AirStartUtc : existing.AirStartUtc;
-                        var maxEnd = incoming.AirEndUtc > existing.AirEndUtc ? incoming.AirEndUtc : existing.AirEndUtc;
-                        if (minStart != existing.AirStartUtc || maxEnd != existing.AirEndUtc)
+                        var existingRank = SportsChannelLinks.GetSourceRank(existing.Source, existing.Confirmed);
+                        if (incomingRank < existingRank)
                         {
-                            Channels[i] = existing with { AirStartUtc = minStart, AirEndUtc = maxEnd };
+                            // Higher-ranked source replaces lower-ranked one; keep winner's air window.
+                            Channels[i] = incoming;
+                        }
+                        else if (incomingRank == existingRank && SportsChannelLinks.HasRealAirWindow(existing.Source))
+                        {
+                            var minStart = incoming.AirStartUtc < existing.AirStartUtc ? incoming.AirStartUtc : existing.AirStartUtc;
+                            var maxEnd = incoming.AirEndUtc > existing.AirEndUtc ? incoming.AirEndUtc : existing.AirEndUtc;
+                            if (minStart != existing.AirStartUtc || maxEnd != existing.AirEndUtc)
+                            {
+                                Channels[i] = existing with { AirStartUtc = minStart, AirEndUtc = maxEnd };
+                            }
                         }
 
                         return;

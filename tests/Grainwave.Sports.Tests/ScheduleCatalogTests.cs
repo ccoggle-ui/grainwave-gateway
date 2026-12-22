@@ -68,7 +68,8 @@ public sealed class ScheduleCatalogTests : IDisposable
         var nbaGames = LeagueScheduleService.ParseScoreboard(Leagues.Resolve(new[] { "nba" }).Single(), espn2Nba);
         Assert.NotEmpty(nbaGames);
 
-        var dayTodayGame = nbaGames[0];
+        var dayTodayGame = nbaGames[0] with { StartUtc = now.AddHours(6) };
+        var dayTwoOutGame = nbaGames[0] with { EventId = "999002", StartUtc = now.AddHours(36) };
         var dayFiveOutGame = new ScheduledGame(
             "nfl",
             "KC @ BUF",
@@ -108,6 +109,7 @@ public sealed class ScheduleCatalogTests : IDisposable
             new[]
             {
                 new EspnDayResult(Leagues.Resolve(new[] { "nba" }).Single(), string.Empty, todayEt, EspnFetchStatus.Ok, new[] { dayTodayGame }, now),
+                new EspnDayResult(Leagues.Resolve(new[] { "nba" }).Single(), string.Empty, todayEt.AddDays(1), EspnFetchStatus.Ok, new[] { dayTwoOutGame }, now),
                 new EspnDayResult(Leagues.Resolve(new[] { "nfl" }).Single(), string.Empty, todayEt.AddDays(5), EspnFetchStatus.Ok, new[] { dayFiveOutGame }, now),
             },
             PriorityTimedOut: false,
@@ -119,8 +121,9 @@ public sealed class ScheduleCatalogTests : IDisposable
             now,
             guideGeneration: 1,
             sourceToken: "tok1",
-            scheduleDays: 7,
-            channelMatchHorizonHours: 72);
+            scheduleDays: 7);
+
+        Assert.Equal(GameIndex.WindowAheadHours, snapshot.ChannelMatchHorizonHours);
 
         var espnOnlyToday = Assert.Single(snapshot.Games, g => g.Id == "espn:" + dayTodayGame.EventId);
         Assert.Empty(espnOnlyToday.Channels);
@@ -128,6 +131,10 @@ public sealed class ScheduleCatalogTests : IDisposable
         Assert.Equal("basketball", espnOnlyToday.Sport);
         Assert.Equal("matchup", espnOnlyToday.Kind);
         Assert.Equal("none", catalog.GetAvailability(espnOnlyToday, 0, now));
+
+        var twoDaysOut = Assert.Single(snapshot.Games, g => g.Id == "espn:999002");
+        Assert.Empty(twoDaysOut.Channels);
+        Assert.Equal("pending", catalog.GetAvailability(twoDaysOut, 0, now));
 
         var fiveDaysOut = Assert.Single(snapshot.Games, g => g.Id == "espn:999005");
         Assert.Empty(fiveDaysOut.Channels);
@@ -406,7 +413,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         using var leagueService = CreateLeagueService(clock, handler, () => options);
         using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock, () => options, source);
 
-        var buildTask = catalog.BuildAsync(now, scheduleDays: 1, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        var buildTask = catalog.BuildAsync(now, scheduleDays: 1, cancellationToken: CancellationToken.None);
         Assert.True(allRequestsStarted.Wait(TimeSpan.FromSeconds(5)));
 
         // Advance fake clock by the 15 s priority budget deadline.
@@ -674,7 +681,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         using var leagueService = CreateLeagueService(clock, _ => new HttpResponseMessage(HttpStatusCode.InternalServerError), () => options);
         using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock, () => options, source);
 
-        await catalog.BuildAsync(now, scheduleDays: 2, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        await catalog.BuildAsync(now, scheduleDays: 2, cancellationToken: CancellationToken.None);
 
         Assert.NotNull(catalog.Current);
         Assert.Equal("degraded", catalog.Current!.EnrichmentStatus);
@@ -960,7 +967,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         using var leagueService = CreateLeagueService(clock, handler, () => options);
         using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock, () => options, source);
 
-        await catalog.BuildAsync(now, scheduleDays: 1, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        await catalog.BuildAsync(now, scheduleDays: 1, cancellationToken: CancellationToken.None);
 
         // v2 ScheduleCatalog remains filtered to configured dates (yesterday 11/28 .. today 11/29 when ScheduleDays=1).
         Assert.NotNull(catalog.Current);
@@ -1050,7 +1057,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         using var leagueService = CreateLeagueService(clock, handler, () => options);
         using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock, () => options, source);
 
-        await catalog.BuildAsync(clock.GetUtcNow().UtcDateTime, scheduleDays: 2, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        await catalog.BuildAsync(clock.GetUtcNow().UtcDateTime, scheduleDays: 2, cancellationToken: CancellationToken.None);
         Assert.Equal(1, source.CallCount);
 
         // 1. Apply live update at t0 + 5m (partial live payload without Broadcasts/Venue/Odds).
@@ -1134,7 +1141,7 @@ public sealed class ScheduleCatalogTests : IDisposable
         Assert.NotNull(catalog.Resolve("espn:500003"));
 
         // 5. Full rebuild hitting cached t0 ESPN scoreboard preserves live overlay (tLive > t0).
-        await catalog.BuildAsync(clock.GetUtcNow().UtcDateTime, scheduleDays: 2, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        await catalog.BuildAsync(clock.GetUtcNow().UtcDateTime, scheduleDays: 2, cancellationToken: CancellationToken.None);
         var afterFullRebuild = catalog.Resolve("espn:500001")!;
         Assert.Equal("in", afterFullRebuild.State);
         Assert.Equal("Q3 4:12", afterFullRebuild.Detail);
@@ -1174,6 +1181,127 @@ public sealed class ScheduleCatalogTests : IDisposable
         // Case B: ScheduleDays = 1 (no backfill) integrated BuildAsync where the final (54th) request
         // is tomorrow ET (> MaxEtDate so ApplyDaysRefreshed skips it) and OnHealthChanged recovers catalog precisely once.
         await AssertIntegratedScheduleDays1FinalTomorrowRecoveryAsync();
+    }
+
+    [Fact]
+    public void TeamColorsAndLargeLogo_ParseNormalizeMergeAndSerialize()
+    {
+        var json = """
+        {
+          "events": [
+            {
+              "id": "color-test",
+              "date": "2026-11-29T20:00Z",
+              "shortName": "ARI @ BUF",
+              "competitions": [
+                {
+                  "competitors": [
+                    {
+                      "homeAway": "away",
+                      "team": {
+                        "id": "22",
+                        "displayName": "Arizona Cardinals",
+                        "abbreviation": "ARI",
+                        "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/ari.png",
+                        "color": "A40227",
+                        "alternateColor": "FFFFFF"
+                      }
+                    },
+                    {
+                      "homeAway": "home",
+                      "team": {
+                        "id": "2",
+                        "displayName": "Buffalo Bills",
+                        "abbreviation": "BUF",
+                        "color": "#00338d",
+                        "alternateColor": "12345"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+        """;
+
+        var nfl = Leagues.All.Single(l => l.Id == "nfl");
+        var parsed = Assert.Single(LeagueScheduleService.ParseScoreboard(nfl, Encoding.UTF8.GetBytes(json)));
+
+        Assert.Equal("#a40227", parsed.Away?.Color);
+        Assert.Equal("#ffffff", parsed.Away?.AltColor);
+        Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=64&h=64", parsed.Away?.Logo);
+        Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=160&h=160", parsed.Away?.LogoLarge);
+
+        Assert.Null(parsed.Home?.Color);
+        Assert.Null(parsed.Home?.AltColor);
+        Assert.Null(parsed.Home?.Logo);
+        Assert.Null(parsed.Home?.LogoLarge);
+
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 29, 18, 0, 0, TimeSpan.Zero));
+        var now = clock.GetUtcNow().UtcDateTime;
+        using var leagueService = CreateLeagueService(clock, _ => JsonResponse("""{"events":[]}"""));
+        using var catalog = new ScheduleCatalog(leagueService, NullLogger<ScheduleCatalog>.Instance, _tempDir, clock);
+
+        var window = new EspnWindowResult(
+            new[] { new EspnDayResult(nfl, string.Empty, new DateOnly(2026, 11, 29), EspnFetchStatus.Ok, new[] { parsed }, now) },
+            false,
+            leagueService.GetHealth());
+        catalog.PublishBuild(Array.Empty<ChannelGame>(), window, now);
+
+        var liveUpdate = parsed with
+        {
+            State = "in",
+            Detail = "Q1 10:00",
+            Away = parsed.Away! with { Score = "7", Color = null, AltColor = null, LogoLarge = null },
+            Home = parsed.Home! with { Score = "3", Color = "#00338d", AltColor = null, LogoLarge = null },
+        };
+        Assert.True(catalog.ApplyLiveScores(new[] { liveUpdate }, now.AddMinutes(5)));
+
+        var merged = catalog.Resolve("espn:color-test")!;
+        Assert.Equal("#a40227", merged.Away?.Color);
+        Assert.Equal("#ffffff", merged.Away?.AltColor);
+        Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=160&h=160", merged.Away?.LogoLarge);
+        Assert.Equal("#00338d", merged.Home?.Color);
+        Assert.Null(merged.Home?.AltColor);
+        Assert.Null(merged.Home?.LogoLarge);
+
+        var sportsService = new SportsService(() => now);
+        Assert.True(SportsService.TryResolveScheduleWindow(
+            from: "2026-11-29",
+            days: 1,
+            tz: SportsService.DefaultTimeZoneId,
+            nowUtc: now,
+            out var rangeStart,
+            out var rangeEnd,
+            out var resolvedTimeZone,
+            out var resolvedTz,
+            out var error));
+        Assert.Null(error);
+
+        var payload = sportsService.PrepareSchedule(
+            channelToken: "0",
+            visibilityHash: "0",
+            visibleChannelIds: new HashSet<string>(StringComparer.Ordinal),
+            catalogSnapshot: catalog.Current!,
+            follows: Array.Empty<FollowedTeamDto>(),
+            rangeStart: rangeStart,
+            rangeEnd: rangeEnd,
+            days: 1,
+            timeZone: resolvedTimeZone,
+            resolvedTz: resolvedTz).BuildPayload();
+
+        using var doc = JsonDocument.Parse(payload.Utf8Bytes);
+        var gameJson = doc.RootElement.GetProperty("games")[0];
+        var awayJson = gameJson.GetProperty("away");
+        Assert.Equal("#a40227", awayJson.GetProperty("color").GetString());
+        Assert.Equal("#ffffff", awayJson.GetProperty("altColor").GetString());
+        Assert.Equal("https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500/ari.png&w=160&h=160", awayJson.GetProperty("logoLarge").GetString());
+
+        var homeJson = gameJson.GetProperty("home");
+        Assert.Equal("#00338d", homeJson.GetProperty("color").GetString());
+        Assert.False(homeJson.TryGetProperty("altColor", out _));
+        Assert.False(homeJson.TryGetProperty("logoLarge", out _));
     }
 
     [Fact]
@@ -1385,7 +1513,7 @@ public sealed class ScheduleCatalogTests : IDisposable
             }
         };
 
-        var buildTask = catalog.BuildAsync(now, scheduleDays: 1, channelMatchHorizonHours: 72, cancellationToken: CancellationToken.None);
+        var buildTask = catalog.BuildAsync(now, scheduleDays: 1, cancellationToken: CancellationToken.None);
 
         // Advance 1s per token-bucket refill and await each request's 6s timeout disposal (post-body-read)
         // so FakeTimeProvider never skips past an active request's 6s transport timeout.

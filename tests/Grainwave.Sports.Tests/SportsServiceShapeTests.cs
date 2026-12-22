@@ -68,7 +68,7 @@ public sealed class SportsServiceShapeTests
         var result = preparedAsync.BuildPayload();
         Assert.Equal(2, result.Response.Version);
         Assert.Equal(preparedSync.Token, result.Response.Token);
-        Assert.Equal(4, result.Response.Games.Count);
+        Assert.Equal(3, result.Response.Games.Count);
 
         // Verify gzip payload round-trips to the exact UTF-8 bytes.
         Assert.Equal(result.Utf8Bytes, DecompressGzip(result.GzipBytes));
@@ -79,6 +79,81 @@ public sealed class SportsServiceShapeTests
         var goldenJson = NormalizeLineEndings(File.ReadAllText(goldenPath, Encoding.UTF8)).TrimEnd('\n');
 
         AssertMatchesGolden(goldenJson, actualPrettyJson);
+    }
+
+    [Fact]
+    public void Schedule_ListsATitleOnlyGame_OnlyToCallersWhoSeeOneOfItsChannels()
+    {
+        var (catalog, visibleChannelIds, follows, timeZone) = CreateFakeScheduleFixture();
+        var service = new SportsService(() => FixedNowUtc);
+        Assert.DoesNotContain("ch-hidden-999", visibleChannelIds);
+
+        bool Lists(IReadOnlySet<string> visible) => service.PrepareSchedule(
+            channelToken: "ch-tok-001",
+            visibilityHash: "0",
+            visibleChannelIds: visible,
+            catalogSnapshot: catalog,
+            follows: follows,
+            rangeStart: new DateOnly(2026, 11, 29),
+            rangeEnd: new DateOnly(2026, 12, 6),
+            days: 8,
+            timeZone: timeZone,
+            resolvedTz: SportsService.DefaultTimeZoneId).BuildPayload().Response.Games.Any(g => g.Id == "t:abcdef012345");
+
+        Assert.False(Lists(visibleChannelIds));
+        Assert.True(Lists(new HashSet<string>(StringComparer.Ordinal) { "ch-hidden-999" }));
+    }
+
+    [Fact]
+    public void TeamSchedule_ListsOnlyTheTeamsGames_AndHidesItsTitleOnlyGamesWithoutAChannel()
+    {
+        var (catalog, visibleChannelIds, follows, timeZone) = CreateFakeScheduleFixture();
+        var service = new SportsService(() => FixedNowUtc);
+        var chiefsGame = catalog.Games.Single(g => g.Id == "espn:401772891");
+        var withTitleOnlyGame = new ScheduleCatalogSnapshot(
+            catalog.Generation,
+            catalog.BuiltUtc,
+            catalog.GuideGeneration,
+            catalog.SourceToken,
+            catalog.MinEtDate,
+            catalog.MaxEtDate,
+            catalog.ChannelMatchHorizonHours,
+            catalog.EnrichmentStatus,
+            catalog.EspnAsOfUtc,
+            catalog.EspnAsOfByLeagueDay,
+            [
+                .. catalog.Games,
+                chiefsGame with
+                {
+                    Id = "t:0123456789ab",
+                    Aliases = [],
+                    Away = null,
+                    Home = new CatalogTeam(null, "Buffalo Bills", "BUF"),
+                    StartUtc = new DateTime(2026, 11, 30, 18, 0, 0, DateTimeKind.Utc),
+                    EndUtc = null,
+                    Channels = chiefsGame.Channels.Where(c => c.Id == "ch-hidden-999").ToList(),
+                },
+            ]);
+
+        // The NBA team with the same ESPN id is not the Bills.
+        var bills = new SportsTeam("nfl", "2", "Buffalo Bills", "Bills", "BUF", "Buffalo", "Bills", null, null, null);
+        string[] Ids(IReadOnlySet<string> visible) => service.PrepareTeamSchedule(
+            bills,
+            channelToken: "ch-tok-001",
+            visibilityHash: "0",
+            visibleChannelIds: visible,
+            catalogSnapshot: withTitleOnlyGame,
+            follows: follows,
+            rangeStart: new DateOnly(2026, 11, 28),
+            rangeEnd: new DateOnly(2026, 12, 5),
+            days: SportsService.MaxScheduleDays,
+            timeZone: timeZone,
+            resolvedTz: SportsService.DefaultTimeZoneId).BuildPayload().Response.Games.Select(g => g.Id).ToArray();
+
+        Assert.Equal(["espn:401772891"], Ids(visibleChannelIds));
+        Assert.Equal(
+            ["espn:401772891", "t:0123456789ab"],
+            Ids(new HashSet<string>(StringComparer.Ordinal) { "ch-hidden-999" }));
     }
 
     [Fact]
@@ -141,19 +216,21 @@ public sealed class SportsServiceShapeTests
         var result = prepared.BuildPayload();
         Assert.Equal(result.Utf8Bytes, DecompressGzip(result.GzipBytes));
 
-        // Expected tier order: teamarr (0) -> favorite (1) -> national linear (2) -> local linear (3)
+        // Expected tier order: teamarr (0) -> favorite linear (1) -> national linear (2) -> local linear (3)
+        // idx is the final 0-based rank (0..3).
         Assert.Collection(
             result.Response.Channels,
-            c => { Assert.Equal("ch-teamarr-nfl-1", c.Id); Assert.Equal(40, c.Idx); Assert.True(c.OnNow); },
-            c => { Assert.Equal("ch-fav-cbs", c.Id); Assert.Equal(30, c.Idx); },
-            c => { Assert.Equal("ch-espn-488", c.Id); Assert.Equal(20, c.Idx); },
-            c => { Assert.Equal("ch-local-2", c.Id); Assert.Equal(10, c.Idx); });
+            c => { Assert.Equal("ch-teamarr-nfl-1", c.Id); Assert.Equal(0, c.Idx); Assert.True(c.OnNow); Assert.True(c.Confirmed); },
+            c => { Assert.Equal("ch-fav-cbs", c.Id); Assert.Equal(1, c.Idx); Assert.True(c.Confirmed); },
+            c => { Assert.Equal("ch-espn-488", c.Id); Assert.Equal(2, c.Idx); Assert.True(c.Confirmed); },
+            c => { Assert.Equal("ch-local-2", c.Id); Assert.Equal(3, c.Idx); Assert.True(c.Confirmed); });
 
         using var doc = JsonDocument.Parse(result.Utf8Bytes);
         var root = doc.RootElement;
         Assert.True(root.TryGetProperty("game", out var gameEl));
         Assert.True(gameEl.GetProperty("followed").GetBoolean());
         Assert.Equal(4, gameEl.GetProperty("channelCount").GetInt32());
+        Assert.Equal(4, gameEl.GetProperty("confirmedChannelCount").GetInt32());
         Assert.True(root.TryGetProperty("channels", out var channelsEl));
         Assert.Equal(4, channelsEl.GetArrayLength());
         Assert.Equal("ch-teamarr-nfl-1", channelsEl[0].GetProperty("id").GetString());
@@ -400,7 +477,7 @@ public sealed class SportsServiceShapeTests
             sourceToken: "ch-tok-001",
             minEtDate: new DateOnly(2026, 11, 28),
             maxEtDate: new DateOnly(2026, 12, 5),
-            channelMatchHorizonHours: 72,
+            channelMatchHorizonHours: ScheduleCatalog.DefaultChannelMatchHorizonHours,
             enrichmentStatus: "on",
             espnAsOfUtc: new DateTime(2026, 11, 29, 17, 58, 0, DateTimeKind.Utc),
             espnAsOfByLeagueDay: asOfByLeagueDay,

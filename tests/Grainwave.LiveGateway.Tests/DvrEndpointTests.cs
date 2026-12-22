@@ -1497,6 +1497,7 @@ public sealed partial class DvrEndpointTests : IDisposable
 
     private sealed class FakeChannelCatalog : IChannelCatalog
     {
+        public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged { add { } remove { } }
         private readonly ConcurrentDictionary<string, ChannelCatalogSnapshot> _snapshots = new(StringComparer.Ordinal);
         public void SetSnapshot(ChannelCatalogSnapshot snapshot) => _snapshots[snapshot.BackendId] = snapshot;
         public ChannelCatalogSnapshot? GetSnapshot(string backendId) => _snapshots.TryGetValue(backendId, out var s) ? s : null;

@@ -8,7 +8,9 @@ namespace Grainwave.LiveGateway.Catalog;
 public sealed record CatalogGroup(
     int Id,
     string Name,
-    int Order);
+    int Order,
+    int ChannelCount = 0,
+    bool SportsOnly = false);
 
 public sealed record CatalogChannel(
     int Id,
@@ -74,6 +76,18 @@ public sealed record CatalogRefreshResult(
     ChannelCatalogSnapshot? Snapshot,
     string? ErrorMessage);
 
+public sealed class ChannelCatalogSnapshotChangedEventArgs(
+    string backendId,
+    string eTag,
+    DateTimeOffset refreshedAtUtc) : EventArgs
+{
+    public string BackendId { get; } = backendId;
+
+    public string ETag { get; } = eTag;
+
+    public DateTimeOffset RefreshedAtUtc { get; } = refreshedAtUtc;
+}
+
 public sealed record ChannelsResponse(
     string Etag,
     IReadOnlyList<ChannelGroupDto> Groups,
@@ -84,7 +98,9 @@ public sealed record ChannelsResponse(
 public sealed record ChannelGroupDto(
     int Id,
     string Name,
-    int Order);
+    int Order,
+    int ChannelCount,
+    bool SportsOnly = false);
 
 public sealed record ChannelDto(
     int Id,

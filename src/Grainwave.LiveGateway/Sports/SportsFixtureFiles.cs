@@ -62,6 +62,12 @@ internal static class SportsFixtureFiles
     /// <summary>The prefix of a captured ESPN scoreboard file, followed by the league id and date.</summary>
     public const string EspnFilePrefix = "espn-";
 
+    /// <summary>The prefix of a captured ESPN teams file, followed by the league id.</summary>
+    public const string EspnTeamsFilePrefix = "espn-teams-";
+
+    /// <summary>The optional subdirectory containing captured ESPN team files.</summary>
+    public const string TeamsDirectoryName = "teams";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -144,6 +150,28 @@ internal static class SportsFixtureFiles
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Reads the captured ESPN teams payload for a league, checking
+    /// <c>espn-teams-&lt;league&gt;.json</c>, <c>teams/&lt;league&gt;.json</c>, and
+    /// <c>&lt;league&gt;.json</c> under <paramref name="directory"/>.
+    /// </summary>
+    public static byte[]? TryReadTeamsBytes(string directory, string leagueId)
+    {
+        var prefixed = TryReadBytes(directory, string.Concat(EspnTeamsFilePrefix, leagueId, ".json"));
+        if (prefixed is not null)
+        {
+            return prefixed;
+        }
+
+        var nested = Path.Combine(directory, TeamsDirectoryName, string.Concat(leagueId, ".json"));
+        if (File.Exists(nested))
+        {
+            return File.ReadAllBytes(nested);
+        }
+
+        return TryReadBytes(directory, string.Concat(leagueId, ".json"));
     }
 
     /// <summary>

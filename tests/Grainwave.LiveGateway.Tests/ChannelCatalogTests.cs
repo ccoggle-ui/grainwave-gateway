@@ -180,9 +180,11 @@ public sealed partial class ChannelCatalogTests : IDisposable
         Assert.Equal(12, groups[0].GetProperty("id").GetInt32());
         Assert.Equal("Sports", groups[0].GetProperty("name").GetString());
         Assert.Equal(0, groups[0].GetProperty("order").GetInt32());
+        Assert.Equal(1, groups[0].GetProperty("channelCount").GetInt32());
         Assert.Equal(15, groups[1].GetProperty("id").GetInt32());
         Assert.Equal("News", groups[1].GetProperty("name").GetString());
         Assert.Equal(1, groups[1].GetProperty("order").GetInt32());
+        Assert.Equal(1, groups[1].GetProperty("channelCount").GetInt32());
 
         var channels = root.GetProperty("channels").EnumerateArray().ToList();
         Assert.Equal(2, channels.Count);
@@ -210,6 +212,64 @@ public sealed partial class ChannelCatalogTests : IDisposable
         Assert.Contains(
             dispatcharr.Requests,
             r => r.PathAndQuery == "/api/channels/channels/?channel_profile_id=1");
+    }
+
+    [Fact]
+    public async Task ChannelsEndpoint_OmitsEmptyGroups_AndCountsFilteredChannelsPerGroup()
+    {
+        var backendsFile = WriteBackendsFile(new DispatcharrBackendConfig(
+            "main",
+            "Primary Dispatcharr",
+            "http://127.0.0.1:19191",
+            _mainKeyFile,
+            ChannelProfileId: 1));
+
+        var dispatcharr = new FakeDispatcharrHttp();
+        dispatcharr.SetBackendResponse(
+            "main",
+            """
+            [
+              {"id":12,"name":"Sports","channel_count":99},
+              {"id":15,"name":"News","channel_count":1},
+              {"id":20,"name":"Empty","channel_count":77}
+            ]
+            """,
+            """
+            [
+              {"id":201,"uuid":"u201","channel_number":206,"name":"ESPN","channel_group_id":12,"hidden_from_output":false},
+              {"id":202,"uuid":"u202","channel_number":207,"name":"FS1","channel_group_id":12,"hidden_from_output":false},
+              {"id":203,"uuid":"u203","channel_number":10,"name":"CNN","channel_group_id":15,"hidden_from_output":false},
+              {"id":204,"uuid":"u204","channel_number":11,"name":"Hidden News","channel_group_id":15,"hidden_from_output":true},
+              {"id":205,"uuid":"u205","channel_number":12,"name":"Ungrouped","channel_group_id":0,"hidden_from_output":false}
+            ]
+            """);
+
+        using var factory = CreateFactory(backendsFile, dispatcharr);
+        await EnableUserAsync(factory, "42", "alice", "main");
+
+        using var aliceClient = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var response = await aliceClient.GetAsync("/livetv/api/v1/channels");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+
+        var groups = root.GetProperty("groups").EnumerateArray().ToList();
+        Assert.Equal(2, groups.Count);
+        Assert.Equal(12, groups[0].GetProperty("id").GetInt32());
+        Assert.Equal("Sports", groups[0].GetProperty("name").GetString());
+        Assert.Equal(0, groups[0].GetProperty("order").GetInt32());
+        Assert.Equal(2, groups[0].GetProperty("channelCount").GetInt32());
+        Assert.Equal(15, groups[1].GetProperty("id").GetInt32());
+        Assert.Equal("News", groups[1].GetProperty("name").GetString());
+        Assert.Equal(1, groups[1].GetProperty("order").GetInt32());
+        Assert.Equal(1, groups[1].GetProperty("channelCount").GetInt32());
+
+        var channels = root.GetProperty("channels").EnumerateArray().ToList();
+        Assert.Equal(4, channels.Count);
+        Assert.DoesNotContain(channels, static c => c.GetProperty("name").GetString() == "Hidden News");
+        Assert.Contains(channels, static c => c.GetProperty("groupId").GetInt32() == 0);
     }
 
     [Fact]

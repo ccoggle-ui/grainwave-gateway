@@ -369,6 +369,17 @@ public sealed class SportsEndpointTests : IDisposable
 
     private static async Task WarmAsync(WebApplicationFactory<Program> factory)
     {
+        // The hosted services rebuild in the background, which would replace the snapshot mid-test.
+        await factory.Services.GetRequiredService<GameIndexHostedService>().StopAsync(CancellationToken.None);
+        await factory.Services.GetRequiredService<SportsCatalogRefresher>().StopAsync(CancellationToken.None);
+
+        var teamCatalog = factory.Services.GetService<SportsTeamCatalogService>();
+        if (teamCatalog is { IsFixtureMode: true })
+        {
+            await teamCatalog.Loaded;
+            await teamCatalog.LoadFromFixturesAsync();
+        }
+
         var teamarr = factory.Services.GetService<TeamarrEventChannelSource>();
         if (teamarr is not null)
         {

@@ -13,6 +13,7 @@ namespace Grainwave.LiveGateway.Storage;
 public sealed partial class SqliteStore
 {
     public const int MaxSyncItems = 500;
+    public const int MaxChannelOrderItems = 10_000;
 
     private enum ChannelListKind
     {
@@ -103,9 +104,9 @@ public sealed partial class SqliteStore
             return new UserSyncMutationResult<UserFollow>(UserSyncMutationStatus.PreconditionFailed, null);
         }
 
-        if (current.Items.Any(item =>
-                string.Equals(item.TeamKey, follow.TeamKey, StringComparison.Ordinal)
-                && string.Equals(item.League, follow.League, StringComparison.Ordinal)))
+        var teamKeys = await ReadTeamKeyIndexAsync(connection, transaction, [follow.League], cancellationToken);
+        var canonical = teamKeys.Canonicalize(follow);
+        if (current.Items.Any(item => teamKeys.Canonicalize(item) == canonical))
         {
             await transaction.CommitAsync(cancellationToken);
             return new UserSyncMutationResult<UserFollow>(UserSyncMutationStatus.Succeeded, current);
@@ -125,8 +126,8 @@ public sealed partial class SqliteStore
                 new
                 {
                     SiloUserId = siloUserId,
-                    follow.TeamKey,
-                    follow.League,
+                    canonical.TeamKey,
+                    canonical.League,
                 },
                 transaction: transaction,
                 cancellationToken: cancellationToken));
@@ -157,7 +158,18 @@ public sealed partial class SqliteStore
             return new UserSyncMutationResult<UserFollow>(UserSyncMutationStatus.PreconditionFailed, null);
         }
 
-        var affected = await connection.ExecuteAsync(
+        var teamKeys = await ReadTeamKeyIndexAsync(connection, transaction, [league], cancellationToken);
+        var canonical = teamKeys.Canonicalize(new UserFollow(teamKey, league));
+        var matches = current.Items
+            .Where(item => teamKeys.Canonicalize(item) == canonical)
+            .Select(item => new { SiloUserId = siloUserId, item.TeamKey, item.League })
+            .ToList();
+        if (matches.Count == 0)
+        {
+            return new UserSyncMutationResult<UserFollow>(UserSyncMutationStatus.NotFound, null);
+        }
+
+        await connection.ExecuteAsync(
             new CommandDefinition(
                 """
                 DELETE FROM follows
@@ -165,19 +177,9 @@ public sealed partial class SqliteStore
                   AND team_key = @TeamKey
                   AND league = @League;
                 """,
-                new
-                {
-                    SiloUserId = siloUserId,
-                    TeamKey = teamKey,
-                    League = league,
-                },
+                matches,
                 transaction: transaction,
                 cancellationToken: cancellationToken));
-
-        if (affected == 0)
-        {
-            return new UserSyncMutationResult<UserFollow>(UserSyncMutationStatus.NotFound, null);
-        }
 
         var updated = await ReadFollowsCollectionAsync(connection, transaction, siloUserId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -313,7 +315,8 @@ public sealed partial class SqliteStore
         ArgumentNullException.ThrowIfNull(channelIds);
         ArgumentNullException.ThrowIfNull(ifMatch);
 
-        if (channelIds.Count > MaxSyncItems)
+        var maxItems = kind == ChannelListKind.ChannelOrder ? MaxChannelOrderItems : MaxSyncItems;
+        if (channelIds.Count > maxItems)
         {
             return new UserSyncMutationResult<string>(UserSyncMutationStatus.LimitExceeded, null);
         }

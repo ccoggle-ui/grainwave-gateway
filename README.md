@@ -218,6 +218,7 @@ Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
 | `POST /api/v1/streams/{channelId}?format=hls`, `GET /hls/{token}/index.m3u8`, `GET /hls/{token}/{n}.ts` | An HLS session for a device that cannot play progressive MPEG-TS, such as a Google Cast receiver. The token lasts 8 hours, sessions hold one stream slot until 45 seconds without a request, and responses carry `Access-Control-Allow-Origin: *`. Advertised as `stream_hls`. |
 | `GET /api/v1/logos/{backendId}/{logoId}` | Cached channel logos. |
 | `/api/v1/sports/*` | Schedule, live scores, calendar and game details. |
+| `GET /api/v1/sports/teams`, `GET /api/v1/sports/teams/{league}/{teamId}` | The team catalogue, and one team with its channels and games. `teamId` is the ESPN team id. Advertised as `sports.teams`. |
 | `/api/v1/me/favorites`, `channel-order`, `follows`, `reminders` | Per-user sync. |
 | `/api/v1/recordings`, `GET /rec/{token}` | Recording list, scheduling, deletion, playback and relay. |
 | `POST /api/v1/recordings/{id}/play?variant=aac`, `GET /rec/{token}/aac`, `GET /rec/{token}/aac/index.m3u8` | The recording with its audio re-encoded to AAC-LC, for browsers. Completed recordings play as fragmented MP4 (`kind` is `fmp4`, `?start=` seeks in seconds), in-progress ones as HLS. Advertised as `dvr_aac`. |

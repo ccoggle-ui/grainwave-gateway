@@ -1563,6 +1563,8 @@ public sealed class StreamGroupLimitTests : IDisposable
 
     private sealed class FakeChannelCatalog : IChannelCatalog
     {
+        public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged { add { } remove { } }
+
         private readonly ConcurrentDictionary<string, ChannelCatalogSnapshot> _snapshots = new(StringComparer.Ordinal);
 
         public void SetSnapshot(ChannelCatalogSnapshot snapshot) => _snapshots[snapshot.BackendId] = snapshot;

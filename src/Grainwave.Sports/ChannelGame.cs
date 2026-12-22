@@ -12,13 +12,16 @@ namespace Grainwave.Sports;
 /// <param name="ChannelId">Gateway or provider channel identifier.</param>
 /// <param name="Number">Channel number string for ordering and display.</param>
 /// <param name="Name">Channel display name.</param>
-/// <param name="Source">Match source (<c>"teamarr"</c> or <c>"linear"</c>).</param>
+/// <param name="Source">Match source (<c>"teamarr"</c>, <c>"linear"</c>, <c>"event"</c>, <c>"broadcast"</c>, or <c>"team"</c>).</param>
 /// <param name="Title">Programme title on this channel.</param>
 /// <param name="AirStartUtc">Programme airing start (UTC).</param>
 /// <param name="AirEndUtc">Programme airing end (UTC).</param>
 /// <param name="LogoUrl">Optional channel logo URL.</param>
 /// <param name="Group">Optional channel group or category label.</param>
 /// <param name="Index">Optional 0-based channel index.</param>
+/// <param name="Confirmed">Whether the channel link is confirmed (<c>teamarr</c>, <c>linear</c>, or date-matched <c>event</c>).</param>
+/// <param name="Label">Optional channel display label (e.g. affiliate + callsign or feed note).</param>
+/// <param name="TeamId">Optional ESPN team id for <c>"team"</c> links.</param>
 public sealed record ChannelGameChannel(
     string ChannelId,
     string Number,
@@ -29,7 +32,10 @@ public sealed record ChannelGameChannel(
     DateTimeOffset AirEndUtc,
     string? LogoUrl = null,
     string? Group = null,
-    int Index = 0);
+    int Index = 0,
+    bool Confirmed = true,
+    string? Label = null,
+    string? TeamId = null);
 
 /// <summary>
 /// Minimal channel-matched game or event record produced by <see cref="IGameChannelSource"/>

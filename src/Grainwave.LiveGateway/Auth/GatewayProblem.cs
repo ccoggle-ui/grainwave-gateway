@@ -59,6 +59,7 @@ public static class GatewayProblem
         GatewayProblemCodes.GuideUnavailable => "Guide unavailable",
         GatewayProblemCodes.BackendUnavailable => "Backend unavailable",
         GatewayProblemCodes.PreconditionFailed => "Precondition failed",
+        GatewayProblemCodes.PreconditionRequired => "Precondition required",
         GatewayProblemCodes.NotFound => "Resource not found",
         GatewayProblemCodes.SportsNotReady => "Sports schedule not ready",
         GatewayProblemCodes.GameNotFound => "Game not found",
@@ -108,6 +109,8 @@ public static class GatewayProblem
             "The configured Dispatcharr backend could not be reached.",
         GatewayProblemCodes.PreconditionFailed =>
             "The resource changed since the supplied ETag; reload and retry.",
+        GatewayProblemCodes.PreconditionRequired =>
+            "Supply an If-Match header with the current ETag.",
         GatewayProblemCodes.NotFound =>
             "The requested item was not found.",
         GatewayProblemCodes.SportsNotReady =>
@@ -153,6 +156,7 @@ public static class GatewayProblemCodes
     public const string GuideUnavailable = "guide_unavailable";
     public const string BackendUnavailable = "backend_unavailable";
     public const string PreconditionFailed = "precondition_failed";
+    public const string PreconditionRequired = "precondition_required";
     public const string NotFound = "not_found";
     public const string SportsNotReady = "sports_not_ready";
     public const string GameNotFound = "game_not_found";

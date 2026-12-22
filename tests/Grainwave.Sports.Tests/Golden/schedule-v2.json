@@ -1,6 +1,6 @@
 {
   "v": 2,
-  "token": "613a9f4c6191504e3d808ce492caca9b",
+  "token": "666a1b94d7967fa1a68d033e20b1cae6",
   "now": "2026-11-29T18:00:00Z",
   "tz": "America/New_York",
   "enrichment": "on",
@@ -23,16 +23,6 @@
         {
           "id": "nba",
           "name": "NBA"
-        }
-      ]
-    },
-    {
-      "id": "other",
-      "name": "Other",
-      "leagues": [
-        {
-          "id": "other",
-          "name": "Other"
         }
       ]
     }
@@ -71,7 +61,8 @@
       "followed": false,
       "channelCount": 1,
       "onNow": false,
-      "availability": "available"
+      "availability": "available",
+      "confirmedChannelCount": 1
     },
     {
       "id": "espn:401772891",
@@ -117,23 +108,8 @@
       "followed": true,
       "channelCount": 2,
       "onNow": true,
-      "availability": "available"
-    },
-    {
-      "id": "t:abcdef012345",
-      "aliases": [],
-      "sport": "other",
-      "league": "other",
-      "leagueName": "Other",
-      "kind": "event",
-      "title": "Formula 1 Qatar Grand Prix",
-      "day": "2026-11-30",
-      "startUtc": "2026-11-30T16:00:00Z",
-      "state": "unknown",
-      "followed": false,
-      "channelCount": 0,
-      "onNow": false,
-      "availability": "none"
+      "availability": "available",
+      "confirmedChannelCount": 2
     },
     {
       "id": "espn:401773100",
@@ -163,7 +139,8 @@
       "followed": false,
       "channelCount": 0,
       "onNow": false,
-      "availability": "pending"
+      "availability": "pending",
+      "confirmedChannelCount": 0
     }
   ]
 }

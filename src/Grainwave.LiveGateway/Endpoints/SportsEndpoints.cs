@@ -130,7 +130,9 @@ public static class SportsEndpoints
 
         var followed = await follows.GetFollowsAsync(caller.User.SiloUserId, cancellationToken);
         var cacheKey = BuildScheduleCacheKey(
-            caller,
+            caller.User.BackendId,
+            caller.VisibilityHash,
+            snapshot.Generation,
             followed,
             rangeStart,
             rangeEnd,
@@ -387,7 +389,7 @@ public static class SportsEndpoints
             maxAgeSeconds: null);
     }
 
-    private static async Task<(SportsCaller? Caller, IResult? Error)> ResolveCallerAsync(
+    internal static async Task<(SportsCaller? Caller, IResult? Error)> ResolveCallerAsync(
         HttpContext context,
         IUserStore users,
         IChannelCatalog channels,
@@ -433,8 +435,10 @@ public static class SportsEndpoints
         return Convert.ToHexStringLower(hasher.GetHashAndReset())[..32];
     }
 
-    private static string BuildScheduleCacheKey(
-        SportsCaller caller,
+    internal static string BuildScheduleCacheKey(
+        string backendId,
+        string visibilityHash,
+        long snapshotGeneration,
         IReadOnlyList<SportsFollowedTeamDto> followed,
         DateOnly rangeStart,
         DateOnly rangeEnd,
@@ -442,8 +446,9 @@ public static class SportsEndpoints
         string? leagueId)
     {
         var builder = new StringBuilder(256);
-        builder.Append(caller.User.BackendId).Append('|')
-            .Append(caller.VisibilityHash).Append('|')
+        builder.Append(backendId).Append('|')
+            .Append(visibilityHash).Append('|')
+            .Append(snapshotGeneration.ToString(CultureInfo.InvariantCulture)).Append('|')
             .Append(FormatDate(rangeStart)).Append('|')
             .Append(FormatDate(rangeEnd)).Append('|')
             .Append(resolvedTz).Append('|')
@@ -459,7 +464,7 @@ public static class SportsEndpoints
         return builder.ToString();
     }
 
-    private static IResult WritePayload(
+    internal static IResult WritePayload(
         HttpContext context,
         CachedSportsPayload payload,
         int? maxAgeSeconds)
@@ -575,7 +580,7 @@ public static class SportsEndpoints
                 ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
                 : value.ToUniversalTime();
 
-    private static byte[] CompressGzip(byte[] utf8Bytes)
+    internal static byte[] CompressGzip(byte[] utf8Bytes)
     {
         using var buffer = new MemoryStream();
         using (var gzip = new GZipStream(buffer, CompressionLevel.Fastest, leaveOpen: true))
@@ -598,16 +603,16 @@ public static class SportsEndpoints
         }
     }
 
-    private static IResult InvalidRequest() =>
+    internal static IResult InvalidRequest() =>
         GatewayProblem.Result(StatusCodes.Status400BadRequest, GatewayProblemCodes.InvalidRequest);
 
-    private static IResult SportsNotReady() =>
+    internal static IResult SportsNotReady() =>
         GatewayProblem.Result(StatusCodes.Status503ServiceUnavailable, GatewayProblemCodes.SportsNotReady);
 
     private static IResult GameNotFound() =>
         GatewayProblem.Result(StatusCodes.Status404NotFound, GatewayProblemCodes.GameNotFound);
 
-    private sealed record SportsCaller(
+    internal sealed record SportsCaller(
         LiveTvUser User,
         ChannelCatalogSnapshot Channels,
         IReadOnlySet<string> VisibleChannelIds,

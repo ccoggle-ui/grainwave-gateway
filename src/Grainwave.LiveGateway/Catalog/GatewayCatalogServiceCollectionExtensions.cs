@@ -14,6 +14,8 @@ public static class GatewayCatalogServiceCollectionExtensions
         services.TryAddSingleton<ChannelCatalog>();
         services.TryAddSingleton<IChannelCatalog>(provider => provider.GetRequiredService<ChannelCatalog>());
         services.AddHostedService(provider => provider.GetRequiredService<ChannelCatalog>());
+        services.TryAddSingleton<IChannelGroupLayoutService, ChannelGroupLayoutService>();
+        services.TryAddSingleton<IChannelLayoutProjection, ChannelLayoutProjection>();
         services.TryAddSingleton<ILogoCache, LogoCache>();
         return services;
     }

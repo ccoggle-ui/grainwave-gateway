@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using Dapper;
 using Grainwave.LiveGateway.Auth;
+using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Configuration;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,7 @@ namespace Grainwave.LiveGateway.Storage;
 /// SQLite persistence backed by embedded, ordered SQL migrations and AES-256-GCM secret
 /// encryption for per-user Dispatcharr credentials.
 /// </summary>
-public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecordingOwnerStore, IDisposable
+public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecordingOwnerStore, ISportsTeamStore, ISportsChannelOverridePersistence, IChannelGroupLayoutStore, IDisposable
 {
     private const string MigrationResourcePrefix = "Grainwave.LiveGateway.Storage.Migrations.";
 
@@ -128,6 +129,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                 await transaction.CommitAsync(cancellationToken);
             }
 
+            await LoadChannelGroupLayoutsCacheAsync(connection, cancellationToken);
             _initialized = true;
         }
         finally
@@ -1188,6 +1190,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
 
     private static IReadOnlyList<(string Id, string Sql)> LoadMigrations()
     {
+        // Reserved next numbers live in ReservedMigrations (007-008) without no-op .sql files.
         var assembly = typeof(SqliteStore).Assembly;
         var resourceNames = assembly.GetManifestResourceNames()
             .Where(name => name.StartsWith(MigrationResourcePrefix, StringComparison.Ordinal)

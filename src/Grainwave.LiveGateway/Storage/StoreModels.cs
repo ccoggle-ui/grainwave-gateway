@@ -464,3 +464,84 @@ public interface IRecordingOwnerStore
         string backendId,
         CancellationToken cancellationToken = default);
 }
+
+public sealed record StoredSportsTeam(
+    string League,
+    string EspnId,
+    string DisplayName,
+    string ShortDisplayName,
+    string Abbreviation,
+    string Location,
+    string Nickname,
+    string? Color,
+    string? AltColor,
+    string? Logo,
+    DateTimeOffset FetchedAt);
+
+public sealed record StoredSportsTeamCatalog(
+    long Revision,
+    IReadOnlyList<StoredSportsTeam> Teams);
+
+public sealed record ReplaceLeagueTeamsResult(
+    long Revision,
+    bool Changed);
+
+/// <summary>
+/// Persists the ESPN sports team catalogue per league with a monotonic revision that only
+/// advances when stored team content actually changes.
+/// </summary>
+public interface ISportsTeamStore
+{
+    Task<StoredSportsTeamCatalog> GetSportsTeamCatalogAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ReplaceLeagueTeamsResult> ReplaceLeagueTeamsAsync(
+        string league,
+        IReadOnlyList<StoredSportsTeam> teams,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Rewrites stored follows whose team key names a catalogue team to that team's ESPN id, once
+    /// for each league the catalogue holds. Keys that match no team are kept.
+    /// </summary>
+    /// <returns>The number of follow rows rewritten or removed as duplicates.</returns>
+    Task<int> MigrateFollowKeysAsync(CancellationToken cancellationToken = default);
+}
+
+public sealed record StoredSportsChannelOverrideDocument(
+    string BackendId,
+    long Revision,
+    string DocumentJson,
+    string UpdatedAt,
+    string? UpdatedBy);
+
+public sealed record ReplaceSportsChannelOverridesCommand(
+    string BackendId,
+    string DocumentJson,
+    IfMatchCondition IfMatch,
+    string Actor,
+    string AuditSummary,
+    string? ReportedActor = null);
+
+public sealed record ReplaceSportsChannelOverridesResult(
+    bool PreconditionFailed,
+    long Revision,
+    string DocumentJson);
+
+/// <summary>
+/// Persists per-backend sports channel override documents with monotonic revisions,
+/// atomic <c>If-Match</c> checking, and audit logging.
+/// </summary>
+public interface ISportsChannelOverridePersistence
+{
+    Task<IReadOnlyList<StoredSportsChannelOverrideDocument>> ListSportsChannelOverrideDocumentsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<StoredSportsChannelOverrideDocument?> GetSportsChannelOverrideDocumentAsync(
+        string backendId,
+        CancellationToken cancellationToken = default);
+
+    Task<ReplaceSportsChannelOverridesResult> ReplaceSportsChannelOverridesAsync(
+        ReplaceSportsChannelOverridesCommand command,
+        CancellationToken cancellationToken = default);
+}

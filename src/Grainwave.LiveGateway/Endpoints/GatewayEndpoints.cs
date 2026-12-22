@@ -87,6 +87,7 @@ public static class GatewayEndpoints
         endpoints.MapUserSyncEndpoints();
 
         endpoints.MapSportsEndpoints();
+        endpoints.MapSportsTeamsEndpoints();
 
         endpoints.MapDvrEndpoints();
 
@@ -122,6 +123,7 @@ public static class GatewayEndpoints
         HttpContext context,
         [FromServices] IUserStore store,
         [FromServices] IChannelCatalog catalog,
+        [FromServices] IChannelLayoutProjection layoutProjection,
         [FromServices] IGuideIndex guideIndex,
         [FromServices] IOptions<GuideCacheOptions> guideOptions,
         [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
@@ -237,6 +239,7 @@ public static class GatewayEndpoints
         HttpContext context,
         [FromServices] IUserStore store,
         [FromServices] IChannelCatalog catalog,
+        [FromServices] IChannelLayoutProjection layoutProjection,
         [FromServices] IGuideIndex guideIndex,
         [FromServices] IOptions<GuideCacheOptions> guideOptions,
         [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
@@ -298,6 +301,7 @@ public static class GatewayEndpoints
         HttpContext context,
         [FromServices] IUserStore store,
         [FromServices] IChannelCatalog catalog,
+        [FromServices] IChannelLayoutProjection layoutProjection,
         [FromServices] IGuideIndex guideIndex,
         [FromServices] IOptions<GuideCacheOptions> guideOptions,
         [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
@@ -320,7 +324,8 @@ public static class GatewayEndpoints
                 GatewayProblemCodes.InvalidRequest);
         }
 
-        var catalogSnapshot = await catalog.GetSnapshotAsync(user.BackendId, cancellationToken);
+        var rawCatalogSnapshot = await catalog.GetSnapshotAsync(user.BackendId, cancellationToken);
+        var catalogSnapshot = rawCatalogSnapshot is null ? null : layoutProjection.Project(rawCatalogSnapshot);
         var guideSnapshot = await guideIndex.GetSnapshotAsync(user.BackendId, cancellationToken);
         if (catalogSnapshot is null && guideSnapshot is null)
         {
@@ -752,6 +757,7 @@ public static class GatewayEndpoints
         HttpContext context,
         [FromServices] IUserStore store,
         [FromServices] IChannelCatalog catalog,
+        [FromServices] IChannelLayoutProjection layoutProjection,
         CancellationToken cancellationToken)
     {
         var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
@@ -762,13 +768,15 @@ public static class GatewayEndpoints
                 SiloAuthFailureCodes.LiveTvNotEnabled);
         }
 
-        var snapshot = await catalog.GetSnapshotAsync(user.BackendId, cancellationToken);
-        if (snapshot is null)
+        var rawSnapshot = await catalog.GetSnapshotAsync(user.BackendId, cancellationToken);
+        if (rawSnapshot is null)
         {
             return GatewayProblem.Result(
                 StatusCodes.Status503ServiceUnavailable,
                 GatewayProblemCodes.CatalogUnavailable);
         }
+
+        var snapshot = layoutProjection.Project(rawSnapshot);
 
         var etagHeader = $"\"{snapshot.ETag}\"";
         context.Response.Headers.ETag = etagHeader;
@@ -781,7 +789,7 @@ public static class GatewayEndpoints
 
         return Results.Ok(new ChannelsResponse(
             snapshot.ETag,
-            snapshot.Groups.Select(static g => new ChannelGroupDto(g.Id, g.Name, g.Order)).ToList(),
+            snapshot.Groups.Select(static g => new ChannelGroupDto(g.Id, g.Name, g.Order, g.ChannelCount, g.SportsOnly)).ToList(),
             snapshot.Channels.Select(static c => new ChannelDto(c.Id, c.Number, c.Name, c.TvgId, c.GroupId, c.LogoUrl)).ToList(),
             snapshot.Stale));
     }
@@ -1242,11 +1250,17 @@ public sealed record StreamIssuanceResponse(
 
 internal static class GatewayFeatures
 {
+    public const string ChannelsGroupLayout = "channels.groupLayout";
+
     /// <summary>
     /// Capabilities the gateway currently implements. Later task batches append to this
     /// list as auth, channels, guide, sports, streams and DVR endpoints land.
     /// </summary>
-    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", "dvr", "stream_variants", "stream_hls", "dvr_aac"];
+    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", SportsTeamChannels, SportsTeams, "dvr", "dvr_aac", "stream_variants", "stream_hls", ChannelsGroupLayout];
+
+    // Feature flag constants. Only add to All when each track is complete.
+    public const string SportsTeamChannels = "sports.teamChannels";
+    public const string SportsTeams = "sports.teams";
 
     /// <summary>
     /// <see cref="All"/> plus the development-only fixture flag, so a client can tell a captured

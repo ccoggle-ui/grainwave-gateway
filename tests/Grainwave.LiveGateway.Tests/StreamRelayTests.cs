@@ -2028,6 +2028,8 @@ public sealed class StreamRelayTests : IDisposable
 
     private sealed class FakeChannelCatalog : IChannelCatalog
     {
+        public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged { add { } remove { } }
+
         private readonly ConcurrentDictionary<string, ChannelCatalogSnapshot> _snapshots = new(StringComparer.Ordinal);
 
         public void SetSnapshot(ChannelCatalogSnapshot snapshot) =>
@@ -2272,6 +2274,8 @@ public sealed class StreamRelayTests : IDisposable
 
     private sealed class GatedChannelCatalog : IChannelCatalog
     {
+        public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged { add { } remove { } }
+
         private readonly FakeChannelCatalog _inner = new();
         private string? _armedBackendId;
         private TaskCompletionSource _release = NewGate();
