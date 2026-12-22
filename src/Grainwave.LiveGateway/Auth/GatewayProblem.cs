@@ -65,6 +65,8 @@ public static class GatewayProblem
         GatewayProblemCodes.CsrfRejected => "Cross-site request rejected",
         GatewayProblemCodes.RecordingLimitReached => "Recording limit reached",
         GatewayProblemCodes.RecordingConflict => "Recording time conflict",
+        GatewayProblemCodes.RecordingCompleted => "Recording completed",
+        GatewayProblemCodes.RecordingInProgress => "Recording in progress",
         GatewayProblemCodes.GroupNotFound => "Stream group not found",
         GatewayProblemCodes.GroupNameTaken => "Stream group name already taken",
         GatewayProblemCodes.GroupHasMembers => "Stream group is in use",
@@ -118,6 +120,10 @@ public static class GatewayProblem
             "The per-user recording limit has been reached; delete an existing recording first.",
         GatewayProblemCodes.RecordingConflict =>
             "This recording overlaps one of your existing scheduled or active recordings.",
+        GatewayProblemCodes.RecordingCompleted =>
+            "The recording has finished; request playback again to get its fMP4 stream.",
+        GatewayProblemCodes.RecordingInProgress =>
+            "The recording is still in progress; request playback again to get its HLS playlist.",
         GatewayProblemCodes.GroupNotFound =>
             "The specified stream group does not exist.",
         GatewayProblemCodes.GroupNameTaken =>
@@ -153,6 +159,8 @@ public static class GatewayProblemCodes
     public const string CsrfRejected = "csrf_rejected";
     public const string RecordingLimitReached = "recording_limit_reached";
     public const string RecordingConflict = "recording_conflict";
+    public const string RecordingCompleted = "recording_completed";
+    public const string RecordingInProgress = "recording_in_progress";
     public const string GroupNotFound = "group_not_found";
     public const string GroupNameTaken = "group_name_taken";
     public const string GroupHasMembers = "group_has_members";

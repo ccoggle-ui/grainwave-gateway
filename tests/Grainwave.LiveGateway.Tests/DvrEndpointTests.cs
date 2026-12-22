@@ -36,7 +36,7 @@ namespace Grainwave.LiveGateway.Tests;
 /// server-side 302 handling without leaking backend Location/host/API key, unbuffered
 /// client-abort cancellation, and <c>/rec/{token}</c> log redaction.
 /// </summary>
-public sealed class DvrEndpointTests : IDisposable
+public sealed partial class DvrEndpointTests : IDisposable
 {
     private const int PublicPort = 18996;
     private const int AdminPort = 18997;
@@ -927,7 +927,9 @@ public sealed class DvrEndpointTests : IDisposable
         TimeProvider clock,
         IChannelCatalog catalog,
         IGuideIndex? guide = null,
-        CapturingLoggerProvider? loggerProvider = null) =>
+        CapturingLoggerProvider? loggerProvider = null,
+        IRecordingAudioTranscoder? transcoder = null,
+        int? maxAudioTranscodes = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) =>
@@ -940,6 +942,7 @@ public sealed class DvrEndpointTests : IDisposable
                     ["GRAINWAVE_DATA_DIR"] = _tempDir,
                     ["GRAINWAVE_BACKENDS_FILE"] = _backendsFile,
                     ["GRAINWAVE_SIGNING_KEY_FILE"] = _signingKeyFile,
+                    ["GRAINWAVE_MAX_AUDIO_TRANSCODES"] = maxAudioTranscodes?.ToString(CultureInfo.InvariantCulture),
                 });
             });
 
@@ -959,6 +962,11 @@ public sealed class DvrEndpointTests : IDisposable
                     .ConfigurePrimaryHttpMessageHandler(() => new StubUpstreamHandler(upstreamResponder));
                 services.AddHttpClient(RecordingRelay.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => new StubUpstreamHandler(upstreamResponder));
+
+                if (transcoder is not null)
+                {
+                    services.Replace(ServiceDescriptor.Singleton(transcoder));
+                }
 
                 if (loggerProvider is not null)
                 {

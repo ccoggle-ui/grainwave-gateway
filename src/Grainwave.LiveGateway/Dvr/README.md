@@ -54,4 +54,21 @@ Verified against `Dispatcharr/Dispatcharr` tag `v0.34.1`:
   - Per user: `max(4, streamLimit * 4)`
   - Per group (when grouped): `max(4, groupLimit * 4)`
   - Global: `max(16, GRAINWAVE_MAX_STREAMS * 4)`
+- **Ending a session**: `DELETE` on either playlist URL cancels the session's transfers and frees its slot. The token cannot reopen that session; request playback again.
 - **Capture stays uncounted**: Background recordings captured by Dispatcharr are intentionally excluded from stream and group limits; only client playback consumes slots.
+
+## AAC Playback (`dvr_aac`)
+
+`POST /api/v1/recordings/{id}/play?variant=aac` returns URLs whose audio ffmpeg re-encodes to stereo AAC-LC. Video is copied. An unknown `variant` is a `400`.
+
+| Route | Output |
+| --- | --- |
+| `GET /rec/{token}/aac?start={seconds}` | Completed recording as fragmented MP4. No `Range` support; seek with `start` (`0` to 24 hours). |
+| `GET /rec/{token}/aac/index.m3u8` | In-progress playlist pointing at the segment route below. |
+| `GET /rec/{token}/aac/seg/{segment}` | One `.ts` segment, transcoded on its original timestamps. Other assets pass through. |
+
+- **Slots**: Each file transfer and each AAC HLS session holds one stream slot and one `GRAINWAVE_MAX_AUDIO_TRANSCODES` slot. Source and AAC HLS sessions of one token are separate. With the audio cap at `0`, AAC routes answer `429`; there is no fallback to the source.
+- **Segment transcodes**: One AAC HLS session runs at most two segment transcodes at once (`RecordingRelay.MaxSegmentTranscodesPerSession`). Further segment requests wait their turn.
+- **Switching**: `/aac` answers `409 recording_in_progress` while Dispatcharr still serves HLS, and the AAC playlist answers `409 recording_completed` once only the file is left. Both free their slot before answering, so the client can request playback again right away.
+- **Credentials**: ffmpeg never sees the backend URL or API key. Files reach it through a per-request proxy on `127.0.0.1` with a random path, segments through standard input, and its environment is an allowlist.
+- **Failures**: Nothing is sent until ffmpeg produces output, so a failed start is a `502` (`503` if ffmpeg is missing). A failure after that breaks the connection.

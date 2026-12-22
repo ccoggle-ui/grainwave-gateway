@@ -71,6 +71,7 @@ Each variable is read from the environment at startup. A missing or invalid requ
 | `GRAINWAVE_MAX_STREAMS` | No | `6` | Global cap on concurrent streams, from 1 to 64. A value that is not an integer stops startup. |
 | `GRAINWAVE_MAX_TRANSCODES` | No | `2` | Cap on concurrent video-transcoded variants (`p720_60`, `p1080_30`, `p720_30`), from 0 to 64. Each one runs a video encoder on the Dispatcharr host. `0` refuses every video variant and serves the source. |
 | `GRAINWAVE_MAX_AUDIO_TRANSCODES` | No | `6` | Cap on concurrent audio-transcoded (`aac`) streams, from 0 to 64. Tracked independently from `GRAINWAVE_MAX_TRANSCODES`. `0` refuses the `aac` variant and serves the source. |
+| `GRAINWAVE_FFMPEG_PATH` | No | `ffmpeg` | ffmpeg executable that re-encodes recording audio, by name on `PATH` or as a full path. The image includes it. |
 | `GRAINWAVE_SPORTS_PRIORITY_LEAGUES` | No | `nfl,nba,college-football,mens-college-basketball` | Comma-separated league ids. Games from these leagues sort first in the sports schedule, ahead of the user's followed teams. |
 
 \* Optional in the code, but the gateway serves no channels without it.
@@ -219,6 +220,8 @@ Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
 | `/api/v1/sports/*` | Schedule, live scores, calendar and game details. |
 | `/api/v1/me/favorites`, `channel-order`, `follows`, `reminders` | Per-user sync. |
 | `/api/v1/recordings`, `GET /rec/{token}` | Recording list, scheduling, deletion, playback and relay. |
+| `POST /api/v1/recordings/{id}/play?variant=aac`, `GET /rec/{token}/aac`, `GET /rec/{token}/aac/index.m3u8` | The recording with its audio re-encoded to AAC-LC, for browsers. Completed recordings play as fragmented MP4 (`kind` is `fmp4`, `?start=` seeks in seconds), in-progress ones as HLS. Advertised as `dvr_aac`. |
+| `DELETE /rec/{token}/index.m3u8`, `DELETE /rec/{token}/aac/index.m3u8` | End a recording HLS session and free its stream slot at once. |
 
 Admin listener (`GRAINWAVE_ADMIN_URLS`; all `/admin/api/*` requests require a Silo admin token and `X-Grainwave-Admin: 1`, plus a matching `Origin` if sent):
 

@@ -299,8 +299,17 @@ public sealed class DvrService(
         LiveTvUser user,
         string recordingId,
         string streamBase,
+        string? variant,
         CancellationToken cancellationToken)
     {
+        // Unlike a live stream there is no backend profile to fall back from, so an unknown
+        // variant is refused instead of being answered with the source.
+        var resolvedVariant = string.IsNullOrEmpty(variant) ? StreamVariants.Source : variant;
+        if (resolvedVariant is not (StreamVariants.Source or StreamVariants.Aac))
+        {
+            return DvrResult<RecordingPlayResponse>.Fail(DvrOperationStatus.InvalidRequest);
+        }
+
         if (string.IsNullOrWhiteSpace(recordingId))
         {
             return DvrResult<RecordingPlayResponse>.Fail(DvrOperationStatus.NotFound);
@@ -359,13 +368,15 @@ public sealed class DvrService(
 
         var status = ClassifyStatus(recording, now);
         var useHls = status == RecordingStatuses.InProgress || (recording.IsHls && !recording.HasFile);
-        var normalizedBase = streamBase.TrimEnd('/');
-        var url = useHls
-            ? $"{normalizedBase}/rec/{token}/index.m3u8"
-            : $"{normalizedBase}/rec/{token}";
-        var kind = useHls ? RecordingPlaybackKinds.Hls : RecordingPlaybackKinds.File;
+        var useAac = resolvedVariant == StreamVariants.Aac;
+        var recordingBase = $"{streamBase.TrimEnd('/')}/rec/{token}{(useAac ? "/aac" : string.Empty)}";
+        var url = useHls ? $"{recordingBase}/index.m3u8" : recordingBase;
+        var kind = useHls
+            ? RecordingPlaybackKinds.Hls
+            : useAac ? RecordingPlaybackKinds.Fmp4 : RecordingPlaybackKinds.File;
 
-        return DvrResult<RecordingPlayResponse>.Ok(new RecordingPlayResponse(url, token, kind, expiresAt));
+        return DvrResult<RecordingPlayResponse>.Ok(
+            new RecordingPlayResponse(url, token, kind, expiresAt, resolvedVariant));
     }
 
     private async Task<DvrResult<ResolvedRecordingWindow>> TryResolveWindowAsync(

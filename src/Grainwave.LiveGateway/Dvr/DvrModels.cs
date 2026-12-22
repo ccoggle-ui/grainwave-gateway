@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Grainwave.LiveGateway.Streams;
+
 namespace Grainwave.LiveGateway.Dvr;
 
 public sealed record CreateRecordingRequest(
@@ -27,7 +29,8 @@ public sealed record RecordingPlayResponse(
     string Url,
     string Token,
     string Kind,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    string Variant = StreamVariants.Source);
 
 public static class RecordingStatuses
 {
@@ -42,4 +45,5 @@ public static class RecordingPlaybackKinds
 {
     public const string File = "file";
     public const string Hls = "hls";
+    public const string Fmp4 = "fmp4";
 }

@@ -20,6 +20,9 @@ RUN dotnet publish src/Grainwave.LiveGateway/Grainwave.LiveGateway.csproj \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 
+# ffmpeg re-encodes recording audio to AAC-LC for browsers (the dvr_aac feature).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
 # Non-root runtime account. The host secrets directory is group-readable by gid 10001
 # (see the gateway deployment docs), and the data volume is owned by this uid/gid.
 RUN groupadd --gid 10001 grainwave \

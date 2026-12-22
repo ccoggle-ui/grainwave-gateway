@@ -1246,7 +1246,7 @@ internal static class GatewayFeatures
     /// Capabilities the gateway currently implements. Later task batches append to this
     /// list as auth, channels, guide, sports, streams and DVR endpoints land.
     /// </summary>
-    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", "dvr", "stream_variants", "stream_hls"];
+    public static readonly string[] All = ["channels", "guide", "search", "sync", "streams", "sports", "dvr", "stream_variants", "stream_hls", "dvr_aac"];
 
     /// <summary>
     /// <see cref="All"/> plus the development-only fixture flag, so a client can tell a captured
