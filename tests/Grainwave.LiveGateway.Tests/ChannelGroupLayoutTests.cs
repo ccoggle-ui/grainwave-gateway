@@ -1227,6 +1227,8 @@ public sealed class ChannelGroupLayoutTests : IDisposable
         private readonly ConcurrentDictionary<string, ChannelCatalogSnapshot> _snapshots =
             new(StringComparer.Ordinal);
 
+        public event EventHandler<ChannelCatalogSnapshotChangedEventArgs>? SnapshotChanged { add { } remove { } }
+
         public void SetSnapshot(ChannelCatalogSnapshot snapshot) =>
             _snapshots[snapshot.BackendId] = snapshot;
 
