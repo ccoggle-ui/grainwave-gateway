@@ -209,27 +209,6 @@ public sealed class FoundationsScaffoldTests : IDisposable
 
         await EnableAliceAsync(adminClient);
 
-        foreach (var path in new[]
-                 {
-                     "/admin/api/backends/main/group-layout",
-                 })
-        {
-            using var adminGet = await adminClient.GetAsync(path);
-            Assert.Equal(HttpStatusCode.NotFound, adminGet.StatusCode);
-
-            using var adminPut = await adminClient.PutAsJsonAsync(path, new { });
-            Assert.Equal(HttpStatusCode.NotFound, adminPut.StatusCode);
-
-            using var publicGet = await publicAdminClient.GetAsync(path);
-            Assert.Equal(HttpStatusCode.NotFound, publicGet.StatusCode);
-
-            using var unauthGet = await unauthAdminClient.GetAsync(path);
-            Assert.Equal(HttpStatusCode.Unauthorized, unauthGet.StatusCode);
-
-            using var nonAdminGet = await nonAdminClient.GetAsync(path);
-            Assert.Equal(HttpStatusCode.Forbidden, nonAdminGet.StatusCode);
-        }
-
         // sports-channels is now implemented (no longer a 404 stub; returns 503 with no catalog snapshot).
         using (var sportsGet = await adminClient.GetAsync("/admin/api/backends/main/sports-channels"))
         {
@@ -287,7 +266,7 @@ public sealed class FoundationsScaffoldTests : IDisposable
 
         Assert.Contains(GatewayFeatures.SportsTeamChannels, features);
         Assert.DoesNotContain(GatewayFeatures.SportsTeams, features);
-        Assert.DoesNotContain(GatewayFeatures.ChannelsGroupLayout, features);
+        Assert.Contains(GatewayFeatures.ChannelsGroupLayout, features);
     }
 
     public void Dispose()

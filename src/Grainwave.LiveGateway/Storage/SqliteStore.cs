@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using Dapper;
 using Grainwave.LiveGateway.Auth;
+using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Configuration;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,7 @@ namespace Grainwave.LiveGateway.Storage;
 /// SQLite persistence backed by embedded, ordered SQL migrations and AES-256-GCM secret
 /// encryption for per-user Dispatcharr credentials.
 /// </summary>
-public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecordingOwnerStore, ISportsTeamStore, ISportsChannelOverridePersistence, IDisposable
+public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecordingOwnerStore, ISportsTeamStore, ISportsChannelOverridePersistence, IChannelGroupLayoutStore, IDisposable
 {
     private const string MigrationResourcePrefix = "Grainwave.LiveGateway.Storage.Migrations.";
 
@@ -128,6 +129,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                 await transaction.CommitAsync(cancellationToken);
             }
 
+            await LoadChannelGroupLayoutsCacheAsync(connection, cancellationToken);
             _initialized = true;
         }
         finally
