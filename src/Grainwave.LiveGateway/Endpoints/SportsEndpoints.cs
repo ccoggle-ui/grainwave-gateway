@@ -250,8 +250,9 @@ public static class SportsEndpoints
             }
 
             var visible = ScheduleCatalog.CountVisibleChannels(game, caller.VisibleChannelIds, nowUtc, out _);
-            if (visible == 0)
+            if (visible == 0 && game.Id.StartsWith("t:", StringComparison.Ordinal))
             {
+                // Hidden from the schedule too, so the counts match the games it lists.
                 continue;
             }
 
