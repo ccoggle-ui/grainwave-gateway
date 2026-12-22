@@ -358,6 +358,7 @@ public static class SportMatching
         ("ligue2", new[] { "ligue 2" }),
         ("epl", new[] { "premier league", "epl" }),
         ("ligaportugal", new[] { "liga portugal", "primeira liga" }),
+        ("ligamx", new[] { "liga mx", "futbol mexicano" }),
         ("laliga", new[] { "la liga", "laliga", "primera division", "liga" }),
         ("seriea", new[] { "serie a" }),
         ("bundesliga", new[] { "bundesliga" }),

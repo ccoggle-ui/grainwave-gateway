@@ -136,6 +136,17 @@ public sealed class GuideReplayTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Liga MX Soccer\nCruz Azul vs. Toluca")]
+    [InlineData("F\u00fatbol Mexicano Primera Divisi\u00f3n\nCruz Azul vs. Toluca")]
+    public void MexicanLeagueTitles_AreNotLaLiga(string title)
+    {
+        var game = Assert.Single(Publish([Airing("a", title, ReplayStart)], []));
+
+        Assert.Equal("ligamx", game.League);
+        Assert.Equal("Liga MX", game.LeagueName);
+    }
+
+    [Theory]
     [InlineData("https://a.espncdn.com/i/teamlogos/nba/500/utah.png", "/i/teamlogos/nba/500-dark/utah.png")]
     [InlineData("https://a.espncdn.com/combiner/i?img=%2Fi%2Fteamlogos%2Fnba%2F500%2Futah.png&w=40", "/i/teamlogos/nba/500-dark/utah.png")]
     [InlineData("https://a.espncdn.com/i/teamlogos/nba/utah.png", null)]

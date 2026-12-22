@@ -271,6 +271,14 @@ public sealed class SportsEndpointTests : IDisposable
             Assert.Equal("2026-12-02", days[0].GetProperty("date").GetString());
             Assert.Equal("2026-12-04", days[2].GetProperty("date").GetString());
             Assert.True(days.Sum(day => day.GetProperty("games").GetInt32()) > 0);
+
+            foreach (var day in days)
+            {
+                var date = day.GetProperty("date").GetString();
+                using var schedule = JsonDocument.Parse(await client.GetStringAsync(
+                    $"/livetv/api/v1/sports/schedule?date={date}&tz={FixtureTimeZone}"));
+                Assert.Equal(schedule.RootElement.GetProperty("games").GetArrayLength(), day.GetProperty("games").GetInt32());
+            }
         }
 
         using (var tooLong = await client.GetAsync("/livetv/api/v1/sports/calendar?from=2026-12-01&to=2026-12-15"))

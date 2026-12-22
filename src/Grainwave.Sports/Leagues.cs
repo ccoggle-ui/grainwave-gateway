@@ -169,6 +169,8 @@ public static class Leagues
         ["uecl"] = "UECL",
         ["afcon"] = "AFCON",
         ["ligaportugal"] = "Liga Portugal",
+        ["ligamx"] = "Liga MX",
+        ["coupedefrance"] = "Coupe de France",
     };
 
     /// <summary>
