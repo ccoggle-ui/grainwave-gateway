@@ -89,15 +89,15 @@ internal static class SportsChannelLinks
     /// Computes whether <paramref name="channel"/> is airing the game right now:
     /// <c>teamarr</c> and <c>linear</c> use their air window; <c>event</c>, <c>broadcast</c>,
     /// and <c>team</c> are on now exclusively while ESPN's game state is <c>"in"</c>
-    /// (<c>"delayed"</c> is not <c>"in"</c>). A game channel fills the hours before its game with a
-    /// placeholder that names it, so nothing is on now while the game is still <see cref="PreGameLead"/> away.
-    /// It shows one again after the final whistle; a network's own window can be a replay, so that one still counts.
+    /// (<c>"delayed"</c> is not <c>"in"</c>). A <c>teamarr</c> game channel fills the hours before its game
+    /// with a placeholder that names it, so it is not on now while the game is still <see cref="PreGameLead"/>
+    /// away, and shows one again after the final whistle; a linear network's own guide window still counts.
     /// </summary>
     public static bool IsChannelOnNow(CatalogChannel channel, string? gameState, DateTime gameStartUtc, DateTime normalizedNowUtc)
     {
         if (HasRealAirWindow(channel.Source))
         {
-            if (IsBeforePreGame(gameState, gameStartUtc, normalizedNowUtc))
+            if (IsBeforePreGame(channel.Source, gameState, gameStartUtc, normalizedNowUtc))
             {
                 return false;
             }
@@ -120,9 +120,10 @@ internal static class SportsChannelLinks
         return string.Equals(gameState, "in", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Whether ESPN lists the game as not started and it is still <see cref="PreGameLead"/> or more away.</summary>
-    public static bool IsBeforePreGame(string? gameState, DateTime gameStartUtc, DateTime normalizedNowUtc)
-        => string.Equals(gameState, "pre", StringComparison.OrdinalIgnoreCase)
+    /// <summary>Whether this is a game channel whose game ESPN lists as not started and still <see cref="PreGameLead"/> or more away.</summary>
+    public static bool IsBeforePreGame(string? source, string? gameState, DateTime gameStartUtc, DateTime normalizedNowUtc)
+        => string.Equals(source, TeamarrSource, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(gameState, "pre", StringComparison.OrdinalIgnoreCase)
             && EnsureUtc(gameStartUtc) - normalizedNowUtc >= PreGameLead;
 
     /// <summary>Whether this is a game channel whose game ESPN lists as final, so it shows a placeholder again.</summary>

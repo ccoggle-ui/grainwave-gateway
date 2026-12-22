@@ -17,7 +17,7 @@ namespace Grainwave.Sports;
 /// <param name="Leagues">League ids for league-specific networks (e.g. <c>nfl</c> for NFL Network), or empty.</param>
 /// <param name="AcceptedChannelForms">Normalized channel-name forms accepted for this network, including rebrand aliases.</param>
 /// <param name="EspnBroadcastNames">
-/// ESPN scoreboard broadcast names mapped to this network. Intentionally empty here; populated in Phase 2.3.
+/// ESPN scoreboard broadcast names mapped to this network for <c>broadcast</c> channel linking, or empty.
 /// </param>
 public sealed record SportsNetworkDefinition(
     string Key,
@@ -39,6 +39,59 @@ public static class SportsNetworkTable
     private static readonly string[] NbaOnly = { "nba" };
     private static readonly string[] MlbOnly = { "mlb" };
     private static readonly string[] NhlOnly = { "nhl" };
+
+    // Real ESPN broadcasts[].names mapped to canonical network keys.
+    // Deliberately excludes broadcast affiliates (ABC, CBS, Fox, NBC), streaming services
+    // (ESPN+, Peacock, Prime Video, Apple TV, Netflix), and the regionally ambiguous "Sportsnet".
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> EspnBroadcastNamesByKey =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["espn"] = ["ESPN"],
+            ["espn2"] = ["ESPN2"],
+            ["espnu"] = ["ESPNU"],
+            ["espnews"] = ["ESPNEWS"],
+            ["fs1"] = ["FS1"],
+            ["fs2"] = ["FS2"],
+            ["cbs-sports-network"] = ["CBSSN"],
+            ["nbcsn"] = ["NBCSN"],
+            ["tnt"] = ["TNT"],
+            ["tbs"] = ["TBS"],
+            ["trutv"] = ["truTV"],
+            ["usa-network"] = ["USA Net"],
+            ["acc-network"] = ["ACC Network"],
+            ["big-ten-network"] = ["BTN"],
+            ["sec-network"] = ["SEC Network"],
+            ["nba-tv"] = ["NBA TV"],
+            ["nfl-network"] = ["NFL Net"],
+            ["mlb-network"] = ["MLB Net"],
+            ["nhl-network"] = ["NHL Net"],
+            ["altitude-sports"] = ["Altitude Sports"],
+            ["altitude-sports-2"] = ["Altitude 2 Sports"],
+            ["marquee"] = ["Marquee Sports Net"],
+            ["masn"] = ["MASN"],
+            ["monumental-sports-network"] = ["MNMT"],
+            ["monumental-sports-network-2"] = ["MNMT2"],
+            ["msg"] = ["MSG"],
+            ["msg2"] = ["MSG2"],
+            ["msg-plus"] = ["MSGSN"],
+            ["nbc-sports-bay-area"] = ["NBC Sports BA"],
+            ["nbc-sports-bay-area-plus"] = ["NBC Sports BA +"],
+            ["nbc-sports-california"] = ["NBC Sports CA"],
+            ["nbc-sports-california-plus"] = ["NBCSCA+"],
+            ["nbc-sports-philadelphia"] = ["NBC Sports Phil"],
+            ["nbc-sports-philadelphia-plus"] = ["NBC Sports Phil +"],
+            ["chicago-sports-network"] = ["CHSN"],
+            ["nesn"] = ["NESN"],
+            ["nesn-plus"] = ["NESN+"],
+            ["sny"] = ["SNY"],
+            ["space-city-home-network"] = ["Space City Home Network"],
+            ["space-city-home-network-alternate"] = ["Space City Home (Alt.)", "Space City Home Network 2"],
+            ["spectrum-sportsnet-lakers"] = ["Spectrum Sports Net"],
+            ["spectrum-sportsnet-dodgers"] = ["SportsNet LA"],
+            ["yes"] = ["YES"],
+            ["sportsnet-one"] = ["Sportsnet One"],
+            ["fanduel-sports-network-west"] = ["FanDuel SN West"],
+        };
 
     // Leading country tags: "[USA]", "[US]", "(USA)", "USA |", "US:", "UK -", etc.
     // Bare "USA " without delimiter is NOT stripped so "USA NETWORK" remains intact.
@@ -232,7 +285,7 @@ public static class SportsNetworkTable
             displayName,
             leagues,
             forms.Select(NormalizeChannelName).Where(f => f.Length > 0).Distinct(StringComparer.Ordinal).ToArray(),
-            EmptyEspnNames);
+            EspnBroadcastNamesByKey.TryGetValue(key, out var espnNames) ? espnNames : EmptyEspnNames);
 
     private static IReadOnlyList<SportsNetworkDefinition> BuildDefinitions()
     {
@@ -391,6 +444,16 @@ public static class SportsNetworkTable
                 $"FanDuel Sports {region}",
                 $"Bally Sports {region}",
                 $"Fox Sports {region}"));
+        }
+
+        var keys = new HashSet<string>(list.Select(static d => d.Key), StringComparer.Ordinal);
+        foreach (var mappedKey in EspnBroadcastNamesByKey.Keys)
+        {
+            if (!keys.Contains(mappedKey))
+            {
+                throw new InvalidOperationException(
+                    $"ESPN broadcast mapping references unknown sports network key '{mappedKey}'.");
+            }
         }
 
         return list;

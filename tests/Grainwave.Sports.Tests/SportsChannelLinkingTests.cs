@@ -83,6 +83,207 @@ public sealed class SportsChannelLinkingTests : IDisposable
     }
 
     [Fact]
+    public void BeforePreGame_LinearWithRunningProgrammeIsOnNowAndKeepsAirStart_WhileTeamarrIsNot()
+    {
+        var gameStart = new DateTime(2026, 12, 23, 1, 0, 0, DateTimeKind.Utc);
+        var fortyFiveBefore = gameStart.AddMinutes(-45);
+        var airStart = gameStart.AddMinutes(-60);
+        var airEnd = gameStart.AddHours(3);
+        var visibleSet = new HashSet<string>(StringComparer.Ordinal) { "ch-1" };
+        var visibleMap = new Dictionary<string, int>(StringComparer.Ordinal) { ["ch-1"] = 0 };
+
+        CatalogGame PreGame(string source) => MakeCatalogGame("espn:90004", "nba", gameStart, "pre", new[]
+        {
+            new CatalogChannel(0, "ch-1", "206", "ESPN", source, "Pre-Game Show", airStart, airEnd),
+        });
+
+        var linearGame = PreGame("linear");
+        ScheduleCatalog.CountVisibleChannels(linearGame, visibleSet, fortyFiveBefore, out var linearSetOnNow);
+        ScheduleCatalog.CountVisibleChannels(linearGame, visibleMap, fortyFiveBefore, out var linearMapOnNow);
+        Assert.True(linearSetOnNow);
+        Assert.True(linearMapOnNow);
+        var linearTile = Assert.Single(SportsService.RankVisibleChannels(linearGame, visibleSet, null, null, fortyFiveBefore));
+        Assert.True(linearTile.OnNow);
+        Assert.Equal(airStart, linearTile.AirStartUtc);
+
+        var teamarrGame = PreGame("teamarr");
+        ScheduleCatalog.CountVisibleChannels(teamarrGame, visibleSet, fortyFiveBefore, out var teamarrSetOnNow);
+        ScheduleCatalog.CountVisibleChannels(teamarrGame, visibleMap, fortyFiveBefore, out var teamarrMapOnNow);
+        Assert.False(teamarrSetOnNow);
+        Assert.False(teamarrMapOnNow);
+        var teamarrTile = Assert.Single(SportsService.RankVisibleChannels(teamarrGame, visibleSet, null, null, fortyFiveBefore));
+        Assert.False(teamarrTile.OnNow);
+        Assert.Equal(gameStart, teamarrTile.AirStartUtc);
+    }
+
+    [Fact]
+    public void DefaultNetworkTable_AllMappedEspnBroadcastKeysExist_AndExcludedNamesAreUnmapped()
+    {
+        var expectedByKey = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["espn"] = ["ESPN"],
+            ["espn2"] = ["ESPN2"],
+            ["espnu"] = ["ESPNU"],
+            ["espnews"] = ["ESPNEWS"],
+            ["fs1"] = ["FS1"],
+            ["fs2"] = ["FS2"],
+            ["cbs-sports-network"] = ["CBSSN"],
+            ["nbcsn"] = ["NBCSN"],
+            ["tnt"] = ["TNT"],
+            ["tbs"] = ["TBS"],
+            ["trutv"] = ["truTV"],
+            ["usa-network"] = ["USA Net"],
+            ["acc-network"] = ["ACC Network"],
+            ["big-ten-network"] = ["BTN"],
+            ["sec-network"] = ["SEC Network"],
+            ["nba-tv"] = ["NBA TV"],
+            ["nfl-network"] = ["NFL Net"],
+            ["mlb-network"] = ["MLB Net"],
+            ["nhl-network"] = ["NHL Net"],
+            ["altitude-sports"] = ["Altitude Sports"],
+            ["altitude-sports-2"] = ["Altitude 2 Sports"],
+            ["marquee"] = ["Marquee Sports Net"],
+            ["masn"] = ["MASN"],
+            ["monumental-sports-network"] = ["MNMT"],
+            ["monumental-sports-network-2"] = ["MNMT2"],
+            ["msg"] = ["MSG"],
+            ["msg2"] = ["MSG2"],
+            ["msg-plus"] = ["MSGSN"],
+            ["nbc-sports-bay-area"] = ["NBC Sports BA"],
+            ["nbc-sports-bay-area-plus"] = ["NBC Sports BA +"],
+            ["nbc-sports-california"] = ["NBC Sports CA"],
+            ["nbc-sports-california-plus"] = ["NBCSCA+"],
+            ["nbc-sports-philadelphia"] = ["NBC Sports Phil"],
+            ["nbc-sports-philadelphia-plus"] = ["NBC Sports Phil +"],
+            ["chicago-sports-network"] = ["CHSN"],
+            ["nesn"] = ["NESN"],
+            ["nesn-plus"] = ["NESN+"],
+            ["sny"] = ["SNY"],
+            ["space-city-home-network"] = ["Space City Home Network"],
+            ["space-city-home-network-alternate"] = ["Space City Home (Alt.)", "Space City Home Network 2"],
+            ["spectrum-sportsnet-lakers"] = ["Spectrum Sports Net"],
+            ["spectrum-sportsnet-dodgers"] = ["SportsNet LA"],
+            ["yes"] = ["YES"],
+            ["sportsnet-one"] = ["Sportsnet One"],
+            ["fanduel-sports-network-west"] = ["FanDuel SN West"],
+        };
+
+        var allByKey = SportsNetworkTable.All.ToDictionary(static d => d.Key, StringComparer.Ordinal);
+        Assert.Equal("beIN Sports en Español", allByKey["bein-sports-espanol"].DisplayName);
+
+        var index = SportsNetworkTable.BuildEspnBroadcastIndex();
+        foreach (var (key, expectedNames) in expectedByKey)
+        {
+            Assert.True(allByKey.TryGetValue(key, out var def), $"Mapped key '{key}' is missing from SportsNetworkTable.All.");
+            Assert.Equal(expectedNames, def!.EspnBroadcastNames);
+            foreach (var name in expectedNames)
+            {
+                Assert.True(index.TryGetValue(name, out var mappedKeys), $"ESPN broadcast name '{name}' missing from index.");
+                Assert.Contains(key, mappedKeys, StringComparer.Ordinal);
+            }
+        }
+
+        // No unmapped network carries ESPN broadcast names.
+        foreach (var def in SportsNetworkTable.All)
+        {
+            if (!expectedByKey.ContainsKey(def.Key))
+            {
+                Assert.Empty(def.EspnBroadcastNames);
+            }
+        }
+
+        string[] excludedNames =
+        {
+            "ABC", "CBS", "Fox", "FOX", "NBC",
+            "ESPN+", "Peacock", "Prime Video", "Apple TV", "Apple TV+", "Netflix",
+            "Sportsnet",
+        };
+        foreach (var excluded in excludedNames)
+        {
+            Assert.False(index.ContainsKey(excluded), $"Excluded ESPN broadcast name '{excluded}' must not be mapped.");
+        }
+    }
+
+    [Fact]
+    public void BroadcastLinking_DefaultTable_LinksUsaNet_SkipsExcluded_AndLinksAdminNetworkOverride()
+    {
+        var now = new DateTimeOffset(2026, 12, 21, 14, 0, 0, TimeSpan.Zero);
+        var start = now.AddHours(2);
+
+        var usaGame = new ScheduledGame(
+            "nhl",
+            "NYR @ BOS",
+            start.UtcDateTime,
+            new[] { "new york rangers", "rangers", "nyr" },
+            new[] { "boston bruins", "bruins", "bos" },
+            EventId: "85101",
+            Away: new ScheduledTeam("13", "New York Rangers", "NYR"),
+            Home: new ScheduledTeam("1", "Boston Bruins", "BOS"),
+            State: "pre",
+            Broadcasts: new[] { new ScheduledBroadcast("national", new[] { "USA Net" }) });
+
+        var excludedGame = new ScheduledGame(
+            "nba",
+            "LAL @ BOS",
+            start.AddMinutes(30).UtcDateTime,
+            new[] { "los angeles lakers", "lakers", "lal" },
+            new[] { "boston celtics", "celtics", "bos" },
+            EventId: "85102",
+            Away: new ScheduledTeam("13", "Los Angeles Lakers", "LAL"),
+            Home: new ScheduledTeam("2", "Boston Celtics", "BOS"),
+            State: "pre",
+            Broadcasts: new[]
+            {
+                new ScheduledBroadcast("national", new[]
+                {
+                    "ABC", "CBS", "Fox", "NBC", "ESPN+", "Peacock", "Prime Video", "Apple TV", "Netflix", "Sportsnet",
+                }),
+            });
+
+        var usaChannel = new GameGuideChannel("b1:301", "301", "[USA] USA Network HD", "USA SPORTS", null, null, 0);
+        var overrideChannel = new GameGuideChannel("b1:302", "302", "Custom Feed 9", "GENERAL", null, null, 1);
+        var espnPlusChannel = new GameGuideChannel("b1:303", "303", "[USA] ESPN+", "USA SPORTS", null, null, 2);
+        var sportsnetOneChannel = new GameGuideChannel("b1:304", "304", "[CA] Sportsnet One", "CA SPORTS", null, null, 3);
+
+        var emptyTeams = SportsTeamCatalog.Empty;
+        var classifications = new Dictionary<string, SportsChannelClassification>(StringComparer.Ordinal)
+        {
+            [usaChannel.ChannelId] = SportsChannelClassifier.Classify(usaChannel.Name, usaChannel.Group, emptyTeams),
+            [overrideChannel.ChannelId] = SportsChannelClassifier.Classify(
+                overrideChannel.Name,
+                overrideChannel.Group,
+                emptyTeams,
+                SportsChannelOverride.ForNetwork("usa-network", "Main Feed")),
+            [espnPlusChannel.ChannelId] = SportsChannelClassifier.Classify(espnPlusChannel.Name, espnPlusChannel.Group, emptyTeams),
+            [sportsnetOneChannel.ChannelId] = SportsChannelClassifier.Classify(sportsnetOneChannel.Name, sportsnetOneChannel.Group, emptyTeams),
+        };
+
+        // Uses the DEFAULT network table (networkDefinitions omitted).
+        var snapshot = GameIndex.Build(
+            [usaChannel, overrideChannel, espnPlusChannel, sportsnetOneChannel],
+            [],
+            [],
+            [usaGame, excludedGame],
+            now,
+            classifications: classifications);
+
+        var linkedUsa = Assert.Single(snapshot.Games);
+        Assert.Equal("espn:85101", linkedUsa.Id);
+        Assert.Equal(2, linkedUsa.Channels!.Count);
+
+        var autoLink = Assert.Single(linkedUsa.Channels, c => c.ChannelId == "b1:301");
+        Assert.Equal("broadcast", autoLink.Source);
+        Assert.False(autoLink.Confirmed);
+
+        var overrideLink = Assert.Single(linkedUsa.Channels, c => c.ChannelId == "b1:302");
+        Assert.Equal("broadcast", overrideLink.Source);
+        Assert.False(overrideLink.Confirmed);
+        Assert.Equal("Main Feed", overrideLink.Label);
+
+        Assert.DoesNotContain(snapshot.Games, g => g.Id == "espn:85102");
+    }
+
+    [Fact]
     public void Overtime_InPastFourHourWindow_StaysOnNow_AndPreOrDelayedIsNotOnNow()
     {
         var gameStart = new DateTime(2026, 12, 21, 18, 0, 0, DateTimeKind.Utc);

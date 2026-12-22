@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
+using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Provisioning;
 using Grainwave.LiveGateway.Sports;
 using Grainwave.Sports;
@@ -327,6 +328,66 @@ public sealed class SportsEndpointTests : IDisposable
             Assert.True(
                 response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound,
                 $"{url} returned {(int)response.StatusCode}");
+        }
+    }
+
+    [Fact]
+    public async Task GameDetailAndEnrichment_TitleOnlyGameWithNoVisibleChannels_Returns404GameNotFound()
+    {
+        using var factory = CreateFactory();
+        await EnableUserAsync(factory, "42", "alice", "alpha");
+        await EnableUserAsync(factory, "43", "bob", "beta");
+        await WarmAsync(factory);
+
+        var channelCatalog = factory.Services.GetRequiredService<IChannelCatalog>();
+        var alphaSnapshot = await channelCatalog.GetSnapshotAsync("alpha");
+        Assert.NotNull(alphaSnapshot);
+        var alphaChannel = alphaSnapshot!.Channels[0];
+        var encodedAlphaChannelId = SportsChannelId.Encode("alpha", alphaChannel.Id);
+
+        const string titleOnlyId = "t:hiddenchan001";
+        var start = FixtureNow.AddHours(1);
+        var end = FixtureNow.AddHours(3);
+        var titleOnlyGame = new ChannelGame(
+            titleOnlyId,
+            "nba",
+            "Secret Exhibition",
+            start,
+            end,
+            "Team A",
+            "Team B",
+            [new ChannelGameChannel(encodedAlphaChannelId, "101", alphaChannel.Name, "linear", "Secret Exhibition", start, end)]);
+
+        var leagueSchedules = factory.Services.GetRequiredService<LeagueScheduleService>();
+        var scheduleCatalog = factory.Services.GetRequiredService<ScheduleCatalog>();
+        scheduleCatalog.PublishBuild(
+            [titleOnlyGame],
+            new EspnWindowResult([], false, leagueSchedules.GetHealth()),
+            FixtureNow.UtcDateTime.AddSeconds(1));
+
+        using var aliceClient = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var bobClient = CreateClientForPort(factory, PublicPort, BobToken);
+
+        using (var aliceDetail = await aliceClient.GetAsync($"/livetv/api/v1/sports/games/{titleOnlyId}?tz={FixtureTimeZone}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, aliceDetail.StatusCode);
+        }
+
+        using (var aliceEnrichment = await aliceClient.GetAsync($"/livetv/api/v1/sports/games/{titleOnlyId}/enrichment"))
+        {
+            Assert.Equal(HttpStatusCode.OK, aliceEnrichment.StatusCode);
+        }
+
+        using (var bobDetail = await bobClient.GetAsync($"/livetv/api/v1/sports/games/{titleOnlyId}?tz={FixtureTimeZone}"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, bobDetail.StatusCode);
+            Assert.Equal(GatewayProblemCodes.GameNotFound, await ReadProblemCodeAsync(bobDetail));
+        }
+
+        using (var bobEnrichment = await bobClient.GetAsync($"/livetv/api/v1/sports/games/{titleOnlyId}/enrichment"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, bobEnrichment.StatusCode);
+            Assert.Equal(GatewayProblemCodes.GameNotFound, await ReadProblemCodeAsync(bobEnrichment));
         }
     }
 

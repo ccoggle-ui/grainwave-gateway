@@ -106,15 +106,12 @@ public sealed class ChannelLayoutProjection : IChannelLayoutProjection
         }
 
         var overridesById = new Dictionary<int, ChannelGroupOverride>(layout.Groups.Count);
-        var explicitTargets = new HashSet<int>();
         foreach (var ov in layout.Groups)
         {
             overridesById[ov.GroupId] = ov;
-            if (ov.MergeTargetId is int target && target != 0)
-            {
-                explicitTargets.Add(target);
-            }
         }
+
+        var protectedTargets = CollectProtectedTargets(layout);
 
         var mergedById = new Dictionary<int, (MergedChannelGroup Group, int DeclarationIndex)>(layout.MergedGroups.Count);
         for (var i = 0; i < layout.MergedGroups.Count; i++)
@@ -133,10 +130,11 @@ public sealed class ChannelLayoutProjection : IChannelLayoutProjection
         foreach (var rawGroup in raw.Groups)
         {
             var effectiveId = ResolveEffectiveGroupId(
-                rawGroup,
+                rawGroup.Id,
+                rawGroup.Name,
                 overridesById,
                 mergedById,
-                explicitTargets,
+                protectedTargets,
                 layout.NameRules);
 
             rawToEffectiveGroupId[rawGroup.Id] = effectiveId;
@@ -293,44 +291,72 @@ public sealed class ChannelLayoutProjection : IChannelLayoutProjection
             projectedChannelsBuilder.ToImmutable());
     }
 
-    private static int ResolveEffectiveGroupId(
-        CatalogGroup rawGroup,
-        Dictionary<int, ChannelGroupOverride> overridesById,
-        Dictionary<int, (MergedChannelGroup Group, int DeclarationIndex)> mergedById,
-        HashSet<int> explicitTargets,
+    internal static HashSet<int> CollectProtectedTargets(ChannelGroupLayoutDocument layout)
+    {
+        var protectedTargets = new HashSet<int>();
+        foreach (var ov in layout.Groups)
+        {
+            if (ov.MergeTargetId is int target && target > 0 && target != ov.GroupId)
+            {
+                protectedTargets.Add(target);
+            }
+        }
+
+        foreach (var rule in layout.NameRules)
+        {
+            if (rule.MergeTargetId > 0 && IsValidNameRule(rule))
+            {
+                protectedTargets.Add(rule.MergeTargetId);
+            }
+        }
+
+        return protectedTargets;
+    }
+
+    internal static int ResolveEffectiveGroupId<TMerged>(
+        int rawGroupId,
+        string rawGroupName,
+        IReadOnlyDictionary<int, ChannelGroupOverride> overridesById,
+        IReadOnlyDictionary<int, TMerged> mergedById,
+        IReadOnlySet<int> protectedTargets,
         IReadOnlyList<ChannelGroupNameRule> nameRules)
     {
-        if (overridesById.TryGetValue(rawGroup.Id, out var ov)
+        if (overridesById.TryGetValue(rawGroupId, out var ov)
             && ov.MergeTargetId is int explicitTarget
-            && explicitTarget != rawGroup.Id
+            && explicitTarget != rawGroupId
             && IsValidRuntimeTarget(explicitTarget, mergedById))
         {
             return explicitTarget;
         }
 
-        // Do not let a name rule merge away a group that another group explicitly targets.
-        if (explicitTargets.Contains(rawGroup.Id))
+        // Do not let a name rule merge away a group targeted by an explicit override or name rule.
+        if (protectedTargets.Contains(rawGroupId))
         {
-            return rawGroup.Id;
+            return rawGroupId;
         }
 
         for (var i = 0; i < nameRules.Count; i++)
         {
             var rule = nameRules[i];
-            if (!MatchesRule(rawGroup.Name, rule))
+            if (!MatchesRule(rawGroupName, rule))
             {
                 continue;
             }
 
-            if (rule.MergeTargetId != rawGroup.Id
+            if (rule.MergeTargetId != rawGroupId
                 && IsValidRuntimeTarget(rule.MergeTargetId, mergedById))
             {
                 return rule.MergeTargetId;
             }
         }
 
-        return rawGroup.Id;
+        return rawGroupId;
     }
+
+    private static bool IsValidNameRule(ChannelGroupNameRule rule) =>
+        !string.IsNullOrWhiteSpace(rule.Pattern)
+        && (string.Equals(rule.Match, ChannelGroupNameRuleMatchTypes.Exact, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(rule.Match, ChannelGroupNameRuleMatchTypes.Prefix, StringComparison.OrdinalIgnoreCase));
 
     private static bool MatchesRule(string groupName, ChannelGroupNameRule rule)
     {
@@ -347,9 +373,9 @@ public sealed class ChannelLayoutProjection : IChannelLayoutProjection
         return false;
     }
 
-    private static bool IsValidRuntimeTarget(
+    private static bool IsValidRuntimeTarget<TMerged>(
         int targetId,
-        Dictionary<int, (MergedChannelGroup Group, int DeclarationIndex)> mergedById) =>
+        IReadOnlyDictionary<int, TMerged> mergedById) =>
         targetId > 0 || (targetId < 0 && mergedById.ContainsKey(targetId));
 
     private static void WriteLengthPrefixedString(IncrementalHash hasher, string value)

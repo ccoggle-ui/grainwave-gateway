@@ -648,13 +648,132 @@ public sealed class SportsRebuildChainTests : IDisposable
         using var provider = services.BuildServiceProvider();
 
         var directGameIndex = provider.GetRequiredService<GameIndexHostedService>();
-        var hostedGameIndex = Assert.Single(provider.GetServices<IHostedService>().OfType<GameIndexHostedService>());
+        var hostedServices = provider.GetServices<IHostedService>().ToList();
+        var hostedGameIndex = Assert.Single(hostedServices.OfType<GameIndexHostedService>());
         Assert.Same(directGameIndex, hostedGameIndex);
         Assert.Same(directGameIndex, provider.GetRequiredService<ISportsRebuildTrigger>());
 
+        var loaderIndex = hostedServices.FindIndex(static s => s is SportsChannelOverrideLoaderHostedService);
+        var gameIndexPos = hostedServices.FindIndex(static s => s is GameIndexHostedService);
+        Assert.True(loaderIndex >= 0 && loaderIndex < gameIndexPos,
+            $"Expected SportsChannelOverrideLoaderHostedService ({loaderIndex}) before GameIndexHostedService ({gameIndexPos}).");
+
         var directRefresher = provider.GetRequiredService<SportsCatalogRefresher>();
-        var hostedRefresher = Assert.Single(provider.GetServices<IHostedService>().OfType<SportsCatalogRefresher>());
+        var hostedRefresher = Assert.Single(hostedServices.OfType<SportsCatalogRefresher>());
         Assert.Same(directRefresher, hostedRefresher);
+    }
+
+    [Fact]
+    public async Task GameIndexHostedService_FirstBuildEnsuresOverridesLoaded_RegardlessOfLoaderRegistration()
+    {
+        var clock = new ManualTimeProvider(BaseNow);
+        var persistence = new SeededOverridePersistence(
+            new StoredSportsChannelOverrideDocument(
+                "alpha",
+                Revision: 3,
+                DocumentJson: """[{"channelId":"alpha:101","channelName":"Feed","kind":"network","networkKey":"espn"}]""",
+                UpdatedAt: "2026-12-03T00:00:00Z",
+                UpdatedBy: "root"));
+        var overrideStore = new SportsChannelOverrideStore(
+            persistence,
+            NullLogger<SportsChannelOverrideStore>.Instance);
+
+        long observedRevisionDuringFirstBuild = -1;
+        var espnClientFactory = new SingleHandlerHttpClientFactory(new StaticHttpHandler(EmptyEspnScoreboardJson));
+        using var leagueSchedules = new LeagueScheduleService(
+            espnClientFactory,
+            NullLogger<LeagueScheduleService>.Instance,
+            scoreboardBaseUrl: "http://espn.test",
+            timeProvider: clock,
+            optionsProvider: () => new SportsOptions { ScheduleDays = 1 });
+
+        var guideSource = new CallbackGameGuideSource(() =>
+        {
+            if (observedRevisionDuringFirstBuild < 0)
+            {
+                observedRevisionDuringFirstBuild = overrideStore.GetSnapshot("alpha").Revision;
+            }
+        });
+
+        var gameIndex = new GameIndex(
+            leagueSchedules,
+            guideSource,
+            teamarrSource: null,
+            NullLogger<GameIndex>.Instance,
+            clock,
+            () => new SportsOptions { ScheduleDays = 1 });
+
+        using var service = new GameIndexHostedService(
+            gameIndex,
+            NullLogger<GameIndexHostedService>.Instance,
+            timeProvider: clock,
+            overrideStore: overrideStore);
+
+        var rebuilt = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.IndexRebuilt += (_, _) => rebuilt.TrySetResult();
+
+        await service.StartAsync(CancellationToken.None);
+        try
+        {
+            await rebuilt.Task.WaitAsync(GateTimeout);
+            Assert.Equal(3L, observedRevisionDuringFirstBuild);
+            Assert.Equal(1, persistence.ListCalls);
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task GameIndexHostedService_FailedOverrideLoad_StillStartsAndLogsWarning()
+    {
+        var clock = new ManualTimeProvider(BaseNow);
+        var overrideStore = new SportsChannelOverrideStore(
+            new FailingOverridePersistence(),
+            NullLogger<SportsChannelOverrideStore>.Instance);
+        var logger = new CapturingLogger<GameIndexHostedService>();
+
+        var espnClientFactory = new SingleHandlerHttpClientFactory(new StaticHttpHandler(EmptyEspnScoreboardJson));
+        using var leagueSchedules = new LeagueScheduleService(
+            espnClientFactory,
+            NullLogger<LeagueScheduleService>.Instance,
+            scoreboardBaseUrl: "http://espn.test",
+            timeProvider: clock,
+            optionsProvider: () => new SportsOptions { ScheduleDays = 1 });
+
+        var gameIndex = new GameIndex(
+            leagueSchedules,
+            new EmptyGameGuideSource(),
+            teamarrSource: null,
+            NullLogger<GameIndex>.Instance,
+            clock,
+            () => new SportsOptions { ScheduleDays = 1 });
+
+        using var service = new GameIndexHostedService(
+            gameIndex,
+            logger,
+            timeProvider: clock,
+            overrideStore: overrideStore);
+
+        var rebuilt = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.IndexRebuilt += (_, _) => rebuilt.TrySetResult();
+
+        await service.StartAsync(CancellationToken.None);
+        try
+        {
+            await rebuilt.Task.WaitAsync(GateTimeout);
+            Assert.NotNull(gameIndex.Current);
+            Assert.Equal(1, gameIndex.Current!.BuildSequence);
+            Assert.Contains(
+                logger.Entries,
+                entry => entry.Level == LogLevel.Warning
+                    && entry.Message.Contains("overrides", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
     }
 
     private const string EmptyTeamarrJson = """{"total":0,"channels":[]}""";
@@ -796,6 +915,58 @@ public sealed class SportsRebuildChainTests : IDisposable
             EffectiveLogoId: null,
             EffectiveTvgId: $"tvg-{id}",
             EffectiveEpgDataId: null);
+
+    private sealed class CallbackGameGuideSource(Action onGetChannels) : IGameGuideSource
+    {
+        public IReadOnlyList<GameGuideChannel> GetChannels()
+        {
+            onGetChannels();
+            return [];
+        }
+
+        public IReadOnlyList<GameGuideProgramme> GetProgrammes(DateTimeOffset fromUtc, DateTimeOffset toUtc) => [];
+    }
+
+    private sealed class SeededOverridePersistence(params StoredSportsChannelOverrideDocument[] docs)
+        : ISportsChannelOverridePersistence
+    {
+        private int _listCalls;
+        public int ListCalls => Volatile.Read(ref _listCalls);
+
+        public Task<IReadOnlyList<StoredSportsChannelOverrideDocument>> ListSportsChannelOverrideDocumentsAsync(
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _listCalls);
+            return Task.FromResult<IReadOnlyList<StoredSportsChannelOverrideDocument>>(docs);
+        }
+
+        public Task<StoredSportsChannelOverrideDocument?> GetSportsChannelOverrideDocumentAsync(
+            string backendId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(docs.FirstOrDefault(d => d.BackendId == backendId));
+
+        public Task<ReplaceSportsChannelOverridesResult> ReplaceSportsChannelOverridesAsync(
+            ReplaceSportsChannelOverridesCommand command,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+    }
+
+    private sealed class FailingOverridePersistence : ISportsChannelOverridePersistence
+    {
+        public Task<IReadOnlyList<StoredSportsChannelOverrideDocument>> ListSportsChannelOverrideDocumentsAsync(
+            CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("Simulated SQLite read failure");
+
+        public Task<StoredSportsChannelOverrideDocument?> GetSportsChannelOverrideDocumentAsync(
+            string backendId,
+            CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("Simulated SQLite read failure");
+
+        public Task<ReplaceSportsChannelOverridesResult> ReplaceSportsChannelOverridesAsync(
+            ReplaceSportsChannelOverridesCommand command,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+    }
 
     private sealed class GameIndexHarness : IDisposable
     {

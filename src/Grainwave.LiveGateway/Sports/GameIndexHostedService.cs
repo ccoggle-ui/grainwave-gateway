@@ -30,6 +30,7 @@ public sealed class GameIndexHostedService : BackgroundService, ISportsRebuildTr
     private readonly IGuideIndex? _guideIndex;
     private readonly IChannelCatalog? _channelCatalog;
     private readonly ISportsTeamCatalogProvider? _teamCatalog;
+    private readonly SportsChannelOverrideStore? _overrideStore;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<GameIndexHostedService> _logger;
     private readonly CoalescingSignal _signal = new();
@@ -45,6 +46,7 @@ public sealed class GameIndexHostedService : BackgroundService, ISportsRebuildTr
     /// <param name="channelCatalog">Optional channel catalog, whose ETag changes trigger a rebuild.</param>
     /// <param name="teamCatalog">Optional team catalogue provider, waited on before the first build and subscribed for changes.</param>
     /// <param name="timeProvider">Optional clock used for timers and the startup wait timeout.</param>
+    /// <param name="overrideStore">Optional sports channel override store, ensured loaded before the first build.</param>
     public GameIndexHostedService(
         GameIndex gameIndex,
         ILogger<GameIndexHostedService> logger,
@@ -52,7 +54,8 @@ public sealed class GameIndexHostedService : BackgroundService, ISportsRebuildTr
         IGuideIndex? guideIndex = null,
         IChannelCatalog? channelCatalog = null,
         ISportsTeamCatalogProvider? teamCatalog = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        SportsChannelOverrideStore? overrideStore = null)
     {
         ArgumentNullException.ThrowIfNull(gameIndex);
         ArgumentNullException.ThrowIfNull(logger);
@@ -64,6 +67,7 @@ public sealed class GameIndexHostedService : BackgroundService, ISportsRebuildTr
         _channelCatalog = channelCatalog;
         _teamCatalog = teamCatalog;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _overrideStore = overrideStore;
     }
 
     /// <summary>
@@ -92,6 +96,11 @@ public sealed class GameIndexHostedService : BackgroundService, ISportsRebuildTr
 
         try
         {
+            if (_overrideStore is not null)
+            {
+                await EnsureOverridesLoadedAsync(stoppingToken).ConfigureAwait(false);
+            }
+
             if (_teamCatalog is not null)
             {
                 await WaitForTeamCatalogLoadedAsync(stoppingToken).ConfigureAwait(false);
@@ -198,6 +207,24 @@ public sealed class GameIndexHostedService : BackgroundService, ISportsRebuildTr
         ChannelCatalogSnapshotChangedEventArgs args) => RequestRebuild();
 
     private void OnTeamCatalogChanged(object? sender, EventArgs args) => RequestRebuild();
+
+    private async Task EnsureOverridesLoadedAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await _overrideStore!.EnsureLoadedAsync(stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Sports channel overrides did not load cleanly before the initial game index build; building anyway");
+        }
+    }
 
     private async Task WaitForTeamCatalogLoadedAsync(CancellationToken stoppingToken)
     {

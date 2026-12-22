@@ -163,22 +163,9 @@ public sealed partial class SqliteStore
 
         var currentRevision = existingRow?.Revision ?? 0;
         var nextSyntheticId = existingRow?.NextSyntheticId ?? -1;
-        var existingDocument = existingRow is null
-            ? ChannelGroupLayoutDocument.Empty
-            : DeserializeLayoutDocument(existingRow.DocumentJson);
         var currentETag = existingRow is null
             ? ComputeChannelGroupLayoutETag(normalizedBackendId, 0, EmptyChannelGroupLayoutJson)
             : ComputeChannelGroupLayoutETag(normalizedBackendId, existingRow.Revision, existingRow.DocumentJson);
-
-        var preservedPositiveTargets = CollectPositiveTargets(existingDocument);
-        var validation = ChannelGroupLayoutValidator.ValidateAndNormalize(
-            document,
-            knownRawGroupIds,
-            preservedPositiveTargets);
-        if (!validation.IsValid)
-        {
-            return ChannelGroupLayoutPutResult.ValidationFailed(validation.Errors);
-        }
 
         if (expectedRevision.HasValue && currentRevision != expectedRevision.Value)
         {
@@ -188,6 +175,20 @@ public sealed partial class SqliteStore
         if (ifMatch is not null && !ifMatch.Matches(currentETag))
         {
             return ChannelGroupLayoutPutResult.Conflict(currentRevision, currentETag);
+        }
+
+        var existingDocument = existingRow is null
+            ? ChannelGroupLayoutDocument.Empty
+            : DeserializeLayoutDocument(existingRow.DocumentJson);
+
+        var preservedPositiveTargets = CollectPositiveTargets(existingDocument);
+        var validation = ChannelGroupLayoutValidator.ValidateAndNormalize(
+            document,
+            knownRawGroupIds,
+            preservedPositiveTargets);
+        if (!validation.IsValid)
+        {
+            return ChannelGroupLayoutPutResult.ValidationFailed(validation.Errors);
         }
 
         var existingActiveMergedIds = new HashSet<int>();

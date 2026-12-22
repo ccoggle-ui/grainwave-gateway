@@ -124,31 +124,24 @@ public sealed class SportsChannelOverrideStore : ISportsChannelOverrideStore
     }
 
     /// <summary>
-    /// Loads all stored override documents from SQLite into memory.
+    /// Ensures stored override documents have been loaded from SQLite into memory at least once.
     /// </summary>
-    public async Task LoadAllAsync(CancellationToken cancellationToken = default)
+    public async Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
     {
+        if (_loaded)
+        {
+            return;
+        }
+
         await _loadLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var rows = await _persistence
-                .ListSportsChannelOverrideDocumentsAsync(cancellationToken)
-                .ConfigureAwait(false);
-
-            var next = new Dictionary<string, CachedBackendDocument>(rows.Count, StringComparer.Ordinal);
-            foreach (var row in rows)
+            if (_loaded)
             {
-                var entries = DeserializeEntries(row.BackendId, row.DocumentJson);
-                next[row.BackendId] = BuildCached(row.Revision, entries);
+                return;
             }
 
-            _cache.Clear();
-            foreach (var (backendId, value) in next)
-            {
-                _cache[backendId] = value;
-            }
-
-            _loaded = true;
+            await LoadAllLockedAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -157,9 +150,49 @@ public sealed class SportsChannelOverrideStore : ISportsChannelOverrideStore
     }
 
     /// <summary>
+    /// Loads all stored override documents from SQLite into memory.
+    /// </summary>
+    public async Task LoadAllAsync(CancellationToken cancellationToken = default)
+    {
+        await _loadLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await LoadAllLockedAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _loadLock.Release();
+        }
+    }
+
+    private async Task LoadAllLockedAsync(CancellationToken cancellationToken)
+    {
+        var rows = await _persistence
+            .ListSportsChannelOverrideDocumentsAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var row in rows)
+        {
+            var entries = DeserializeEntries(row.BackendId, row.DocumentJson);
+            CacheDocument(row.BackendId, BuildCached(row.Revision, entries));
+        }
+
+        _loaded = true;
+    }
+
+    /// <summary>
     /// Returns the full override document (including channel names and labels) for <paramref name="backendId"/>.
     /// </summary>
     public async Task<SportsChannelOverrideDocument> GetDocumentAsync(
+        string backendId,
+        CancellationToken cancellationToken = default)
+        => (await GetDocumentAndSnapshotAsync(backendId, cancellationToken).ConfigureAwait(false)).Document;
+
+    /// <summary>
+    /// Returns the full override document and matching classifier snapshot from a single
+    /// consistent cache entry for <paramref name="backendId"/>.
+    /// </summary>
+    public async Task<(SportsChannelOverrideDocument Document, SportsChannelOverrideSnapshot Snapshot)> GetDocumentAndSnapshotAsync(
         string backendId,
         CancellationToken cancellationToken = default)
     {
@@ -167,12 +200,12 @@ public sealed class SportsChannelOverrideStore : ISportsChannelOverrideStore
 
         if (_cache.TryGetValue(backendId, out var cached))
         {
-            return cached.Document;
+            return (cached.Document, cached.Snapshot);
         }
 
         if (_loaded)
         {
-            return SportsChannelOverrideDocument.Empty;
+            return (SportsChannelOverrideDocument.Empty, SportsChannelOverrideSnapshot.Empty);
         }
 
         var stored = await _persistence
@@ -181,13 +214,17 @@ public sealed class SportsChannelOverrideStore : ISportsChannelOverrideStore
 
         if (stored is null)
         {
-            return SportsChannelOverrideDocument.Empty;
+            if (_cache.TryGetValue(backendId, out var raced))
+            {
+                return (raced.Document, raced.Snapshot);
+            }
+
+            return (SportsChannelOverrideDocument.Empty, SportsChannelOverrideSnapshot.Empty);
         }
 
         var entries = DeserializeEntries(backendId, stored.DocumentJson);
-        var built = BuildCached(stored.Revision, entries);
-        _cache.TryAdd(backendId, built);
-        return built.Document;
+        var winner = CacheDocument(backendId, BuildCached(stored.Revision, entries));
+        return (winner.Document, winner.Snapshot);
     }
 
     /// <summary>
@@ -248,15 +285,21 @@ public sealed class SportsChannelOverrideStore : ISportsChannelOverrideStore
         if (result.PreconditionFailed)
         {
             var currentEntries = DeserializeEntries(backendId, result.DocumentJson);
-            var currentDoc = new SportsChannelOverrideDocument(result.Revision, currentEntries);
-            _cache[backendId] = BuildCached(result.Revision, currentEntries);
-            return new SportsChannelOverrideWriteResult(PreconditionFailed: true, currentDoc);
+            var currentCached = BuildCached(result.Revision, currentEntries);
+            CacheDocument(backendId, currentCached);
+            return new SportsChannelOverrideWriteResult(PreconditionFailed: true, currentCached.Document);
         }
 
         var updated = BuildCached(result.Revision, sorted);
-        _cache[backendId] = updated;
+        CacheDocument(backendId, updated);
         return new SportsChannelOverrideWriteResult(PreconditionFailed: false, updated.Document);
     }
+
+    private CachedBackendDocument CacheDocument(string backendId, CachedBackendDocument candidate) =>
+        _cache.AddOrUpdate(
+            backendId,
+            candidate,
+            (_, existing) => candidate.Document.Revision >= existing.Document.Revision ? candidate : existing);
 
     private IReadOnlyList<SportsChannelOverrideEntry> DeserializeEntries(string backendId, string json)
     {
@@ -314,7 +357,7 @@ public sealed class SportsChannelOverrideLoaderHostedService(
     {
         try
         {
-            await store.LoadAllAsync(cancellationToken).ConfigureAwait(false);
+            await store.EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
