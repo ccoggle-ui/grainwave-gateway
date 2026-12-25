@@ -82,6 +82,13 @@ public sealed class GatewayOptionsValidator : IValidateOptions<GatewayOptions>
                 $"GRAINWAVE_MAX_AUDIO_TRANSCODES must be an integer between 0 and {MaxAllowedStreams}.");
         }
 
+        if (options.LivePauseSeconds != 0
+            && options.LivePauseSeconds is < GatewayOptions.MinLivePauseSeconds or > GatewayOptions.MaxLivePauseSeconds)
+        {
+            failures.Add(
+                $"GRAINWAVE_LIVE_PAUSE_SECONDS must be 0 or an integer between {GatewayOptions.MinLivePauseSeconds} and {GatewayOptions.MaxLivePauseSeconds}.");
+        }
+
         if (string.IsNullOrWhiteSpace(options.DataDir))
         {
             failures.Add("GRAINWAVE_DATA_DIR must not be empty.");

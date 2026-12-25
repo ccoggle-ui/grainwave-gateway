@@ -43,13 +43,15 @@ public static class GatewayEndpoints
                 ?? $"{request.Scheme}://{request.Host}{request.PathBase}";
             // Resolved defensively: a host that composes part of the gateway has no fixture switch.
             var fixtureMode = context.RequestServices.GetService<SportsFixtureMode>();
+            var livePauseEnabled = gateway.LivePauseSeconds > 0;
 
             return Results.Ok(new GatewayInfoResponse(
                 GatewayVersion.Value,
-                fixtureMode is { Enabled: true } ? GatewayFeatures.AllWithFixtureMode : GatewayFeatures.All,
+                GatewayFeatures.For(fixtureMode is { Enabled: true }, livePauseEnabled),
                 gateway.SourceUrl,
                 gateway.LanBaseUrl,
-                streamBaseUrl));
+                streamBaseUrl,
+                livePauseEnabled ? gateway.LivePauseSeconds : null));
         });
 
         endpoints.MapGet("/api/v1/me", GetMeAsync)
@@ -79,8 +81,16 @@ public static class GatewayEndpoints
         endpoints.MapGet("/hls/{token}/{sequence:int}.ts", RelayHlsSegmentAsync)
             .AllowAnonymous();
 
+        endpoints.MapPost("/hls/{token}/pause", PauseHlsSessionAsync)
+            .AllowAnonymous();
+
+        endpoints.MapPost("/hls/{token}/resume", ResumeHlsSessionAsync)
+            .AllowAnonymous();
+
         // Ends an HLS session at once so its stream slot is free for the next channel, instead of
         // waiting out the idle sweep. The session URL is the credential, as for the GET routes.
+        endpoints.MapDelete("/hls/{token}", EndHlsSessionAsync)
+            .AllowAnonymous();
         endpoints.MapDelete("/hls/{token}/index.m3u8", EndHlsSessionAsync)
             .AllowAnonymous();
 
@@ -740,6 +750,7 @@ public static class GatewayEndpoints
     private static async Task<IResult> GetMeAsync(
         HttpContext context,
         IUserStore store,
+        [FromServices] IOptions<GatewayOptions> options,
         CancellationToken cancellationToken)
     {
         var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
@@ -750,7 +761,7 @@ public static class GatewayEndpoints
                 SiloAuthFailureCodes.LiveTvNotEnabled);
         }
 
-        return await BackfillAndRespondAsync(context, store, user, cancellationToken);
+        return await BackfillAndRespondAsync(context, store, user, options.Value.LivePauseSeconds, cancellationToken);
     }
 
     private static async Task<IResult> GetChannelsAsync(
@@ -801,6 +812,7 @@ public static class GatewayEndpoints
         [FromServices] IStreamAccountDirectory accounts,
         [FromServices] IChannelCatalog catalog,
         [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] HlsRelay hlsRelay,
         [FromServices] IBackendRegistry backends,
         [FromServices] IOptions<GatewayOptions> options,
         [FromServices] TimeProvider clock,
@@ -874,12 +886,55 @@ public static class GatewayEndpoints
             }
         }
 
-        // A variant is honoured only when this backend maps it to an Output Profile and its
-        // matching transcode cap (video or audio) allows any. Anything else (unknown name,
+        // HLS is for devices that cannot play a progressive stream, chiefly a Cast receiver, which
+        // cannot refresh a URL either: the session token lasts hours and the player re-presents it.
+        var hls = string.Equals(format, "hls", StringComparison.Ordinal);
+
+        var bodyResult = await TryReadStreamIssuanceRequestAsync(context, cancellationToken);
+        if (!bodyResult.Valid)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.ReplacesInvalid);
+        }
+
+        StreamToken? replacedClaims = null;
+        if (bodyResult.HasReplaces)
+        {
+            if (!hls || options.Value.LivePauseSeconds <= 0)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status400BadRequest,
+                    GatewayProblemCodes.ReplacesInvalid);
+            }
+
+            var replaceValidation = tokenCodec.ValidateIgnoringExpiry(bodyResult.Replaces);
+            if (!replaceValidation.IsValid
+                || replaceValidation.Token is not { IsHls: false } candidate
+                || !string.Equals(candidate.SiloUserId, confirmedAccount.SiloUserId, StringComparison.Ordinal)
+                || candidate.ChannelId != channelId
+                || !string.Equals(candidate.BackendId, confirmedAccount.BackendId, StringComparison.Ordinal)
+                || candidate.RevocationEpoch != confirmedAccount.RevocationEpoch)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status400BadRequest,
+                    GatewayProblemCodes.ReplacesInvalid);
+            }
+
+            replacedClaims = candidate;
+        }
+
+        // A hand-over keeps the replaced stream's variant regardless of the query string.
+        // Otherwise a variant is honoured only when this backend maps it to an Output Profile
+        // and its matching transcode cap (video or audio) allows any. Anything else (unknown name,
         // unmapped, cap of 0) is answered with the source stream and says so in the response,
         // so a client never assumes a transcode it will not get.
         var resolvedVariant = StreamVariants.Source;
-        if (variant is not null && StreamVariants.IsKnown(variant))
+        if (replacedClaims is not null)
+        {
+            resolvedVariant = replacedClaims.Variant;
+        }
+        else if (variant is not null && StreamVariants.IsKnown(variant))
         {
             var transcodeKind = StreamVariants.TranscodeKindFor(variant);
             var capAllows = transcodeKind switch
@@ -895,9 +950,6 @@ public static class GatewayEndpoints
             }
         }
 
-        // HLS is for devices that cannot play a progressive stream, chiefly a Cast receiver, which
-        // cannot refresh a URL either: the session token lasts hours and the player re-presents it.
-        var hls = string.Equals(format, "hls", StringComparison.Ordinal);
         var now = clock.GetUtcNow();
         var expiresAt = now.AddSeconds(hls ? StreamTokenCodec.HlsLifetimeSeconds : StreamTokenCodec.LifetimeSeconds);
         var token = tokenCodec.Issue(new StreamToken(
@@ -908,6 +960,11 @@ public static class GatewayEndpoints
             expiresAt.ToUnixTimeSeconds(),
             resolvedVariant,
             hls));
+
+        if (replacedClaims is not null)
+        {
+            hlsRelay.RegisterHandover(token, bodyResult.Replaces!);
+        }
 
         var streamBase = options.Value.StreamBaseUrl?.TrimEnd('/')
             ?? $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}";
@@ -944,6 +1001,7 @@ public static class GatewayEndpoints
         }
 
         var currentAccount = account!;
+        var tokenKey = ActiveStreamRegistry.ComputeTokenKey(token);
         var lastChangeWasGroup = false;
         const int MaxRegistrationAttempts = 3;
 
@@ -955,7 +1013,8 @@ public static class GatewayEndpoints
                 dispatcharrRecordingId: null,
                 transcodeKind: StreamVariants.TranscodeKindFor(claims.Variant),
                 groupId: currentAccount.GroupId,
-                groupStreamLimit: currentAccount.GroupLimit);
+                groupStreamLimit: currentAccount.GroupLimit,
+                tokenKey: tokenKey);
             if (registrationResult.Status != StreamRegistrationStatus.Registered
                 || registrationResult.Registration is null)
             {
@@ -1054,19 +1113,146 @@ public static class GatewayEndpoints
         return Results.Empty;
     }
 
-    private static IResult EndHlsSessionAsync(
+    private static async Task<IResult> PauseHlsSessionAsync(
+        string token,
+        [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] IStreamAccountDirectory accounts,
+        [FromServices] HlsRelay relay,
+        [FromServices] IOptions<GatewayOptions> options,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (options.Value.LivePauseSeconds <= 0)
+        {
+            return Results.NotFound();
+        }
+
+        var claims = ValidateHlsToken(tokenCodec, token, clock);
+        var account = claims is null ? null : await accounts.FindAsync(claims.SiloUserId, cancellationToken);
+        if (claims is null || !IsAccountAuthorizedForToken(account, claims))
+        {
+            return GatewayProblem.Result(StatusCodes.Status401Unauthorized, SiloAuthFailureCodes.InvalidCredential);
+        }
+
+        return relay.PauseSession(token) ? Results.NoContent() : Results.NotFound();
+    }
+
+    private static async Task<IResult> ResumeHlsSessionAsync(
+        string token,
+        [FromServices] StreamTokenCodec tokenCodec,
+        [FromServices] IStreamAccountDirectory accounts,
+        [FromServices] HlsRelay relay,
+        [FromServices] IOptions<GatewayOptions> options,
+        [FromServices] TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (options.Value.LivePauseSeconds <= 0)
+        {
+            return Results.NotFound();
+        }
+
+        var claims = ValidateHlsToken(tokenCodec, token, clock);
+        var account = claims is null ? null : await accounts.FindAsync(claims.SiloUserId, cancellationToken);
+        if (claims is null || !IsAccountAuthorizedForToken(account, claims))
+        {
+            return GatewayProblem.Result(StatusCodes.Status401Unauthorized, SiloAuthFailureCodes.InvalidCredential);
+        }
+
+        return relay.ResumeSession(token) ? Results.NoContent() : Results.NotFound();
+    }
+
+    private static async Task<IResult> EndHlsSessionAsync(
         string token,
         [FromServices] StreamTokenCodec tokenCodec,
         [FromServices] HlsRelay relay,
-        [FromServices] TimeProvider clock)
+        [FromServices] TimeProvider clock,
+        [FromQuery(Name = "return")] string? returnSlot = null)
     {
         if (ValidateHlsToken(tokenCodec, token, clock) is null)
         {
             return GatewayProblem.Result(StatusCodes.Status401Unauthorized, SiloAuthFailureCodes.InvalidCredential);
         }
 
-        relay.EndSession(token);
+        // return=1 gives the slot back to a replaced .ts stream that is still running, for a pause
+        // that failed before the app switched to the HLS session.
+        await relay.EndSessionAsync(token, returnSlot: string.Equals(returnSlot, "1", StringComparison.Ordinal));
         return Results.NoContent();
+    }
+
+    private static async Task<(bool Valid, bool HasReplaces, string? Replaces)> TryReadStreamIssuanceRequestAsync(
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        const int MaxBodyBytes = 4096;
+        if (context.Request.ContentLength == 0)
+        {
+            return (true, false, null);
+        }
+
+        if (context.Request.ContentLength > MaxBodyBytes)
+        {
+            return (false, true, null);
+        }
+
+        var buffer = new byte[MaxBodyBytes + 1];
+        var total = 0;
+        while (total < buffer.Length)
+        {
+            var read = await context.Request.Body.ReadAsync(
+                buffer.AsMemory(total, buffer.Length - total),
+                cancellationToken);
+            if (read == 0)
+            {
+                break;
+            }
+
+            total += read;
+        }
+
+        if (total == 0)
+        {
+            return (true, false, null);
+        }
+
+        if (total > MaxBodyBytes)
+        {
+            return (false, true, null);
+        }
+
+        var text = Encoding.UTF8.GetString(buffer, 0, total);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return (true, false, null);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return (false, true, null);
+            }
+
+            if (!doc.RootElement.TryGetProperty("replaces", out var prop)
+                || prop.ValueKind == JsonValueKind.Null)
+            {
+                return (true, false, null);
+            }
+
+            if (prop.ValueKind != JsonValueKind.String)
+            {
+                return (false, true, null);
+            }
+
+            var value = prop.GetString();
+            return string.IsNullOrWhiteSpace(value)
+                ? (false, true, null)
+                : (true, true, value);
+        }
+        catch (JsonException)
+        {
+            return (false, true, null);
+        }
     }
 
     private static StreamToken? ValidateHlsToken(StreamTokenCodec tokenCodec, string token, TimeProvider clock)
@@ -1186,6 +1372,7 @@ public static class GatewayEndpoints
         HttpContext context,
         IUserStore store,
         LiveTvUser user,
+        int livePauseSeconds,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(user.Username) && store is IUserUsernameBackfill backfill)
@@ -1199,21 +1386,23 @@ public static class GatewayEndpoints
             }
         }
 
-        return Me(user);
+        return Me(user, livePauseSeconds);
     }
 
-    private static IResult Me(LiveTvUser user)
+    private static IResult Me(LiveTvUser user, int livePauseSeconds)
     {
         var groupStreamLimit = user.GroupId is not null ? user.GroupLimit : null;
         var effectiveStreamLimit = groupStreamLimit is int groupLimit
             ? Math.Min(user.StreamLimit, groupLimit)
             : user.StreamLimit;
+        var livePauseEnabled = livePauseSeconds > 0;
         return Results.Ok(new MeResponse(
             user.Enabled,
             user.BackendId,
             effectiveStreamLimit,
-            GatewayFeatures.All,
-            groupStreamLimit));
+            GatewayFeatures.For(fixtureMode: false, livePauseEnabled),
+            groupStreamLimit,
+            livePauseEnabled ? livePauseSeconds : null));
     }
 }
 
@@ -1224,14 +1413,18 @@ public sealed record GatewayInfoResponse(
     IReadOnlyList<string> Features,
     string SourceUrl,
     string? LanBaseUrl,
-    string StreamBaseUrl);
+    string StreamBaseUrl,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? LivePauseSeconds = null);
 
 public sealed record MeResponse(
     bool Enabled,
     string BackendId,
     int StreamLimit,
     IReadOnlyList<string> Features,
-    int? GroupStreamLimit = null);
+    int? GroupStreamLimit = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? LivePauseSeconds = null);
 
 public sealed record SearchProgrammeHitDto(
     int ChannelId,
@@ -1251,6 +1444,7 @@ public sealed record StreamIssuanceResponse(
 internal static class GatewayFeatures
 {
     public const string ChannelsGroupLayout = "channels.groupLayout";
+    public const string LivePause = "live.pause";
 
     /// <summary>
     /// Capabilities the gateway currently implements. Later task batches append to this
@@ -1267,6 +1461,18 @@ internal static class GatewayFeatures
     /// dataset from live data.
     /// </summary>
     public static readonly string[] AllWithFixtureMode = [.. All, SportsFixtureMode.FeatureName];
+
+    public static readonly string[] AllWithLivePause = [.. All, LivePause];
+
+    public static readonly string[] AllWithFixtureModeAndLivePause = [.. All, SportsFixtureMode.FeatureName, LivePause];
+
+    public static string[] For(bool fixtureMode, bool livePause) => (fixtureMode, livePause) switch
+    {
+        (true, true) => AllWithFixtureModeAndLivePause,
+        (true, false) => AllWithFixtureMode,
+        (false, true) => AllWithLivePause,
+        (false, false) => All,
+    };
 }
 
 internal static class GatewayVersion

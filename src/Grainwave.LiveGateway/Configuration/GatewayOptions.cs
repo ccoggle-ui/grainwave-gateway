@@ -18,6 +18,9 @@ public sealed class GatewayOptions
     public const int DefaultMaxStreams = 6;
     public const int DefaultMaxTranscodes = 2;
     public const int DefaultMaxAudioTranscodes = 6;
+    public const int DefaultLivePauseSeconds = 0;
+    public const int MinLivePauseSeconds = 60;
+    public const int MaxLivePauseSeconds = 7200;
 
     private static readonly string[] DefaultSportsPriorityLeagues =
     [
@@ -69,6 +72,9 @@ public sealed class GatewayOptions
     /// <summary>Concurrent audio-transcoded (<c>aac</c>) streams; 0 refuses the <c>aac</c> variant.</summary>
     public int MaxAudioTranscodes { get; set; } = DefaultMaxAudioTranscodes;
 
+    /// <summary>Live pause buffer length in seconds; 0 disables live pause.</summary>
+    public int LivePauseSeconds { get; set; } = DefaultLivePauseSeconds;
+
     public string[] SportsPriorityLeagues { get; set; } = DefaultSportsPriorityLeagues;
 
     public static GatewayOptions FromConfiguration(IConfiguration configuration)
@@ -95,6 +101,7 @@ public sealed class GatewayOptions
         MaxStreams = ReadInt(configuration, "GRAINWAVE_MAX_STREAMS", DefaultMaxStreams);
         MaxTranscodes = ReadInt(configuration, "GRAINWAVE_MAX_TRANSCODES", DefaultMaxTranscodes);
         MaxAudioTranscodes = ReadInt(configuration, "GRAINWAVE_MAX_AUDIO_TRANSCODES", DefaultMaxAudioTranscodes);
+        LivePauseSeconds = ReadInt(configuration, "GRAINWAVE_LIVE_PAUSE_SECONDS", DefaultLivePauseSeconds);
         SportsPriorityLeagues = ReadList(
             configuration,
             "GRAINWAVE_SPORTS_PRIORITY_LEAGUES",

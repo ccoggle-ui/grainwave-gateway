@@ -72,6 +72,7 @@ public static class GatewayProblem
         GatewayProblemCodes.GroupNameTaken => "Stream group name already taken",
         GatewayProblemCodes.GroupHasMembers => "Stream group is in use",
         GatewayProblemCodes.Conflict => "Resource conflict",
+        GatewayProblemCodes.ReplacesInvalid => "Invalid replacement token",
         _ => "Permission denied",
     };
 
@@ -135,6 +136,8 @@ public static class GatewayProblem
             "The stream group cannot be deleted while users or default settings reference it.",
         GatewayProblemCodes.Conflict =>
             "The operation conflicts with an existing resource constraint.",
+        GatewayProblemCodes.ReplacesInvalid =>
+            "The replacement stream token is not valid for this user, channel, and backend.",
         _ => "The request was not authorized.",
     };
 
@@ -169,6 +172,7 @@ public static class GatewayProblemCodes
     public const string GroupNameTaken = "group_name_taken";
     public const string GroupHasMembers = "group_has_members";
     public const string Conflict = "conflict";
+    public const string ReplacesInvalid = "replaces_invalid";
 }
 
 public sealed record GatewayProblemBody(

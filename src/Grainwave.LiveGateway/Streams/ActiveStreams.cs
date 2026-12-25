@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Security.Cryptography;
+using System.Text;
 using Grainwave.LiveGateway.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -47,16 +49,20 @@ public sealed class StreamRegistration : IAsyncDisposable
         int? dispatcharrRecordingId = null,
         StreamRegistrationKind kind = StreamRegistrationKind.Stream,
         StreamTranscodeKind transcodeKind = StreamTranscodeKind.None,
-        string? groupId = null)
+        string? groupId = null,
+        string? tokenKey = null)
     {
         _registry = registry;
         _cancellation = cancellation;
+        CancellationToken = cancellation.Token;
         SiloUserId = siloUserId;
         ConnectionId = connectionId;
         DispatcharrRecordingId = dispatcharrRecordingId;
         Kind = kind;
         TranscodeKind = transcodeKind;
         GroupId = groupId;
+        TokenKey = tokenKey;
+        OwnsSlot = true;
     }
 
     public string SiloUserId { get; }
@@ -73,8 +79,22 @@ public sealed class StreamRegistration : IAsyncDisposable
 
     public StreamRegistrationKind Kind { get; }
 
+    /// <summary>SHA-256 digest of the signed <c>.ts</c> token for hand-over lookup; never logged.</summary>
+    internal string? TokenKey { get; }
+
+    // Mutated only under ActiveStreamRegistry._gate.
+    internal bool OwnsSlot;
+    internal bool Unregistered;
+    internal DateTimeOffset? PausedAt;
+
+    /// <summary>
+    /// The <c>.ts</c> stream whose slot this HLS registration took over, while that stream may
+    /// still be running uncounted. Whoever clears it under the lock decides what happens to it.
+    /// </summary>
+    internal StreamRegistration? ReplacedStream;
+
     /// <summary>Cancelled when the admin disables the user, deletes a recording, or the gateway shuts down.</summary>
-    public CancellationToken CancellationToken => _cancellation.Token;
+    public CancellationToken CancellationToken { get; }
 
     public bool IsCancellationRequested => _cancellation.IsCancellationRequested;
 
@@ -85,7 +105,7 @@ public sealed class StreamRegistration : IAsyncDisposable
             return ValueTask.CompletedTask;
         }
 
-        _registry.Unregister(SiloUserId, ConnectionId, Kind, TranscodeKind);
+        _registry.Unregister(this);
         _cancellation.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -106,8 +126,9 @@ public sealed class StreamRegistration : IAsyncDisposable
 /// <summary>
 /// Counts live relays per user, per stream group, and globally. Registration, the per-user
 /// <c>stream_limit</c> check, the optional per-group stream cap, the global
-/// <c>GRAINWAVE_MAX_STREAMS</c> check, and the transcode cap check happen under one lock,
-/// so concurrent tunes can never overshoot any limit.
+/// <c>GRAINWAVE_MAX_STREAMS</c> check, the transcode cap check, live-pause slot hand-over,
+/// and paused-session eviction all happen under one lock, so concurrent tunes can never
+/// overshoot any limit.
 /// <para>
 /// All limits are tracked in memory per gateway process (not distributed across processes).
 /// </para>
@@ -116,6 +137,10 @@ public sealed class ActiveStreamRegistry : IDisposable
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, Dictionary<Guid, StreamRegistration>> _byUser =
+        new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<Guid, StreamRegistration>> _unslottedByUser =
+        new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<StreamRegistration>> _byTokenKey =
         new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _byGroup =
         new(StringComparer.Ordinal);
@@ -219,6 +244,13 @@ public sealed class ActiveStreamRegistry : IDisposable
         }
     }
 
+    internal static string ComputeTokenKey(string rawToken)
+    {
+        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(Encoding.UTF8.GetBytes(rawToken), digest);
+        return Convert.ToHexString(digest);
+    }
+
     public StreamRegistrationResult TryRegister(string siloUserId, int userStreamLimit) =>
         TryRegister(siloUserId, userStreamLimit, dispatcharrRecordingId: null);
 
@@ -242,6 +274,9 @@ public sealed class ActiveStreamRegistry : IDisposable
     /// Registers a live or DVR playback relay. Enforcement order is strictly:
     /// per-user limit → per-group limit (when in a group) → global <c>GRAINWAVE_MAX_STREAMS</c>
     /// → video transcode cap (for video variants) or audio transcode cap (for <c>aac</c>).
+    /// When the caller would be refused for <c>user_limit_reached</c> or
+    /// <c>group_limit_reached</c> and has a paused session of their own, their longest-paused
+    /// session is evicted under the same lock and its slot is used.
     /// </summary>
     public StreamRegistrationResult TryRegister(
         string siloUserId,
@@ -249,7 +284,8 @@ public sealed class ActiveStreamRegistry : IDisposable
         int? dispatcharrRecordingId,
         StreamTranscodeKind transcodeKind,
         string? groupId,
-        int? groupStreamLimit)
+        int? groupStreamLimit,
+        string? tokenKey = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
         ArgumentOutOfRangeException.ThrowIfLessThan(userStreamLimit, 1);
@@ -259,24 +295,52 @@ public sealed class ActiveStreamRegistry : IDisposable
             nameof(groupId),
             nameof(groupStreamLimit));
 
+        StreamRegistration? evicted = null;
+        StreamRegistration? evictedReplaced = null;
+        StreamRegistrationResult result;
+
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            // The per-user limit is checked first, then the group total, then the global
-            // gateway cap, then the transcode cap so the most specific failing limit decides the 429 reason.
-            if (_byUser.TryGetValue(siloUserId, out var existing)
-                && existing.Count >= userStreamLimit)
+            _byUser.TryGetValue(siloUserId, out var existing);
+            var userActive = existing?.Count ?? 0;
+            var groupActive = 0;
+            if (countedGroupId is not null)
             {
-                return StreamRegistrationResult.Rejected(StreamRegistrationStatus.UserLimitReached);
+                _byGroup.TryGetValue(countedGroupId, out groupActive);
             }
 
-            var groupActive = 0;
-            if (countedGroupId is not null
-                && _byGroup.TryGetValue(countedGroupId, out groupActive)
-                && groupActive >= countedGroupLimit)
+            // The per-user limit is checked first, then the group total, then the global
+            // gateway cap, then the transcode cap so the most specific failing limit decides the 429 reason.
+            var userBlocked = userActive >= userStreamLimit;
+            var groupBlocked = countedGroupId is not null && groupActive >= countedGroupLimit;
+
+            if (userBlocked || groupBlocked)
             {
-                return StreamRegistrationResult.Rejected(StreamRegistrationStatus.GroupLimitReached);
+                var victim = FindEvictablePausedLocked(
+                    existing,
+                    userActive,
+                    userStreamLimit,
+                    countedGroupId,
+                    groupActive,
+                    countedGroupLimit,
+                    transcodeKind);
+                if (victim is not null)
+                {
+                    evictedReplaced = RemoveEvictedLocked(existing!, victim);
+                    evicted = victim;
+                    groupActive = countedGroupId is not null && _byGroup.TryGetValue(countedGroupId, out var updatedGroup)
+                        ? updatedGroup
+                        : 0;
+                }
+                else
+                {
+                    return StreamRegistrationResult.Rejected(
+                        userBlocked
+                            ? StreamRegistrationStatus.UserLimitReached
+                            : StreamRegistrationStatus.GroupLimitReached);
+                }
             }
 
             if (_activeCount >= _maxStreams)
@@ -303,7 +367,8 @@ public sealed class ActiveStreamRegistry : IDisposable
                 dispatcharrRecordingId,
                 StreamRegistrationKind.Stream,
                 transcodeKind,
-                countedGroupId);
+                countedGroupId,
+                tokenKey);
 
             if (existing is null)
             {
@@ -312,6 +377,11 @@ public sealed class ActiveStreamRegistry : IDisposable
             }
 
             existing[connectionId] = registration;
+            if (tokenKey is not null)
+            {
+                AddTokenKeyLocked(tokenKey, registration);
+            }
+
             _activeCount++;
             if (transcodeKind == StreamTranscodeKind.Video)
             {
@@ -327,7 +397,182 @@ public sealed class ActiveStreamRegistry : IDisposable
                 _byGroup[countedGroupId] = groupActive + 1;
             }
 
-            return new StreamRegistrationResult(StreamRegistrationStatus.Registered, registration);
+            result = new StreamRegistrationResult(StreamRegistrationStatus.Registered, registration);
+        }
+
+        if (evictedReplaced is not null)
+        {
+            Cancel(evictedReplaced);
+        }
+
+        if (evicted is not null)
+        {
+            Cancel(evicted);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Transfers the concurrency slot of a running <c>.ts</c> stream (found by its token key)
+    /// to a new HLS registration in one step under the lock. User, group, global and transcode
+    /// counts do not change, no limit is checked, and the old registration no longer owns a slot.
+    /// The old stream stays linked to the new registration until <see cref="EndReplacedGrace"/>,
+    /// <see cref="ReturnSlot"/>, or the end of the new registration.
+    /// </summary>
+    internal bool TryTakeOverSlot(
+        string replacedTokenKey,
+        string siloUserId,
+        out StreamRegistration? newRegistration)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(replacedTokenKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
+
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (!_byTokenKey.TryGetValue(replacedTokenKey, out var candidates))
+            {
+                newRegistration = null;
+                return false;
+            }
+
+            StreamRegistration? target = null;
+            var targetIndex = -1;
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                var candidate = candidates[i];
+                if (candidate.OwnsSlot
+                    && !candidate.Unregistered
+                    && !candidate.IsCancellationRequested
+                    && string.Equals(candidate.SiloUserId, siloUserId, StringComparison.Ordinal))
+                {
+                    target = candidate;
+                    targetIndex = i;
+                    break;
+                }
+            }
+
+            if (target is null
+                || !_byUser.TryGetValue(siloUserId, out var userActive)
+                || !userActive.Remove(target.ConnectionId))
+            {
+                newRegistration = null;
+                return false;
+            }
+
+            candidates.RemoveAt(targetIndex);
+            if (candidates.Count == 0)
+            {
+                _byTokenKey.Remove(replacedTokenKey);
+            }
+
+            target.OwnsSlot = false;
+            target.PausedAt = null;
+            if (!_unslottedByUser.TryGetValue(siloUserId, out var unslotted))
+            {
+                unslotted = new Dictionary<Guid, StreamRegistration>();
+                _unslottedByUser[siloUserId] = unslotted;
+            }
+
+            unslotted[target.ConnectionId] = target;
+
+            var connectionId = Guid.NewGuid();
+            var replacement = new StreamRegistration(
+                this,
+                siloUserId,
+                connectionId,
+                new CancellationTokenSource(),
+                dispatcharrRecordingId: null,
+                StreamRegistrationKind.Stream,
+                target.TranscodeKind,
+                target.GroupId,
+                tokenKey: null)
+            {
+                ReplacedStream = target,
+            };
+            userActive[connectionId] = replacement;
+
+            newRegistration = replacement;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Hands a taken-over slot back to the replaced <c>.ts</c> stream, which can then be replaced
+    /// again. Does nothing when that stream has ended, was cancelled, or used up its grace period,
+    /// or when <paramref name="takenOver"/> already released the slot; the caller still disposes
+    /// <paramref name="takenOver"/>, which releases a slot that was not handed back.
+    /// </summary>
+    internal void ReturnSlot(StreamRegistration takenOver)
+    {
+        lock (_gate)
+        {
+            if (takenOver.Unregistered
+                || takenOver.ReplacedStream is not { Unregistered: false, IsCancellationRequested: false } replaced
+                || !_byUser.TryGetValue(takenOver.SiloUserId, out var userActive)
+                || !userActive.Remove(takenOver.ConnectionId))
+            {
+                return;
+            }
+
+            takenOver.OwnsSlot = false;
+            takenOver.Unregistered = true;
+            takenOver.PausedAt = null;
+            takenOver.ReplacedStream = null;
+
+            if (_unslottedByUser.TryGetValue(replaced.SiloUserId, out var unslotted)
+                && unslotted.Remove(replaced.ConnectionId)
+                && unslotted.Count == 0)
+            {
+                _unslottedByUser.Remove(replaced.SiloUserId);
+            }
+
+            replaced.OwnsSlot = true;
+            userActive[replaced.ConnectionId] = replaced;
+            if (replaced.TokenKey is not null)
+            {
+                AddTokenKeyLocked(replaced.TokenKey, replaced);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Cancels the <c>.ts</c> stream that <paramref name="takenOver"/> replaced once its grace
+    /// period is over. Does nothing when the slot was handed back or the registration ended first.
+    /// </summary>
+    internal void EndReplacedGrace(StreamRegistration takenOver)
+    {
+        StreamRegistration? replaced;
+        lock (_gate)
+        {
+            replaced = takenOver.ReplacedStream;
+            takenOver.ReplacedStream = null;
+        }
+
+        if (replaced is not null)
+        {
+            Cancel(replaced);
+        }
+    }
+
+    internal void MarkPaused(StreamRegistration registration, DateTimeOffset pausedAt)
+    {
+        lock (_gate)
+        {
+            if (!registration.Unregistered && registration.OwnsSlot && registration.PausedAt is null)
+            {
+                registration.PausedAt = pausedAt;
+            }
+        }
+    }
+
+    internal void ClearPaused(StreamRegistration registration)
+    {
+        lock (_gate)
+        {
+            registration.PausedAt = null;
         }
     }
 
@@ -421,6 +666,11 @@ public sealed class ActiveStreamRegistry : IDisposable
                 cancelled.AddRange(active.Values);
             }
 
+            if (_unslottedByUser.TryGetValue(siloUserId, out var unslotted) && unslotted.Count > 0)
+            {
+                cancelled.AddRange(unslotted.Values);
+            }
+
             if (_segmentsByUser.TryGetValue(siloUserId, out var segments) && segments.Count > 0)
             {
                 cancelled.AddRange(segments.Values);
@@ -484,6 +734,7 @@ public sealed class ActiveStreamRegistry : IDisposable
         {
             cancelled = [
                 .. _byUser.Values.SelectMany(static active => active.Values),
+                .. _unslottedByUser.Values.SelectMany(static active => active.Values),
                 .. _segmentsByUser.Values.SelectMany(static active => active.Values),
             ];
         }
@@ -496,18 +747,29 @@ public sealed class ActiveStreamRegistry : IDisposable
         return cancelled.Count;
     }
 
-    internal void Unregister(
-        string siloUserId,
-        Guid connectionId,
-        StreamRegistrationKind kind,
-        StreamTranscodeKind transcodeKind = StreamTranscodeKind.None)
+    /// <summary>
+    /// Releases the registration's slot once. A stream it replaced that may still be running no
+    /// longer has a slot covering it, so it is cancelled, outside the lock.
+    /// </summary>
+    internal void Unregister(StreamRegistration registration)
     {
+        StreamRegistration? replaced;
         lock (_gate)
         {
-            if (kind == StreamRegistrationKind.DvrSegment)
+            if (registration.Unregistered)
             {
-                if (!_segmentsByUser.TryGetValue(siloUserId, out var activeSegments)
-                    || !activeSegments.Remove(connectionId, out var segmentRegistration))
+                return;
+            }
+
+            registration.Unregistered = true;
+            registration.PausedAt = null;
+            replaced = registration.ReplacedStream;
+            registration.ReplacedStream = null;
+
+            if (registration.Kind == StreamRegistrationKind.DvrSegment)
+            {
+                if (!_segmentsByUser.TryGetValue(registration.SiloUserId, out var activeSegments)
+                    || !activeSegments.Remove(registration.ConnectionId, out var segmentRegistration))
                 {
                     return;
                 }
@@ -516,16 +778,33 @@ public sealed class ActiveStreamRegistry : IDisposable
                 DecrementGroupCount(_segmentsByGroup, segmentRegistration.GroupId);
                 if (activeSegments.Count == 0)
                 {
-                    _segmentsByUser.Remove(siloUserId);
+                    _segmentsByUser.Remove(registration.SiloUserId);
                 }
 
                 return;
             }
 
-            if (!_byUser.TryGetValue(siloUserId, out var active)
-                || !active.Remove(connectionId, out var registration))
+            if (!registration.OwnsSlot)
+            {
+                if (_unslottedByUser.TryGetValue(registration.SiloUserId, out var unslotted)
+                    && unslotted.Remove(registration.ConnectionId)
+                    && unslotted.Count == 0)
+                {
+                    _unslottedByUser.Remove(registration.SiloUserId);
+                }
+
+                return;
+            }
+
+            if (!_byUser.TryGetValue(registration.SiloUserId, out var active)
+                || !active.Remove(registration.ConnectionId))
             {
                 return;
+            }
+
+            if (registration.TokenKey is not null)
+            {
+                RemoveTokenKeyLocked(registration.TokenKey, registration);
             }
 
             _activeCount--;
@@ -542,8 +821,138 @@ public sealed class ActiveStreamRegistry : IDisposable
 
             if (active.Count == 0)
             {
-                _byUser.Remove(siloUserId);
+                _byUser.Remove(registration.SiloUserId);
             }
+        }
+
+        if (replaced is not null)
+        {
+            Cancel(replaced);
+        }
+    }
+
+    private StreamRegistration? FindEvictablePausedLocked(
+        Dictionary<Guid, StreamRegistration>? userActive,
+        int userCount,
+        int userStreamLimit,
+        string? countedGroupId,
+        int groupActive,
+        int countedGroupLimit,
+        StreamTranscodeKind requestedTranscodeKind)
+    {
+        if (userActive is null || userActive.Count == 0)
+        {
+            return null;
+        }
+
+        StreamRegistration? oldest = null;
+        foreach (var reg in userActive.Values)
+        {
+            if (reg.PausedAt is not { } pausedAt || !reg.OwnsSlot || reg.Unregistered)
+            {
+                continue;
+            }
+
+            if (userCount - 1 >= userStreamLimit)
+            {
+                continue;
+            }
+
+            if (countedGroupId is not null)
+            {
+                var groupAfter = string.Equals(reg.GroupId, countedGroupId, StringComparison.Ordinal)
+                    ? groupActive - 1
+                    : groupActive;
+                if (groupAfter >= countedGroupLimit)
+                {
+                    continue;
+                }
+            }
+
+            if (_activeCount - 1 >= _maxStreams)
+            {
+                continue;
+            }
+
+            if (requestedTranscodeKind == StreamTranscodeKind.Video)
+            {
+                var videoAfter = _activeTranscodes - (reg.TranscodeKind == StreamTranscodeKind.Video ? 1 : 0);
+                if (videoAfter >= _maxTranscodes)
+                {
+                    continue;
+                }
+            }
+            else if (requestedTranscodeKind == StreamTranscodeKind.Audio)
+            {
+                var audioAfter = _activeAudioTranscodes - (reg.TranscodeKind == StreamTranscodeKind.Audio ? 1 : 0);
+                if (audioAfter >= _maxAudioTranscodes)
+                {
+                    continue;
+                }
+            }
+
+            if (oldest is null || pausedAt < oldest.PausedAt!.Value)
+            {
+                oldest = reg;
+            }
+        }
+
+        return oldest;
+    }
+
+    /// <summary>Releases the victim's slot and returns the stream it replaced, if any, for the caller to cancel.</summary>
+    private StreamRegistration? RemoveEvictedLocked(
+        Dictionary<Guid, StreamRegistration> userActive,
+        StreamRegistration victim)
+    {
+        var replaced = victim.ReplacedStream;
+        victim.ReplacedStream = null;
+        userActive.Remove(victim.ConnectionId);
+        victim.OwnsSlot = false;
+        victim.Unregistered = true;
+        victim.PausedAt = null;
+
+        if (victim.TokenKey is not null)
+        {
+            RemoveTokenKeyLocked(victim.TokenKey, victim);
+        }
+
+        _activeCount--;
+        if (victim.TranscodeKind == StreamTranscodeKind.Video)
+        {
+            _activeTranscodes--;
+        }
+        else if (victim.TranscodeKind == StreamTranscodeKind.Audio)
+        {
+            _activeAudioTranscodes--;
+        }
+
+        DecrementGroupCount(_byGroup, victim.GroupId);
+        return replaced;
+    }
+
+    private void AddTokenKeyLocked(string tokenKey, StreamRegistration registration)
+    {
+        if (!_byTokenKey.TryGetValue(tokenKey, out var list))
+        {
+            list = [];
+            _byTokenKey[tokenKey] = list;
+        }
+
+        list.Add(registration);
+    }
+
+    private void RemoveTokenKeyLocked(string tokenKey, StreamRegistration registration)
+    {
+        if (!_byTokenKey.TryGetValue(tokenKey, out var list))
+        {
+            return;
+        }
+
+        list.Remove(registration);
+        if (list.Count == 0)
+        {
+            _byTokenKey.Remove(tokenKey);
         }
     }
 

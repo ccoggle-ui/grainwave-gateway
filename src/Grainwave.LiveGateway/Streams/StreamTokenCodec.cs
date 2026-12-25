@@ -128,7 +128,17 @@ public sealed class StreamTokenCodec : IDisposable
         return Base64Url.EncodeToString(payloadBytes) + "." + Base64Url.EncodeToString(signature);
     }
 
-    public StreamTokenValidationResult Validate(string? token, long nowUnixSeconds)
+    public StreamTokenValidationResult Validate(string? token, long nowUnixSeconds) =>
+        ValidateCore(token, nowUnixSeconds, ignoreExpiry: false);
+
+    /// <summary>
+    /// Validates a token's format and HMAC signature without checking expiry. Used for
+    /// live-pause hand-over, because a running <c>.ts</c> stream outlives its 300 s ticket.
+    /// </summary>
+    public StreamTokenValidationResult ValidateIgnoringExpiry(string? token) =>
+        ValidateCore(token, nowUnixSeconds: 0, ignoreExpiry: true);
+
+    private StreamTokenValidationResult ValidateCore(string? token, long nowUnixSeconds, bool ignoreExpiry)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -224,7 +234,7 @@ public sealed class StreamTokenCodec : IDisposable
             return StreamTokenValidationResult.Fail(StreamTokenValidationStatus.Malformed);
         }
 
-        if (expiresAt <= nowUnixSeconds)
+        if (!ignoreExpiry && expiresAt <= nowUnixSeconds)
         {
             return StreamTokenValidationResult.Fail(StreamTokenValidationStatus.Expired);
         }

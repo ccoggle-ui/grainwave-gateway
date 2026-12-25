@@ -71,6 +71,7 @@ Each variable is read from the environment at startup. A missing or invalid requ
 | `GRAINWAVE_MAX_STREAMS` | No | `6` | Global cap on concurrent streams, from 1 to 64. A value that is not an integer stops startup. |
 | `GRAINWAVE_MAX_TRANSCODES` | No | `2` | Cap on concurrent video-transcoded variants (`p720_60`, `p1080_30`, `p720_30`), from 0 to 64. Each one runs a video encoder on the Dispatcharr host. `0` refuses every video variant and serves the source. |
 | `GRAINWAVE_MAX_AUDIO_TRANSCODES` | No | `6` | Cap on concurrent audio-transcoded (`aac`) streams, from 0 to 64. Tracked independently from `GRAINWAVE_MAX_TRANSCODES`. `0` refuses the `aac` variant and serves the source. |
+| `GRAINWAVE_LIVE_PAUSE_SECONDS` | No | `0` | Live TV pause buffer length in seconds: `0` (off) or `60` to `7200`. Any other value stops startup. When above `0`, `/api/v1/info` and `/api/v1/me` advertise `live.pause` and `livePauseSeconds`. Enable only where Dispatcharr holds that much HLS history and does not count a second connection to the same channel. |
 | `GRAINWAVE_FFMPEG_PATH` | No | `ffmpeg` | ffmpeg executable that re-encodes recording audio, by name on `PATH` or as a full path. The image includes it. |
 | `GRAINWAVE_SPORTS_PRIORITY_LEAGUES` | No | `nfl,nba,college-football,mens-college-basketball` | Comma-separated league ids. Games from these leagues sort first in the sports schedule, ahead of the user's followed teams. |
 
@@ -210,12 +211,13 @@ Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
 | Path | Purpose |
 |---|---|
 | `GET /healthz` | Health check. |
-| `GET /api/v1/info` | Version, feature list and advertised URLs. Public. |
+| `GET /api/v1/info` | Version, feature list and advertised URLs. Includes `live.pause` and `livePauseSeconds` when `GRAINWAVE_LIVE_PAUSE_SECONDS` is above `0`. Public. |
 | `GET /source` | Redirect to the source URL. |
-| `GET /api/v1/me` | The caller's gateway status, effective `streamLimit` (`min(user, group)` when grouped), and fixed `groupStreamLimit` cap (or `null`). |
+| `GET /api/v1/me` | The caller's gateway status, effective `streamLimit` (`min(user, group)` when grouped), fixed `groupStreamLimit` cap (or `null`), and `live.pause` / `livePauseSeconds` when live pause is enabled. |
 | `GET /api/v1/channels`, `/guide`, `/now`, `/search` | Channels, guide window, current programmes, search. |
 | `POST /api/v1/streams/{channelId}`, `GET /stream/{token}.ts` | Issue a signed stream URL, then relay the stream. `?variant=p720_60` asks for a transcoded version (the response says which variant it carries, `source` when none is available). Advertised as the `stream_variants` feature. |
-| `POST /api/v1/streams/{channelId}?format=hls`, `GET /hls/{token}/index.m3u8`, `GET /hls/{token}/{n}.ts` | An HLS session for a device that cannot play progressive MPEG-TS, such as a Google Cast receiver. The token lasts 8 hours, sessions hold one stream slot until 45 seconds without a request, and responses carry `Access-Control-Allow-Origin: *`. Advertised as `stream_hls`. |
+| `POST /api/v1/streams/{channelId}?format=hls`, `GET /hls/{token}/index.m3u8`, `GET /hls/{token}/{n}.ts` | An HLS session for a device that cannot play progressive MPEG-TS, such as a Google Cast receiver, or for live pause. Optional JSON body `{"replaces": "<token>"}` hands over a running `.ts` stream's slot (keeping its variant; the old stream is cancelled after 15 seconds, or as soon as the HLS session ends). An invalid token, or any `replaces` while live pause is off, gets `400 replaces_invalid`. The token lasts 8 hours, unpaused sessions hold one stream slot until 45 seconds without a request, and responses carry `Access-Control-Allow-Origin: *`. Advertised as `stream_hls`. |
+| `POST /hls/{token}/pause`, `POST /hls/{token}/resume`, `DELETE /hls/{token}` | Keep a paused HLS session alive upstream (fetching the playlist every 4 seconds up to `livePauseSeconds + 300` seconds and suspending the 45-second idle rule), resume with the 45-second idle rule restarted, or end the session (`DELETE /hls/{token}` and `DELETE /hls/{token}/index.m3u8`) and release its slot before answering. `DELETE` with `?return=1` within the 15-second hand-over instead gives the slot back to the replaced `.ts` stream if it is still running, and that stream can be replaced again. Pause and resume return `404` when live pause is off. Advertised as `live.pause`. |
 | `GET /api/v1/logos/{backendId}/{logoId}` | Cached channel logos. |
 | `/api/v1/sports/*` | Schedule, live scores, calendar and game details. |
 | `GET /api/v1/sports/teams`, `GET /api/v1/sports/teams/{league}/{teamId}` | The team catalogue, and one team with its channels and games. `teamId` is the ESPN team id. Advertised as `sports.teams`. |
@@ -262,6 +264,8 @@ Stream and recording URLs carry a signed token instead of a bearer token. Tokens
 Video and audio transcode slots are tracked independently: `aac` streams never consume video transcode slots, and video variants never consume audio transcode slots. Both still count against the per-user, per-group, and global stream limits.
 
 TS, HLS, and DVR playback routes recheck group membership and limits after registering (up to 3 attempts) to avoid races with concurrent admin edits. A stream released later frees the count for the group it was admitted under.
+
+For live pause, opening an HLS session issued with `{"replaces": "<token>"}` takes over the running `.ts` stream's slot in one step without changing user, group, global, or transcode counts (if opening upstream fails, the slot returns to the `.ts` stream while it is still running). The `.ts` stream may then run for up to 15 more seconds without a slot of its own; if the HLS session ends sooner for any reason, the `.ts` stream is cancelled at once, unless `DELETE` with `?return=1` gave its slot back. When a user's new stream would hit `user_limit_reached` or `group_limit_reached` and that same user has a paused HLS session, their longest-paused session is ended and its slot is reused; another user's session or an unpaused session is never evicted.
 
 On `GET /api/v1/me`, `streamLimit` reports `min(user.streamLimit, groupStreamLimit)` when the user is in a group (otherwise `user.streamLimit`). `groupStreamLimit` is the group's fixed cap (or `null` when ungrouped), not the number of free slots currently available.
 
