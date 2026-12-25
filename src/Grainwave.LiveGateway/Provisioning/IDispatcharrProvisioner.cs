@@ -11,7 +11,8 @@ public sealed record DispatcharrBackendConfig(
     string BaseUrl,
     string AdminApiKeyFile,
     int ChannelProfileId,
-    IReadOnlyDictionary<string, int>? OutputProfiles = null);
+    IReadOnlyDictionary<string, int>? OutputProfiles = null,
+    bool LivePause = false);
 
 public sealed record DispatcharrEnsureUserRequest(
     string SiloUserId,

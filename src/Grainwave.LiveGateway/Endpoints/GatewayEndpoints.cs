@@ -43,15 +43,13 @@ public static class GatewayEndpoints
                 ?? $"{request.Scheme}://{request.Host}{request.PathBase}";
             // Resolved defensively: a host that composes part of the gateway has no fixture switch.
             var fixtureMode = context.RequestServices.GetService<SportsFixtureMode>();
-            var livePauseEnabled = gateway.LivePauseSeconds > 0;
 
             return Results.Ok(new GatewayInfoResponse(
                 GatewayVersion.Value,
-                GatewayFeatures.For(fixtureMode is { Enabled: true }, livePauseEnabled),
+                fixtureMode is { Enabled: true } ? GatewayFeatures.AllWithFixtureMode : GatewayFeatures.All,
                 gateway.SourceUrl,
                 gateway.LanBaseUrl,
-                streamBaseUrl,
-                livePauseEnabled ? gateway.LivePauseSeconds : null));
+                streamBaseUrl));
         });
 
         endpoints.MapGet("/api/v1/me", GetMeAsync)
@@ -751,6 +749,7 @@ public static class GatewayEndpoints
         HttpContext context,
         IUserStore store,
         [FromServices] IOptions<GatewayOptions> options,
+        [FromServices] IBackendRegistry backends,
         CancellationToken cancellationToken)
     {
         var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
@@ -761,7 +760,8 @@ public static class GatewayEndpoints
                 SiloAuthFailureCodes.LiveTvNotEnabled);
         }
 
-        return await BackfillAndRespondAsync(context, store, user, options.Value.LivePauseSeconds, cancellationToken);
+        var livePauseSeconds = LivePauseSecondsFor(options.Value, backends, user.BackendId);
+        return await BackfillAndRespondAsync(context, store, user, livePauseSeconds, cancellationToken);
     }
 
     private static async Task<IResult> GetChannelsAsync(
@@ -901,7 +901,7 @@ public static class GatewayEndpoints
         StreamToken? replacedClaims = null;
         if (bodyResult.HasReplaces)
         {
-            if (!hls || options.Value.LivePauseSeconds <= 0)
+            if (!hls || LivePauseSecondsFor(options.Value, backends, confirmedAccount.BackendId) <= 0)
             {
                 return GatewayProblem.Result(
                     StatusCodes.Status400BadRequest,
@@ -1119,15 +1119,17 @@ public static class GatewayEndpoints
         [FromServices] IStreamAccountDirectory accounts,
         [FromServices] HlsRelay relay,
         [FromServices] IOptions<GatewayOptions> options,
+        [FromServices] IBackendRegistry backends,
         [FromServices] TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        if (options.Value.LivePauseSeconds <= 0)
+        var claims = ValidateHlsToken(tokenCodec, token, clock);
+        if (options.Value.LivePauseSeconds <= 0
+            || (claims is not null && LivePauseSecondsFor(options.Value, backends, claims.BackendId) <= 0))
         {
             return Results.NotFound();
         }
 
-        var claims = ValidateHlsToken(tokenCodec, token, clock);
         var account = claims is null ? null : await accounts.FindAsync(claims.SiloUserId, cancellationToken);
         if (claims is null || !IsAccountAuthorizedForToken(account, claims))
         {
@@ -1143,15 +1145,17 @@ public static class GatewayEndpoints
         [FromServices] IStreamAccountDirectory accounts,
         [FromServices] HlsRelay relay,
         [FromServices] IOptions<GatewayOptions> options,
+        [FromServices] IBackendRegistry backends,
         [FromServices] TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        if (options.Value.LivePauseSeconds <= 0)
+        var claims = ValidateHlsToken(tokenCodec, token, clock);
+        if (options.Value.LivePauseSeconds <= 0
+            || (claims is not null && LivePauseSecondsFor(options.Value, backends, claims.BackendId) <= 0))
         {
             return Results.NotFound();
         }
 
-        var claims = ValidateHlsToken(tokenCodec, token, clock);
         var account = claims is null ? null : await accounts.FindAsync(claims.SiloUserId, cancellationToken);
         if (claims is null || !IsAccountAuthorizedForToken(account, claims))
         {
@@ -1368,6 +1372,10 @@ public static class GatewayEndpoints
         return false;
     }
 
+    /// <summary>The pause length offered on one backend: 0 unless its entry says it holds the history (<c>livePause</c>).</summary>
+    private static int LivePauseSecondsFor(GatewayOptions options, IBackendRegistry backends, string backendId) =>
+        backends.Find(backendId) is { LivePause: true } ? options.LivePauseSeconds : 0;
+
     private static async Task<IResult> BackfillAndRespondAsync(
         HttpContext context,
         IUserStore store,
@@ -1400,7 +1408,7 @@ public static class GatewayEndpoints
             user.Enabled,
             user.BackendId,
             effectiveStreamLimit,
-            GatewayFeatures.For(fixtureMode: false, livePauseEnabled),
+            livePauseEnabled ? GatewayFeatures.AllWithLivePause : GatewayFeatures.All,
             groupStreamLimit,
             livePauseEnabled ? livePauseSeconds : null));
     }
@@ -1413,9 +1421,7 @@ public sealed record GatewayInfoResponse(
     IReadOnlyList<string> Features,
     string SourceUrl,
     string? LanBaseUrl,
-    string StreamBaseUrl,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? LivePauseSeconds = null);
+    string StreamBaseUrl);
 
 public sealed record MeResponse(
     bool Enabled,
@@ -1462,17 +1468,8 @@ internal static class GatewayFeatures
     /// </summary>
     public static readonly string[] AllWithFixtureMode = [.. All, SportsFixtureMode.FeatureName];
 
+    /// <summary>For a caller whose backend can hold a pause. Only <c>/me</c> knows the backend.</summary>
     public static readonly string[] AllWithLivePause = [.. All, LivePause];
-
-    public static readonly string[] AllWithFixtureModeAndLivePause = [.. All, SportsFixtureMode.FeatureName, LivePause];
-
-    public static string[] For(bool fixtureMode, bool livePause) => (fixtureMode, livePause) switch
-    {
-        (true, true) => AllWithFixtureModeAndLivePause,
-        (true, false) => AllWithFixtureMode,
-        (false, true) => AllWithLivePause,
-        (false, false) => All,
-    };
 }
 
 internal static class GatewayVersion

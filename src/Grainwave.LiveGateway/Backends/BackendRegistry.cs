@@ -90,7 +90,8 @@ public sealed class FileBackendRegistry : IBackendRegistry
                 entry.ChannelProfileId,
                 entry.OutputProfiles is { Count: > 0 }
                     ? new Dictionary<string, int>(entry.OutputProfiles, StringComparer.Ordinal)
-                    : null));
+                    : null,
+                entry.LivePause));
         }
 
         return result;
@@ -157,5 +158,7 @@ public sealed class FileBackendRegistry : IBackendRegistry
         public int ChannelProfileId { get; set; }
 
         public Dictionary<string, int>? OutputProfiles { get; set; }
+
+        public bool LivePause { get; set; }
     }
 }

@@ -60,7 +60,9 @@ public sealed class LivePauseTests : IDisposable
                 {
                     [StreamVariants.P720At60] = 3,
                     [StreamVariants.Aac] = 2,
-                }));
+                },
+                LivePause: true),
+            new DispatcharrBackendConfig("beta", "Beta", BackendBaseUrl, _alphaKeyFile, 1));
     }
 
     // 1. A user with limit 1 on .ts can open HLS with replaces; counts stay 1;
@@ -843,7 +845,7 @@ public sealed class LivePauseTests : IDisposable
             }
         }
 
-        // Enabled (1800): both /info and /me advertise live.pause and livePauseSeconds = 1800,
+        // Enabled (1800): /me advertises live.pause and livePauseSeconds = 1800, /info never does,
         // and CORS preflight allows POST on /hls/.
         using (var onFactory = CreateFactory(catalog: catalog, livePauseSeconds: 1800))
         {
@@ -856,8 +858,8 @@ public sealed class LivePauseTests : IDisposable
                 Assert.Equal(HttpStatusCode.OK, infoRes.StatusCode);
                 using var doc = JsonDocument.Parse(await infoRes.Content.ReadAsStringAsync());
                 var features = doc.RootElement.GetProperty("features").EnumerateArray().Select(e => e.GetString()).ToList();
-                Assert.Contains("live.pause", features);
-                Assert.Equal(1800, doc.RootElement.GetProperty("livePauseSeconds").GetInt32());
+                Assert.DoesNotContain("live.pause", features);
+                Assert.False(doc.RootElement.TryGetProperty("livePauseSeconds", out _));
             }
 
             using (var meRes = await alice.GetAsync("/livetv/api/v1/me"))
@@ -1249,6 +1251,31 @@ public sealed class LivePauseTests : IDisposable
         using var blocked = await anon.GetAsync(new Uri(hlsUrl).AbsolutePath);
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         Assert.Equal(StreamRelayError.UserLimitReached, await ReadReasonAsync(blocked));
+    }
+
+    // A backend without livePause offers no pause to its users, whatever the global setting says.
+    [Fact]
+    public async Task LivePause_BackendNotOptedIn_IsNeitherOfferedNorAccepted()
+    {
+        using var factory = CreateFactory(catalog: CreateCatalog("beta", 101), upstream: new PauseUpstream(), livePauseSeconds: 1800);
+        await EnableUserAsync(factory, "42", "alice", "beta", streamLimit: 2);
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+
+        using (var me = JsonDocument.Parse(await alice.GetStringAsync("/livetv/api/v1/me")))
+        {
+            Assert.DoesNotContain("live.pause", me.RootElement.GetProperty("features").EnumerateArray().Select(e => e.GetString()));
+            Assert.False(me.RootElement.TryGetProperty("livePauseSeconds", out _));
+        }
+
+        var (tsUrl, _) = await IssueStreamAsync(alice, 101);
+        await AssertReplacesAsync(alice, ExtractTsToken(tsUrl), HttpStatusCode.BadRequest);
+
+        var (hlsUrl, _) = await IssueStreamAsync(alice, 101, format: "hls");
+        using var opened = await anon.GetAsync(new Uri(hlsUrl).AbsolutePath);
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+        using var pause = await anon.PostAsync($"/livetv/hls/{ExtractHlsToken(hlsUrl)}/pause", content: null);
+        Assert.Equal(HttpStatusCode.NotFound, pause.StatusCode);
     }
 
     // 18. A transient account-store error is retried on the next round while the upstream history is

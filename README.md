@@ -71,7 +71,7 @@ Each variable is read from the environment at startup. A missing or invalid requ
 | `GRAINWAVE_MAX_STREAMS` | No | `6` | Global cap on concurrent streams, from 1 to 64. A value that is not an integer stops startup. |
 | `GRAINWAVE_MAX_TRANSCODES` | No | `2` | Cap on concurrent video-transcoded variants (`p720_60`, `p1080_30`, `p720_30`), from 0 to 64. Each one runs a video encoder on the Dispatcharr host. `0` refuses every video variant and serves the source. |
 | `GRAINWAVE_MAX_AUDIO_TRANSCODES` | No | `6` | Cap on concurrent audio-transcoded (`aac`) streams, from 0 to 64. Tracked independently from `GRAINWAVE_MAX_TRANSCODES`. `0` refuses the `aac` variant and serves the source. |
-| `GRAINWAVE_LIVE_PAUSE_SECONDS` | No | `0` | Live TV pause buffer length in seconds: `0` (off) or `60` to `7200`. Any other value stops startup. When above `0`, `/api/v1/info` and `/api/v1/me` advertise `live.pause` and `livePauseSeconds`. Enable only where Dispatcharr holds that much HLS history and does not count a second connection to the same channel. |
+| `GRAINWAVE_LIVE_PAUSE_SECONDS` | No | `0` | Live TV pause buffer length in seconds: `0` (off) or `60` to `7200`. Any other value stops startup. Applies only to backends with `livePause` set in the [backends file](#backends-file); `/api/v1/me` then advertises `live.pause` and `livePauseSeconds`. |
 | `GRAINWAVE_FFMPEG_PATH` | No | `ffmpeg` | ffmpeg executable that re-encodes recording audio, by name on `PATH` or as a full path. The image includes it. |
 | `GRAINWAVE_SPORTS_PRIORITY_LEAGUES` | No | `nfl,nba,college-football,mens-college-basketball` | Comma-separated league ids. Games from these leagues sort first in the sports schedule, ahead of the user's followed teams. |
 
@@ -100,6 +100,7 @@ Each variable is read from the environment at startup. A missing or invalid requ
 - `adminApiKeyFile` is a file that holds the Dispatcharr API key. The gateway reads it at startup. Keep it out of the image and out of the repository.
 - `channelProfileId` is the Dispatcharr channel profile (1 or higher) that the gateway's users see.
 - `outputProfiles` (optional) maps a stream variant to the id of a Dispatcharr Output Profile (a transcode applied before delivery, Dispatcharr 0.25 or later). The variants are `p720_60`, `p1080_30`, `p720_30` (video transcodes), and `aac` (browser-compatible audio transcode). The gateway appends `?output_profile=<id>` to its own upstream request; a client never supplies the id. A variant with no entry is answered with the source stream.
+- `livePause` (optional, default `false`) lets this backend's users pause live TV. Set it only where Dispatcharr holds `GRAINWAVE_LIVE_PAUSE_SECONDS` of HLS history and does not count a second connection to the same channel.
 
 Example, with video and audio variants:
 
@@ -211,7 +212,7 @@ Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
 | Path | Purpose |
 |---|---|
 | `GET /healthz` | Health check. |
-| `GET /api/v1/info` | Version, feature list and advertised URLs. Includes `live.pause` and `livePauseSeconds` when `GRAINWAVE_LIVE_PAUSE_SECONDS` is above `0`. Public. |
+| `GET /api/v1/info` | Version, feature list and advertised URLs. Public. |
 | `GET /source` | Redirect to the source URL. |
 | `GET /api/v1/me` | The caller's gateway status, effective `streamLimit` (`min(user, group)` when grouped), fixed `groupStreamLimit` cap (or `null`), and `live.pause` / `livePauseSeconds` when live pause is enabled. |
 | `GET /api/v1/channels`, `/guide`, `/now`, `/search` | Channels, guide window, current programmes, search. |
