@@ -223,7 +223,8 @@ Public listener (paths include `GRAINWAVE_PATH_BASE`, `/livetv` by default):
 | `/api/v1/sports/*` | Schedule, live scores, calendar and game details. |
 | `GET /api/v1/sports/teams`, `GET /api/v1/sports/teams/{league}/{teamId}` | The team catalogue, and one team with its channels and games. `teamId` is the ESPN team id. Advertised as `sports.teams`. |
 | `/api/v1/me/favorites`, `channel-order`, `follows`, `reminders` | Per-user sync. |
-| `/api/v1/recordings`, `GET /rec/{token}` | Recording list, scheduling, deletion, playback and relay. |
+| `/api/v1/recordings`, `GET /rec/{token}` | Recording list, scheduling (with optional `padStartMinutes` / `padEndMinutes`, `0`–`60`), deletion, playback and relay. Advertised as `dvr` and `dvr.padding`. |
+| `POST /api/v1/recordings/{id}/stop` | Stop an in-progress recording and keep what was captured. Returns the updated recording (`409 recording_not_active` if not running). Advertised as `dvr.stop`. |
 | `POST /api/v1/recordings/{id}/play?variant=aac`, `GET /rec/{token}/aac`, `GET /rec/{token}/aac/index.m3u8` | The recording with its audio re-encoded to AAC-LC, for browsers. Completed recordings play as fragmented MP4 (`kind` is `fmp4`, `?start=` seeks in seconds), in-progress ones as HLS. Advertised as `dvr_aac`. |
 | `DELETE /rec/{token}/index.m3u8`, `DELETE /rec/{token}/aac/index.m3u8` | End a recording HLS session and free its stream slot at once. |
 

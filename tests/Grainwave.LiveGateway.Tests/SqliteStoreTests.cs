@@ -121,6 +121,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "006_sports_teams.sql",
                 "007_sports_channel_overrides.sql",
                 "008_channel_group_layout.sql",
+                "009_recording_padding.sql",
             ],
             migrationIds);
     }
@@ -195,6 +196,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "006_sports_teams.sql",
                 "007_sports_channel_overrides.sql",
                 "008_channel_group_layout.sql",
+                "009_recording_padding.sql",
             ],
             migrationIds);
     }
@@ -265,6 +267,7 @@ public sealed class SqliteStoreTests : IDisposable
                 "006_sports_teams.sql",
                 "007_sports_channel_overrides.sql",
                 "008_channel_group_layout.sql",
+                "009_recording_padding.sql",
             ],
             migrationIds);
     }

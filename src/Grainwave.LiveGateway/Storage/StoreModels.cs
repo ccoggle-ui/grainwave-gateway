@@ -427,7 +427,11 @@ public sealed record RecordingOwnerRecord(
     string RecordingKey,
     string BackendId,
     int DispatcharrRecordingId,
-    string SiloUserId);
+    string SiloUserId,
+    DateTimeOffset? ProgrammeStart = null,
+    DateTimeOffset? ProgrammeEnd = null,
+    int? PadStartMinutes = null,
+    int? PadEndMinutes = null);
 
 /// <summary>
 /// Per-user DVR recording ownership persisted in the SQLite <c>recordings_owner</c> table.
@@ -457,6 +461,17 @@ public interface IRecordingOwnerStore
         string backendId,
         string siloUserId,
         CancellationToken cancellationToken = default);
+
+    Task AddRecordingOwnerAsync(
+        string recordingKey,
+        string backendId,
+        string siloUserId,
+        DateTimeOffset? programmeStart,
+        DateTimeOffset? programmeEnd,
+        int? padStartMinutes,
+        int? padEndMinutes,
+        CancellationToken cancellationToken = default) =>
+        AddRecordingOwnerAsync(recordingKey, backendId, siloUserId, cancellationToken);
 
     Task<bool> DeleteRecordingOwnerAsync(
         string recordingKey,

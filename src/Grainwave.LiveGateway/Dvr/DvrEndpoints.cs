@@ -27,6 +27,7 @@ public static class DvrEndpoints
 
         dvr.MapGet("", ListRecordingsAsync);
         dvr.MapPost("", CreateRecordingAsync);
+        dvr.MapPost("/{id}/stop", StopRecordingAsync);
         dvr.MapDelete("/{id}", DeleteRecordingAsync);
         dvr.MapPost("/{id}/play", PlayRecordingAsync);
 
@@ -117,6 +118,29 @@ public static class DvrEndpoints
         return Results.Created(
             $"{context.Request.PathBase}/api/v1/recordings/{Uri.EscapeDataString(result.Value.Id)}",
             result.Value);
+    }
+
+    private static async Task<IResult> StopRecordingAsync(
+        string id,
+        HttpContext context,
+        [FromServices] IUserStore userStore,
+        [FromServices] DvrService dvrService,
+        CancellationToken cancellationToken)
+    {
+        var user = await GatewayEndpoints.ResolveLiveTvUserAsync(context, userStore, cancellationToken);
+        if (user is null)
+        {
+            return GatewayProblem.Result(StatusCodes.Status403Forbidden, SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        var result = await dvrService.StopAsync(user, id, cancellationToken);
+        if (result.Status != DvrOperationStatus.Ok || result.Value is null)
+        {
+            return MapError(result.Status);
+        }
+
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(result.Value);
     }
 
     private static async Task<IResult> DeleteRecordingAsync(
@@ -773,6 +797,8 @@ public static class DvrEndpoints
             GatewayProblem.Result(StatusCodes.Status409Conflict, GatewayProblemCodes.RecordingLimitReached),
         DvrOperationStatus.Conflict =>
             GatewayProblem.Result(StatusCodes.Status409Conflict, GatewayProblemCodes.RecordingConflict),
+        DvrOperationStatus.NotActive =>
+            GatewayProblem.Result(StatusCodes.Status409Conflict, GatewayProblemCodes.RecordingNotActive),
         DvrOperationStatus.CatalogUnavailable =>
             GatewayProblem.Result(StatusCodes.Status503ServiceUnavailable, GatewayProblemCodes.CatalogUnavailable),
         _ =>

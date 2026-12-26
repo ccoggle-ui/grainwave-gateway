@@ -85,4 +85,18 @@ public interface IDispatcharrClient
         int recordingId,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("DVR recordings are not implemented by this client.");
+
+    Task<DispatcharrRecording> UpdateRecordingTimesAsync(
+        DispatcharrBackendConfig backend,
+        int recordingId,
+        DateTimeOffset startTime,
+        DateTimeOffset endTime,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("DVR recordings are not implemented by this client.");
+
+    Task StopRecordingAsync(
+        DispatcharrBackendConfig backend,
+        int recordingId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("DVR recordings are not implemented by this client.");
 }

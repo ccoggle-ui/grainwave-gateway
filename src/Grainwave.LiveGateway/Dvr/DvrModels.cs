@@ -8,7 +8,9 @@ public sealed record CreateRecordingRequest(
     string? ProgrammeId = null,
     string? Start = null,
     string? End = null,
-    string? Title = null);
+    string? Title = null,
+    int? PadStartMinutes = null,
+    int? PadEndMinutes = null);
 
 public sealed record RecordingDto(
     string Id,
@@ -20,7 +22,10 @@ public sealed record RecordingDto(
     string? Title,
     string? SubTitle,
     string? Description,
-    bool Playable);
+    bool Playable,
+    DateTimeOffset RecordStart,
+    DateTimeOffset RecordEnd,
+    string? Notice = null);
 
 public sealed record RecordingsListResponse(
     IReadOnlyList<RecordingDto> Recordings);
@@ -39,6 +44,12 @@ public static class RecordingStatuses
     public const string Completed = "completed";
     public const string Stopped = "stopped";
     public const string Failed = "failed";
+}
+
+public static class RecordingNotices
+{
+    public const string StartsLate = "starts_late";
+    public const string PaddingShortened = "padding_shortened";
 }
 
 public static class RecordingPlaybackKinds

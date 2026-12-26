@@ -712,6 +712,80 @@ public sealed class DispatcharrClient : IDispatcharrClient
         return true;
     }
 
+    public async Task<DispatcharrRecording> UpdateRecordingTimesAsync(
+        DispatcharrBackendConfig backend,
+        int recordingId,
+        DateTimeOffset startTime,
+        DateTimeOffset endTime,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (recordingId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(recordingId));
+        }
+
+        if (endTime <= startTime)
+        {
+            throw new ArgumentException("Recording end time must be after start time.", nameof(endTime));
+        }
+
+        // Dispatcharr's RecordingSerializer.validate reads data["start_time"] even on PATCH,
+        // and sending custom_properties would re-apply global offsets or drop fields.
+        var payload = new JsonObject
+        {
+            ["start_time"] = startTime.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+            ["end_time"] = endTime.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+        };
+
+        using var content = CreateJsonContent(payload);
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Patch,
+            $"api/channels/recordings/{recordingId.ToString(CultureInfo.InvariantCulture)}/",
+            content,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        await EnsureSuccessAsync(backend, "UpdateRecordingTimes", response, cancellationToken);
+        var raw = await ReadRequiredJsonAsync<RawDispatcharrRecording>(
+            backend,
+            "UpdateRecordingTimes",
+            response,
+            cancellationToken);
+
+        if (!TryMapRecording(raw, out var mapped))
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned an invalid recording payload for UpdateRecordingTimes.",
+                response.StatusCode);
+        }
+
+        return mapped;
+    }
+
+    public async Task StopRecordingAsync(
+        DispatcharrBackendConfig backend,
+        int recordingId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (recordingId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(recordingId));
+        }
+
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Post,
+            $"api/channels/recordings/{recordingId.ToString(CultureInfo.InvariantCulture)}/stop/",
+            content: null,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        await EnsureSuccessAsync(backend, "StopRecording", response, cancellationToken);
+    }
+
     private async Task<string> ObtainUserJwtAsync(
         DispatcharrBackendConfig backend,
         string username,
@@ -1610,12 +1684,14 @@ public sealed class DispatcharrClient : IDispatcharrClient
         string? title = null;
         string? subTitle = null;
         string? description = null;
+        DateTimeOffset? stoppedAt = null;
         var hasFile = false;
         var isHls = false;
 
         if (raw.CustomProperties is { ValueKind: JsonValueKind.Object } cp)
         {
             status = TryGetJsonString(cp, "status");
+            stoppedAt = ParseOptionalDateTime(TryGetJsonString(cp, "stopped_at"));
             var filePath = TryGetJsonString(cp, "file_path");
             var fileUrl = TryGetJsonString(cp, "file_url");
             var outputFileUrl = TryGetJsonString(cp, "output_file_url");
@@ -1651,7 +1727,8 @@ public sealed class DispatcharrClient : IDispatcharrClient
             subTitle,
             description,
             hasFile,
-            isHls);
+            isHls,
+            stoppedAt);
         return true;
     }
 

@@ -56,7 +56,11 @@ public sealed partial class SqliteStore
                 """
                 SELECT dispatcharr_recording_id AS RecordingKey,
                        backend_id               AS BackendId,
-                       silo_user_id             AS SiloUserId
+                       silo_user_id             AS SiloUserId,
+                       programme_start          AS ProgrammeStart,
+                       programme_end            AS ProgrammeEnd,
+                       pad_start_minutes        AS PadStartMinutes,
+                       pad_end_minutes          AS PadEndMinutes
                 FROM recordings_owner
                 WHERE silo_user_id = @SiloUserId
                   AND backend_id = @BackendId
@@ -70,7 +74,7 @@ public sealed partial class SqliteStore
         {
             if (TryExtractDispatcharrId(row.RecordingKey, row.BackendId, out var dispatcharrId))
             {
-                result.Add(new RecordingOwnerRecord(row.RecordingKey, row.BackendId, dispatcharrId, row.SiloUserId));
+                result.Add(MapRecordingOwner(row, dispatcharrId));
             }
         }
 
@@ -93,7 +97,11 @@ public sealed partial class SqliteStore
                 """
                 SELECT dispatcharr_recording_id AS RecordingKey,
                        backend_id               AS BackendId,
-                       silo_user_id             AS SiloUserId
+                       silo_user_id             AS SiloUserId,
+                       programme_start          AS ProgrammeStart,
+                       programme_end            AS ProgrammeEnd,
+                       pad_start_minutes        AS PadStartMinutes,
+                       pad_end_minutes          AS PadEndMinutes
                 FROM recordings_owner
                 WHERE dispatcharr_recording_id = @RecordingKey
                   AND silo_user_id = @SiloUserId
@@ -107,7 +115,7 @@ public sealed partial class SqliteStore
             return null;
         }
 
-        return new RecordingOwnerRecord(row.RecordingKey, row.BackendId, dispatcharrId, row.SiloUserId);
+        return MapRecordingOwner(row, dispatcharrId);
     }
 
     public Task<RecordingOwnerRecord?> FindUserRecordingByDispatcharrIdAsync(
@@ -128,10 +136,29 @@ public sealed partial class SqliteStore
             cancellationToken);
     }
 
+    public Task AddRecordingOwnerAsync(
+        string recordingKey,
+        string backendId,
+        string siloUserId,
+        CancellationToken cancellationToken = default) =>
+        AddRecordingOwnerAsync(
+            recordingKey,
+            backendId,
+            siloUserId,
+            programmeStart: null,
+            programmeEnd: null,
+            padStartMinutes: null,
+            padEndMinutes: null,
+            cancellationToken);
+
     public async Task AddRecordingOwnerAsync(
         string recordingKey,
         string backendId,
         string siloUserId,
+        DateTimeOffset? programmeStart,
+        DateTimeOffset? programmeEnd,
+        int? padStartMinutes,
+        int? padEndMinutes,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(recordingKey);
@@ -142,10 +169,33 @@ public sealed partial class SqliteStore
         await connection.ExecuteAsync(
             new CommandDefinition(
                 """
-                INSERT INTO recordings_owner (dispatcharr_recording_id, backend_id, silo_user_id)
-                VALUES (@RecordingKey, @BackendId, @SiloUserId);
+                INSERT INTO recordings_owner (
+                    dispatcharr_recording_id,
+                    backend_id,
+                    silo_user_id,
+                    programme_start,
+                    programme_end,
+                    pad_start_minutes,
+                    pad_end_minutes)
+                VALUES (
+                    @RecordingKey,
+                    @BackendId,
+                    @SiloUserId,
+                    @ProgrammeStart,
+                    @ProgrammeEnd,
+                    @PadStartMinutes,
+                    @PadEndMinutes);
                 """,
-                new { RecordingKey = recordingKey, BackendId = backendId, SiloUserId = siloUserId },
+                new
+                {
+                    RecordingKey = recordingKey,
+                    BackendId = backendId,
+                    SiloUserId = siloUserId,
+                    ProgrammeStart = FormatOptionalUtc(programmeStart),
+                    ProgrammeEnd = FormatOptionalUtc(programmeEnd),
+                    PadStartMinutes = padStartMinutes,
+                    PadEndMinutes = padEndMinutes,
+                },
                 cancellationToken: cancellationToken));
     }
 
@@ -174,6 +224,30 @@ public sealed partial class SqliteStore
         return affected > 0;
     }
 
+    private static RecordingOwnerRecord MapRecordingOwner(RecordingOwnerRow row, int dispatcharrId) =>
+        new(
+            row.RecordingKey,
+            row.BackendId,
+            dispatcharrId,
+            row.SiloUserId,
+            ParseOptionalUtc(row.ProgrammeStart),
+            ParseOptionalUtc(row.ProgrammeEnd),
+            row.PadStartMinutes,
+            row.PadEndMinutes);
+
+    private static string? FormatOptionalUtc(DateTimeOffset? value) =>
+        value?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+
+    private static DateTimeOffset? ParseOptionalUtc(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && DateTimeOffset.TryParse(
+            value,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out var parsed)
+            ? parsed
+            : null;
+
     private static bool TryExtractDispatcharrId(string recordingKey, string expectedBackendId, out int dispatcharrId)
     {
         if (TryParseRecordingKey(recordingKey, out var parsedBackend, out dispatcharrId)
@@ -191,5 +265,9 @@ public sealed partial class SqliteStore
         public string RecordingKey { get; init; } = string.Empty;
         public string BackendId { get; init; } = string.Empty;
         public string SiloUserId { get; init; } = string.Empty;
+        public string? ProgrammeStart { get; init; }
+        public string? ProgrammeEnd { get; init; }
+        public int? PadStartMinutes { get; init; }
+        public int? PadEndMinutes { get; init; }
     }
 }

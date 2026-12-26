@@ -22,6 +22,7 @@ public enum DvrOperationStatus
     Forbidden,
     LimitReached,
     Conflict,
+    NotActive,
     CatalogUnavailable,
     BackendUnavailable,
 }
@@ -55,6 +56,8 @@ public sealed class DvrService(
     ILogger<DvrService> logger,
     ActiveStreamRegistry? activeStreams = null)
 {
+    private const int MaxPaddingMinutes = 60;
+
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _userLocks = new(StringComparer.Ordinal);
 
     public async Task<DvrResult<IReadOnlyList<RecordingDto>>> ListAsync(
@@ -99,7 +102,7 @@ public sealed class DvrService(
                 continue;
             }
 
-            dtos.Add(ToDto(owner.RecordingKey, rec, catalogSnapshot, now));
+            dtos.Add(ToDto(owner, rec, catalogSnapshot, now));
         }
 
         dtos.Sort(static (left, right) => right.Start.CompareTo(left.Start));
@@ -112,6 +115,14 @@ public sealed class DvrService(
         CancellationToken cancellationToken)
     {
         if (request.ChannelId <= 0)
+        {
+            return DvrResult<RecordingDto>.Fail(DvrOperationStatus.InvalidRequest);
+        }
+
+        var padStartMinutes = request.PadStartMinutes ?? 0;
+        var padEndMinutes = request.PadEndMinutes ?? 0;
+        if (padStartMinutes < 0 || padStartMinutes > MaxPaddingMinutes
+            || padEndMinutes < 0 || padEndMinutes > MaxPaddingMinutes)
         {
             return DvrResult<RecordingDto>.Fail(DvrOperationStatus.InvalidRequest);
         }
@@ -133,18 +144,23 @@ public sealed class DvrService(
             return DvrResult<RecordingDto>.Fail(DvrOperationStatus.NotFound);
         }
 
-        var now = clock.GetUtcNow();
-        var windowResult = await TryResolveWindowAsync(user.BackendId, request, now, cancellationToken);
+        var initialNow = clock.GetUtcNow();
+        var windowResult = await TryResolveWindowAsync(user.BackendId, request, initialNow, cancellationToken);
         if (windowResult.Status != DvrOperationStatus.Ok || windowResult.Value is not { } window)
         {
             return DvrResult<RecordingDto>.Fail(windowResult.Status);
         }
 
-        var effectiveStart = window.Start < now ? now : window.Start;
-        var effectiveEnd = window.End;
-        if (effectiveEnd <= now
-            || effectiveEnd <= effectiveStart
-            || (effectiveEnd - effectiveStart) > options.Value.MaxRecordingDuration)
+        var programmeStart = FloorToSecond(window.Start);
+        var programmeEnd = FloorToSecond(window.End);
+        var preLockNow = FloorToSecond(initialNow);
+        if (!IsValidWindow(
+                programmeStart,
+                programmeEnd,
+                padStartMinutes,
+                padEndMinutes,
+                preLockNow,
+                options.Value.MaxRecordingDuration))
         {
             return DvrResult<RecordingDto>.Fail(DvrOperationStatus.InvalidRequest);
         }
@@ -153,6 +169,18 @@ public sealed class DvrService(
         await userLock.WaitAsync(cancellationToken);
         try
         {
+            var now = FloorToSecond(clock.GetUtcNow());
+            if (!IsValidWindow(
+                    programmeStart,
+                    programmeEnd,
+                    padStartMinutes,
+                    padEndMinutes,
+                    now,
+                    options.Value.MaxRecordingDuration))
+            {
+                return DvrResult<RecordingDto>.Fail(DvrOperationStatus.InvalidRequest);
+            }
+
             var ownedRows = await ownerStore.ListUserRecordingsAsync(user.SiloUserId, user.BackendId, cancellationToken);
 
             IReadOnlyList<DispatcharrRecording> backendRecordings;
@@ -169,11 +197,11 @@ public sealed class DvrService(
                 return DvrResult<RecordingDto>.Fail(DvrOperationStatus.BackendUnavailable);
             }
 
-            var ownedIds = ownedRows.Select(static r => r.DispatcharrRecordingId).ToHashSet();
-            var userRecordings = new List<DispatcharrRecording>(ownedIds.Count);
+            var ownedById = ownedRows.ToDictionary(static r => r.DispatcharrRecordingId);
+            var userRecordings = new List<DispatcharrRecording>(ownedById.Count);
             foreach (var rec in backendRecordings)
             {
-                if (ownedIds.Contains(rec.Id))
+                if (ownedById.ContainsKey(rec.Id))
                 {
                     userRecordings.Add(rec);
                 }
@@ -184,6 +212,7 @@ public sealed class DvrService(
                 return DvrResult<RecordingDto>.Fail(DvrOperationStatus.LimitReached);
             }
 
+            var neighbours = new List<ExistingRecordingWindow>();
             foreach (var existing in userRecordings)
             {
                 var existingStatus = ClassifyStatus(existing, now);
@@ -192,10 +221,31 @@ public sealed class DvrService(
                     continue;
                 }
 
-                if (existing.StartTime < effectiveEnd && effectiveStart < existing.EndTime)
-                {
-                    return DvrResult<RecordingDto>.Fail(DvrOperationStatus.Conflict);
-                }
+                var existingOwner = ownedById[existing.Id];
+                var existingRecordStart = FloorToSecond(existing.StartTime);
+                var existingRecordEnd = CeilToSecond(existing.EndTime);
+                neighbours.Add(new ExistingRecordingWindow(
+                    existing.Id,
+                    existing.ChannelId,
+                    existingOwner.ProgrammeStart ?? existing.StartTime,
+                    existingOwner.ProgrammeEnd ?? existing.EndTime,
+                    existingRecordStart,
+                    existingRecordEnd,
+                    RecordingSchedulePlanner.IsMovable(existingStatus, existingRecordStart, now)));
+            }
+
+            var plan = RecordingSchedulePlanner.Plan(
+                new NewRecordingWindow(
+                    request.ChannelId,
+                    programmeStart,
+                    programmeEnd,
+                    padStartMinutes,
+                    padEndMinutes),
+                neighbours,
+                now);
+            if (plan.IsConflict)
+            {
+                return DvrResult<RecordingDto>.Fail(DvrOperationStatus.Conflict);
             }
 
             DispatcharrRecording created;
@@ -205,8 +255,8 @@ public sealed class DvrService(
                     backend,
                     new DispatcharrCreateRecordingRequest(
                         request.ChannelId,
-                        effectiveStart,
-                        effectiveEnd,
+                        plan.RecordStart,
+                        plan.RecordEnd,
                         window.Title,
                         window.SubTitle,
                         window.Description),
@@ -226,7 +276,15 @@ public sealed class DvrService(
             var recordingKey = SqliteStore.FormatRecordingKey(backend.Id, created.Id);
             try
             {
-                await ownerStore.AddRecordingOwnerAsync(recordingKey, backend.Id, user.SiloUserId, cancellationToken);
+                await ownerStore.AddRecordingOwnerAsync(
+                    recordingKey,
+                    backend.Id,
+                    user.SiloUserId,
+                    programmeStart,
+                    programmeEnd,
+                    padStartMinutes,
+                    padEndMinutes,
+                    cancellationToken);
             }
             catch
             {
@@ -234,20 +292,165 @@ public sealed class DvrService(
                 {
                     await dispatcharrClient.DeleteRecordingAsync(backend, created.Id, CancellationToken.None);
                 }
-                catch
+                catch (Exception cleanupEx)
                 {
                     // Best-effort cleanup so an owner-insert failure does not leave an orphan.
+                    logger.LogWarning(
+                        "Failed to clean up orphaned recording {RecordingId} on backend {BackendId} after owner save failure: {ErrorType}",
+                        created.Id,
+                        backend.Id,
+                        cleanupEx.GetType().Name);
                 }
 
                 throw;
             }
 
-            return DvrResult<RecordingDto>.Created(ToDto(recordingKey, created, catalogSnapshot, now));
+            foreach (var move in plan.NeighbourMoves)
+            {
+                using var moveCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                try
+                {
+                    await dispatcharrClient.UpdateRecordingTimesAsync(
+                        backend,
+                        move.DispatcharrRecordingId,
+                        move.NewRecordStart,
+                        move.NewRecordEnd,
+                        moveCts.Token);
+                }
+                catch (Exception ex)
+                {
+                    // Create already succeeded; a brief overlap is better than losing the new recording.
+                    logger.LogWarning(
+                        "Failed to adjust neighbouring recording {RecordingId} on backend {BackendId}: {ErrorType}",
+                        move.DispatcharrRecordingId,
+                        backend.Id,
+                        ex.GetType().Name);
+                }
+            }
+
+            var createdOwner = new RecordingOwnerRecord(
+                recordingKey,
+                backend.Id,
+                created.Id,
+                user.SiloUserId,
+                programmeStart,
+                programmeEnd,
+                padStartMinutes,
+                padEndMinutes);
+            var responseNow = clock.GetUtcNow();
+            if (plan.RecordStart <= now && responseNow < created.StartTime)
+            {
+                responseNow = created.StartTime;
+            }
+
+            return DvrResult<RecordingDto>.Created(ToDto(createdOwner, created, catalogSnapshot, responseNow, plan.Notice));
         }
         finally
         {
             userLock.Release();
         }
+    }
+
+    public async Task<DvrResult<RecordingDto>> StopAsync(
+        LiveTvUser user,
+        string recordingId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(recordingId))
+        {
+            return DvrResult<RecordingDto>.Fail(DvrOperationStatus.NotFound);
+        }
+
+        var owner = await ownerStore.FindUserRecordingAsync(
+            recordingId.Trim(),
+            user.SiloUserId,
+            user.BackendId,
+            cancellationToken);
+        if (owner is null)
+        {
+            return DvrResult<RecordingDto>.Fail(DvrOperationStatus.NotFound);
+        }
+
+        var backend = backendRegistry.Find(user.BackendId);
+        if (backend is null)
+        {
+            return DvrResult<RecordingDto>.Fail(DvrOperationStatus.BackendUnavailable);
+        }
+
+        DispatcharrRecording? recording;
+        try
+        {
+            recording = await dispatcharrClient.GetRecordingAsync(backend, owner.DispatcharrRecordingId, cancellationToken);
+        }
+        catch (DispatcharrClientException ex)
+        {
+            logger.LogWarning(
+                "Dispatcharr recording lookup failed before stop on backend {BackendId} for recording {RecordingId}: {ErrorType}",
+                backend.Id,
+                owner.DispatcharrRecordingId,
+                ex.GetType().Name);
+            return DvrResult<RecordingDto>.Fail(DvrOperationStatus.BackendUnavailable);
+        }
+
+        if (recording is null)
+        {
+            return DvrResult<RecordingDto>.Fail(DvrOperationStatus.NotFound);
+        }
+
+        var catalogSnapshot = catalog.GetSnapshot(user.BackendId);
+        var now = clock.GetUtcNow();
+        var status = ClassifyStatus(recording, now);
+        if (status == RecordingStatuses.Stopped)
+        {
+            return DvrResult<RecordingDto>.Ok(ToDto(owner, recording, catalogSnapshot, now));
+        }
+
+        if (status != RecordingStatuses.InProgress)
+        {
+            return DvrResult<RecordingDto>.Fail(DvrOperationStatus.NotActive);
+        }
+
+        try
+        {
+            await dispatcharrClient.StopRecordingAsync(backend, owner.DispatcharrRecordingId, cancellationToken);
+        }
+        catch (DispatcharrClientException ex)
+        {
+            if (ex.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                return DvrResult<RecordingDto>.Fail(DvrOperationStatus.NotActive);
+            }
+
+            if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return DvrResult<RecordingDto>.Fail(DvrOperationStatus.NotFound);
+            }
+
+            logger.LogWarning(
+                "Dispatcharr recording stop failed on backend {BackendId} for recording {RecordingId}: {ErrorType}",
+                backend.Id,
+                owner.DispatcharrRecordingId,
+                ex.GetType().Name);
+            return DvrResult<RecordingDto>.Fail(DvrOperationStatus.BackendUnavailable);
+        }
+
+        DispatcharrRecording? refreshed = null;
+        try
+        {
+            refreshed = await dispatcharrClient.GetRecordingAsync(backend, owner.DispatcharrRecordingId, cancellationToken);
+        }
+        catch (DispatcharrClientException ex)
+        {
+            logger.LogWarning(
+                "Dispatcharr recording refresh after stop failed on backend {BackendId} for recording {RecordingId}: {ErrorType}",
+                backend.Id,
+                owner.DispatcharrRecordingId,
+                ex.GetType().Name);
+        }
+
+        var stoppedNow = clock.GetUtcNow();
+        var updated = refreshed ?? recording with { Status = RecordingStatuses.Stopped, StoppedAt = stoppedNow };
+        return DvrResult<RecordingDto>.Ok(ToDto(owner, updated, catalogSnapshot, stoppedNow));
     }
 
     public async Task<DvrOperationStatus> DeleteAsync(
@@ -451,10 +654,11 @@ public sealed class DvrService(
     }
 
     internal static RecordingDto ToDto(
-        string recordingKey,
+        RecordingOwnerRecord owner,
         DispatcharrRecording recording,
         ChannelCatalogSnapshot? catalogSnapshot,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? notice = null)
     {
         string? channelName = null;
         if (catalogSnapshot is not null && catalogSnapshot.TryGetChannel(recording.ChannelId, out var channel) && channel is not null)
@@ -466,17 +670,33 @@ public sealed class DvrService(
         var playable = status is RecordingStatuses.InProgress or RecordingStatuses.Completed
             || (status == RecordingStatuses.Stopped && (recording.HasFile || recording.IsHls));
 
+        var start = owner.ProgrammeStart ?? recording.StartTime;
+        var end = owner.ProgrammeEnd ?? recording.EndTime;
+        var recordStart = recording.StartTime;
+        var recordEnd = status == RecordingStatuses.Stopped
+            && recording.StoppedAt is { } stoppedAt
+            && stoppedAt < recording.EndTime
+            ? stoppedAt
+            : recording.EndTime;
+        if (status == RecordingStatuses.Stopped && recordEnd < recordStart)
+        {
+            recordEnd = recordStart;
+        }
+
         return new RecordingDto(
-            recordingKey,
+            owner.RecordingKey,
             recording.ChannelId,
             channelName,
-            recording.StartTime,
-            recording.EndTime,
+            start,
+            end,
             status,
             recording.Title,
             recording.SubTitle,
             recording.Description,
-            playable);
+            playable,
+            recordStart,
+            recordEnd,
+            notice);
     }
 
     internal static string ClassifyStatus(DispatcharrRecording recording, DateTimeOffset now)
@@ -516,6 +736,40 @@ public sealed class DvrService(
         return recording.EndTime <= now
             ? RecordingStatuses.Completed
             : RecordingStatuses.Scheduled;
+    }
+
+    private static bool IsValidWindow(
+        DateTimeOffset programmeStart,
+        DateTimeOffset programmeEnd,
+        int padStartMinutes,
+        int padEndMinutes,
+        DateTimeOffset now,
+        TimeSpan maxDuration)
+    {
+        var effectiveProgrammeStart = programmeStart < now ? now : programmeStart;
+        if (programmeEnd <= now || programmeEnd <= effectiveProgrammeStart)
+        {
+            return false;
+        }
+
+        var rawPaddedStart = programmeStart.AddMinutes(-padStartMinutes);
+        var paddedStart = rawPaddedStart < now ? now : rawPaddedStart;
+        var paddedEnd = programmeEnd.AddMinutes(padEndMinutes);
+        return paddedEnd > paddedStart && (paddedEnd - paddedStart) <= maxDuration;
+    }
+
+    private static DateTimeOffset FloorToSecond(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        var remainder = utc.Ticks % TimeSpan.TicksPerSecond;
+        return remainder == 0 ? utc : new DateTimeOffset(utc.Ticks - remainder, TimeSpan.Zero);
+    }
+
+    private static DateTimeOffset CeilToSecond(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        var remainder = utc.Ticks % TimeSpan.TicksPerSecond;
+        return remainder == 0 ? utc : new DateTimeOffset(utc.Ticks + (TimeSpan.TicksPerSecond - remainder), TimeSpan.Zero);
     }
 
     private sealed record ResolvedRecordingWindow(

@@ -113,7 +113,8 @@ public sealed record DispatcharrRecording(
     string? SubTitle,
     string? Description,
     bool HasFile,
-    bool IsHls);
+    bool IsHls,
+    DateTimeOffset? StoppedAt = null);
 
 public sealed record DispatcharrCreateRecordingRequest(
     int ChannelId,

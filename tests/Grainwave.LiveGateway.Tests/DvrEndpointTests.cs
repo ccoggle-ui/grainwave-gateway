@@ -1148,12 +1148,66 @@ public sealed partial class DvrEndpointTests : IDisposable
         private int _nextId = 1;
 
         public ConcurrentQueue<ObservedUpstreamRequest> ObservedRequests { get; } = new();
+        public ConcurrentQueue<(int RecordingId, string RawBody)> ObservedPatchBodies { get; } = new();
         public bool RedirectFileToHls { get; set; }
         public bool RedirectHlsToFile { get; set; }
         public string? OffOriginRedirectUrl { get; set; }
         public bool SimulateBrokenUpstreamOutOfBoundsRange { get; set; }
+        public HttpStatusCode? FailPatchWithStatus { get; set; }
+        public HttpStatusCode? FailStopWithStatus { get; set; }
+        public Func<DateTimeOffset>? StoppedAtClock { get; set; }
         public TaskCompletionSource? BlockingFileStreamCancelObserver { get; set; }
         public Func<CancellationToken, Stream>? CustomFileStreamFactory { get; set; }
+
+        public int SeedRecording(
+            int channelId,
+            DateTimeOffset start,
+            DateTimeOffset end,
+            string status = "scheduled",
+            string? title = null,
+            bool hasFile = false,
+            bool isHls = false,
+            string? stoppedAtRaw = null)
+        {
+            lock (_gate)
+            {
+                var id = _nextId++;
+                _recordings[id] = new StoredRec(id, channelId, start, end, status, title, hasFile, isHls, stoppedAtRaw);
+                return id;
+            }
+        }
+
+        public void SetRecordingState(
+            int id,
+            string status,
+            bool hasFile = false,
+            bool isHls = false,
+            string? stoppedAtRaw = null)
+        {
+            lock (_gate)
+            {
+                if (_recordings.TryGetValue(id, out var rec))
+                {
+                    _recordings[id] = rec with
+                    {
+                        Status = status,
+                        HasFile = hasFile,
+                        IsHls = isHls,
+                        StoppedAtRaw = stoppedAtRaw,
+                    };
+                }
+            }
+        }
+
+        public (DateTimeOffset Start, DateTimeOffset End, string Status)? TryGetStored(int id)
+        {
+            lock (_gate)
+            {
+                return _recordings.TryGetValue(id, out var rec)
+                    ? (rec.Start, rec.End, rec.Status)
+                    : null;
+            }
+        }
 
         public void SetFileBytes(int id, byte[] bytes, string contentType = "video/mp4")
         {
@@ -1250,6 +1304,43 @@ public sealed partial class DvrEndpointTests : IDisposable
                         }
                     }
 
+                    if (parts.Length == 1 && request.Method == HttpMethod.Patch)
+                    {
+                        var body = request.Content is null
+                            ? string.Empty
+                            : await request.Content.ReadAsStringAsync(cancellationToken);
+                        ObservedPatchBodies.Enqueue((id, body));
+
+                        if (FailPatchWithStatus is { } failStatus)
+                        {
+                            return new HttpResponseMessage(failStatus);
+                        }
+
+                        using var doc = JsonDocument.Parse(body);
+                        var root = doc.RootElement;
+                        // Mirror Dispatcharr's RecordingSerializer.validate: missing start_time fails.
+                        if (!root.TryGetProperty("start_time", out var startEl)
+                            || !root.TryGetProperty("end_time", out var endEl))
+                        {
+                            return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+                        }
+
+                        var newStart = DateTimeOffset.Parse(startEl.GetString()!, CultureInfo.InvariantCulture);
+                        var newEnd = DateTimeOffset.Parse(endEl.GetString()!, CultureInfo.InvariantCulture);
+
+                        lock (_gate)
+                        {
+                            if (!_recordings.TryGetValue(id, out var rec))
+                            {
+                                return new HttpResponseMessage(HttpStatusCode.NotFound);
+                            }
+
+                            var updated = rec with { Start = newStart, End = newEnd };
+                            _recordings[id] = updated;
+                            return JsonResponse(HttpStatusCode.OK, SerializeRecording(updated));
+                        }
+                    }
+
                     if (parts.Length == 1 && request.Method == HttpMethod.Delete)
                     {
                         lock (_gate)
@@ -1257,6 +1348,39 @@ public sealed partial class DvrEndpointTests : IDisposable
                             return _recordings.Remove(id)
                                 ? new HttpResponseMessage(HttpStatusCode.NoContent)
                                 : new HttpResponseMessage(HttpStatusCode.NotFound);
+                        }
+                    }
+
+                    if (parts.Length == 2 && parts[1] == "stop" && request.Method == HttpMethod.Post)
+                    {
+                        if (FailStopWithStatus is { } failStop)
+                        {
+                            return new HttpResponseMessage(failStop);
+                        }
+
+                        lock (_gate)
+                        {
+                            if (!_recordings.TryGetValue(id, out var rec))
+                            {
+                                return new HttpResponseMessage(HttpStatusCode.NotFound);
+                            }
+
+                            if (rec.Status is "completed" or "interrupted" or "failed")
+                            {
+                                return JsonResponse(
+                                    HttpStatusCode.Conflict,
+                                    new { success = false, error = $"Recording is already {rec.Status}" });
+                            }
+
+                            var stoppedAt = (StoppedAtClock?.Invoke() ?? DateTimeOffset.UtcNow).ToUniversalTime();
+                            // Mirror Python's str(timezone.now()), e.g. "2026-12-26 07:00:00.123456+00:00".
+                            var stoppedAtRaw = stoppedAt.ToString("yyyy-MM-dd HH:mm:ss.ffffff+00:00", CultureInfo.InvariantCulture);
+                            _recordings[id] = rec with
+                            {
+                                Status = "stopped",
+                                StoppedAtRaw = stoppedAtRaw,
+                            };
+                            return JsonResponse(HttpStatusCode.OK, new { success = true, status = "stopped" });
                         }
                     }
 
@@ -1406,6 +1530,7 @@ public sealed partial class DvrEndpointTests : IDisposable
             custom_properties = new
             {
                 status = rec.Status,
+                stopped_at = rec.StoppedAtRaw,
                 file_path = rec.HasFile ? $"/data/recordings/rec_{rec.Id}.mp4" : null,
                 _hls_dir = rec.IsHls ? $"/data/recordings/hls_{rec.Id}" : null,
                 file_url = rec.IsHls
@@ -1431,7 +1556,8 @@ public sealed partial class DvrEndpointTests : IDisposable
             string Status,
             string? Title,
             bool HasFile,
-            bool IsHls);
+            bool IsHls,
+            string? StoppedAtRaw = null);
     }
 
     private sealed class TestLocalPortStartupFilter : IStartupFilter
