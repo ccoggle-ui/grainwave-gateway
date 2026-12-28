@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Catalog;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Sports;
 using Grainwave.LiveGateway.Storage;
 using Grainwave.Sports;
@@ -46,13 +47,19 @@ public static class SportsTeamsEndpoints
         HttpContext context,
         [FromServices] IUserStore users,
         [FromServices] IChannelCatalog channels,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] ISportsTeamCatalogProvider teamCatalogProvider,
         [FromServices] ISportsChannelOverrideStore overrideStore,
         [FromServices] SportsChannelClassificationCache classificationCache,
         [FromServices] SportsUserFollows follows,
         CancellationToken cancellationToken)
     {
-        var (caller, error) = await SportsEndpoints.ResolveCallerAsync(context, users, channels, cancellationToken);
+        var (caller, error) = await SportsEndpoints.ResolveCallerAsync(
+            context,
+            users,
+            channels,
+            providerCatalogFilter,
+            cancellationToken);
         if (caller is null)
         {
             return error!;
@@ -93,6 +100,7 @@ public static class SportsTeamsEndpoints
         HttpContext context,
         [FromServices] IUserStore users,
         [FromServices] IChannelCatalog channels,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] ISportsTeamCatalogProvider teamCatalogProvider,
         [FromServices] ISportsChannelOverrideStore overrideStore,
         [FromServices] SportsChannelClassificationCache classificationCache,
@@ -116,7 +124,12 @@ public static class SportsTeamsEndpoints
             return SportsEndpoints.InvalidRequest();
         }
 
-        var (caller, error) = await SportsEndpoints.ResolveCallerAsync(context, users, channels, cancellationToken);
+        var (caller, error) = await SportsEndpoints.ResolveCallerAsync(
+            context,
+            users,
+            channels,
+            providerCatalogFilter,
+            cancellationToken);
         if (caller is null)
         {
             return error!;
@@ -197,12 +210,12 @@ public static class SportsTeamsEndpoints
             context.RequestServices.GetService<ITeamarrEventChannelSource>());
         var key = SportsChannelClassificationCache.BuildKey(
             backendId,
-            caller.Channels.ETag,
+            caller.RawChannels.ETag,
             teamCatalog.Revision,
             overrides.Revision,
             teamarrIds);
         var classifications = classificationCache
-            .GetOrCompute(key, caller.Channels, teamCatalog, overrides.Overrides, teamarrIds)
+            .GetOrCompute(key, caller.RawChannels, teamCatalog, overrides.Overrides, teamarrIds)
             .Classifications;
 
         var teamChannels = new List<((string League, string EspnId) Team, TeamChannel Channel)>();
@@ -264,8 +277,8 @@ public static class SportsTeamsEndpoints
         IReadOnlyList<FollowedTeamDto> followed,
         params string[] extra)
     {
-        string[] parts =
-        [
+        var parts = new List<string>(7 + extra.Length + followed.Count + 1)
+        {
             kind,
             key.BackendId,
             key.RawCatalogETag,
@@ -273,11 +286,19 @@ public static class SportsTeamsEndpoints
             key.TeamCatalogRevision.ToString(CultureInfo.InvariantCulture),
             key.OverrideRevision.ToString(CultureInfo.InvariantCulture),
             key.TeamarrFingerprint,
-            .. extra,
-            .. followed
-                .Select(static f => $"{f.League}:{f.EspnId}:{f.Name}".ToLowerInvariant())
-                .Order(StringComparer.Ordinal),
-        ];
+        };
+        parts.AddRange(extra);
+        foreach (var f in followed
+            .Select(static f => $"{f.League}:{f.EspnId}:{f.Name}".ToLowerInvariant())
+            .Order(StringComparer.Ordinal))
+        {
+            parts.Add(f);
+        }
+
+        if (caller.AllowedSetHash is not null)
+        {
+            parts.Add(caller.Channels.ETag);
+        }
 
         using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Span<byte> length = stackalloc byte[4];

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Text.Json;
 using Grainwave.LiveGateway.Auth;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Storage;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -63,14 +64,17 @@ public static class UserSyncEndpoints
         HttpContext context,
         [FromServices] IUserStore userStore,
         [FromServices] IUserSyncStore syncStore,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
         CancellationToken cancellationToken) =>
         PutChannelListAsync(
             context,
             userStore,
+            providerCatalogFilter,
             jsonOptions,
             SqliteStore.MaxSyncItems,
-            (userId, channelIds, ifMatch, ct) => syncStore.PutFavoritesAsync(userId, channelIds, ifMatch, ct),
+            (userId, channelIds, ifMatch, allowedIds, ct) =>
+                syncStore.PutFavoritesAsync(userId, channelIds, ifMatch, allowedIds, ct),
             static c => new FavoritesResponse(c.ETag, c.Items),
             cancellationToken);
 
@@ -94,23 +98,27 @@ public static class UserSyncEndpoints
         HttpContext context,
         [FromServices] IUserStore userStore,
         [FromServices] IUserSyncStore syncStore,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
         CancellationToken cancellationToken) =>
         PutChannelListAsync(
             context,
             userStore,
+            providerCatalogFilter,
             jsonOptions,
             SqliteStore.MaxChannelOrderItems,
-            (userId, channelIds, ifMatch, ct) => syncStore.PutChannelOrderAsync(userId, channelIds, ifMatch, ct),
+            (userId, channelIds, ifMatch, allowedIds, ct) =>
+                syncStore.PutChannelOrderAsync(userId, channelIds, ifMatch, allowedIds, ct),
             static c => new ChannelOrderResponse(c.ETag, c.Items),
             cancellationToken);
 
     private static async Task<IResult> PutChannelListAsync<TResponse>(
         HttpContext context,
         IUserStore userStore,
+        IProviderCatalogFilter providerCatalogFilter,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
         int maxItems,
-        Func<string, IReadOnlyList<string>, IfMatchCondition, CancellationToken, Task<UserSyncMutationResult<string>>> mutate,
+        Func<string, IReadOnlyList<string>, IfMatchCondition, IReadOnlySet<int>?, CancellationToken, Task<UserSyncMutationResult<string>>> mutate,
         Func<UserSyncCollection<string>, TResponse> map,
         CancellationToken cancellationToken)
     {
@@ -129,8 +137,22 @@ public static class UserSyncEndpoints
             return InvalidRequest();
         }
 
+        IReadOnlySet<int>? allowedChannelIds = null;
+        if (user.EffectiveProviderList is not null)
+        {
+            var allowed = await providerCatalogFilter.GetAllowedSetAsync(user, cancellationToken);
+            if (!allowed.IsAvailable)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.CatalogUnavailable);
+            }
+
+            allowedChannelIds = allowed.AllowedSourceChannelIds;
+        }
+
         var ifMatch = ParseIfMatch(context.Request.Headers[HeaderNames.IfMatch]);
-        var result = await mutate(user.SiloUserId, channelIds, ifMatch, cancellationToken);
+        var result = await mutate(user.SiloUserId, channelIds, ifMatch, allowedChannelIds, cancellationToken);
         return MapMutationResult(context, result, map);
     }
 

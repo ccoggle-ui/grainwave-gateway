@@ -291,6 +291,13 @@ public interface IUserSyncStore : IUserFollows
         IfMatchCondition ifMatch,
         CancellationToken cancellationToken = default);
 
+    Task<UserSyncMutationResult<string>> PutFavoritesAsync(
+        string siloUserId,
+        IReadOnlyList<string> channelIds,
+        IfMatchCondition ifMatch,
+        IReadOnlySet<int>? allowedChannelIds,
+        CancellationToken cancellationToken = default);
+
     Task<UserSyncCollection<string>> GetChannelOrderAsync(
         string siloUserId,
         CancellationToken cancellationToken = default);
@@ -299,6 +306,13 @@ public interface IUserSyncStore : IUserFollows
         string siloUserId,
         IReadOnlyList<string> channelIds,
         IfMatchCondition ifMatch,
+        CancellationToken cancellationToken = default);
+
+    Task<UserSyncMutationResult<string>> PutChannelOrderAsync(
+        string siloUserId,
+        IReadOnlyList<string> channelIds,
+        IfMatchCondition ifMatch,
+        IReadOnlySet<int>? allowedChannelIds,
         CancellationToken cancellationToken = default);
 
     Task<UserSyncCollection<UserFollow>> GetFollowsCollectionAsync(

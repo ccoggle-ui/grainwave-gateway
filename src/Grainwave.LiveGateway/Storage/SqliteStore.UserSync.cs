@@ -41,7 +41,15 @@ public sealed partial class SqliteStore
         IReadOnlyList<string> channelIds,
         IfMatchCondition ifMatch,
         CancellationToken cancellationToken = default) =>
-        PutChannelListAsync(ChannelListKind.Favorites, siloUserId, channelIds, ifMatch, cancellationToken);
+        PutChannelListAsync(ChannelListKind.Favorites, siloUserId, channelIds, ifMatch, allowedChannelIds: null, cancellationToken);
+
+    public Task<UserSyncMutationResult<string>> PutFavoritesAsync(
+        string siloUserId,
+        IReadOnlyList<string> channelIds,
+        IfMatchCondition ifMatch,
+        IReadOnlySet<int>? allowedChannelIds,
+        CancellationToken cancellationToken = default) =>
+        PutChannelListAsync(ChannelListKind.Favorites, siloUserId, channelIds, ifMatch, allowedChannelIds, cancellationToken);
 
     public async Task<UserSyncCollection<string>> GetChannelOrderAsync(
         string siloUserId,
@@ -63,7 +71,15 @@ public sealed partial class SqliteStore
         IReadOnlyList<string> channelIds,
         IfMatchCondition ifMatch,
         CancellationToken cancellationToken = default) =>
-        PutChannelListAsync(ChannelListKind.ChannelOrder, siloUserId, channelIds, ifMatch, cancellationToken);
+        PutChannelListAsync(ChannelListKind.ChannelOrder, siloUserId, channelIds, ifMatch, allowedChannelIds: null, cancellationToken);
+
+    public Task<UserSyncMutationResult<string>> PutChannelOrderAsync(
+        string siloUserId,
+        IReadOnlyList<string> channelIds,
+        IfMatchCondition ifMatch,
+        IReadOnlySet<int>? allowedChannelIds,
+        CancellationToken cancellationToken = default) =>
+        PutChannelListAsync(ChannelListKind.ChannelOrder, siloUserId, channelIds, ifMatch, allowedChannelIds, cancellationToken);
 
     public async Task<IReadOnlyList<UserFollow>> GetFollowsAsync(
         string siloUserId,
@@ -309,6 +325,7 @@ public sealed partial class SqliteStore
         string siloUserId,
         IReadOnlyList<string> channelIds,
         IfMatchCondition ifMatch,
+        IReadOnlySet<int>? allowedChannelIds,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
@@ -348,6 +365,15 @@ public sealed partial class SqliteStore
             return new UserSyncMutationResult<string>(UserSyncMutationStatus.PreconditionFailed, null);
         }
 
+        var toStore = allowedChannelIds is null
+            ? normalized
+            : MergeChannelListPreservingHidden(current.Items, normalized, allowedChannelIds);
+
+        if (toStore.Count > maxItems)
+        {
+            return new UserSyncMutationResult<string>(UserSyncMutationStatus.LimitExceeded, null);
+        }
+
         var deleteSql = kind == ChannelListKind.Favorites
             ? "DELETE FROM favorites WHERE silo_user_id = @SiloUserId;"
             : "DELETE FROM channel_order WHERE silo_user_id = @SiloUserId;";
@@ -355,16 +381,16 @@ public sealed partial class SqliteStore
         await connection.ExecuteAsync(
             new CommandDefinition(deleteSql, new { SiloUserId = siloUserId }, transaction: transaction, cancellationToken: cancellationToken));
 
-        if (normalized.Count > 0)
+        if (toStore.Count > 0)
         {
             var insertSql = kind == ChannelListKind.Favorites
                 ? "INSERT INTO favorites (silo_user_id, channel_id, position) VALUES (@SiloUserId, @ChannelId, @Position);"
                 : "INSERT INTO channel_order (silo_user_id, channel_id, position) VALUES (@SiloUserId, @ChannelId, @Position);";
 
-            var rows = new ChannelListInsertRow[normalized.Count];
-            for (var i = 0; i < normalized.Count; i++)
+            var rows = new ChannelListInsertRow[toStore.Count];
+            for (var i = 0; i < toStore.Count; i++)
             {
-                rows[i] = new ChannelListInsertRow(siloUserId, normalized[i], i);
+                rows[i] = new ChannelListInsertRow(siloUserId, toStore[i], i);
             }
 
             await connection.ExecuteAsync(
@@ -372,11 +398,101 @@ public sealed partial class SqliteStore
         }
 
         var updated = new UserSyncCollection<string>(
-            normalized,
-            ComputeChannelListETag(kind, siloUserId, normalized));
+            toStore,
+            ComputeChannelListETag(kind, siloUserId, toStore));
         await transaction.CommitAsync(cancellationToken);
         return new UserSyncMutationResult<string>(UserSyncMutationStatus.Succeeded, updated);
     }
+
+    /// <summary>
+    /// Merges an incoming favorites or channel-order write for a provider-limited user: visible
+    /// ids come from <paramref name="requested"/> in request order, while each stored id hidden
+    /// by <paramref name="allowedChannelIds"/> stays directly after the nearest preceding stored
+    /// id still present in the result (or at the start if none remain).
+    /// </summary>
+    internal static List<string> MergeChannelListPreservingHidden(
+        IReadOnlyList<string> stored,
+        IReadOnlyList<string> requested,
+        IReadOnlySet<int> allowedChannelIds)
+    {
+        var visibleFromRequest = new List<string>(requested.Count);
+        var visibleFromRequestSet = new HashSet<string>(requested.Count, StringComparer.Ordinal);
+        for (var i = 0; i < requested.Count; i++)
+        {
+            var id = requested[i];
+            if (IsVisibleChannelId(id, allowedChannelIds) && visibleFromRequestSet.Add(id))
+            {
+                visibleFromRequest.Add(id);
+            }
+        }
+
+        List<string>? leadingHidden = null;
+        Dictionary<string, List<string>>? hiddenAfter = null;
+        string? lastPresentVisible = null;
+        var hiddenCount = 0;
+
+        for (var i = 0; i < stored.Count; i++)
+        {
+            var id = stored[i];
+            if (IsVisibleChannelId(id, allowedChannelIds))
+            {
+                if (visibleFromRequestSet.Contains(id))
+                {
+                    lastPresentVisible = id;
+                }
+            }
+            else
+            {
+                hiddenCount++;
+                if (lastPresentVisible is null)
+                {
+                    leadingHidden ??= [];
+                    leadingHidden.Add(id);
+                }
+                else
+                {
+                    hiddenAfter ??= new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                    if (!hiddenAfter.TryGetValue(lastPresentVisible, out var bucket))
+                    {
+                        bucket = [];
+                        hiddenAfter[lastPresentVisible] = bucket;
+                    }
+
+                    bucket.Add(id);
+                }
+            }
+        }
+
+        if (hiddenCount == 0)
+        {
+            return visibleFromRequest;
+        }
+
+        var merged = new List<string>(visibleFromRequest.Count + hiddenCount);
+        if (leadingHidden is not null)
+        {
+            merged.AddRange(leadingHidden);
+        }
+
+        for (var i = 0; i < visibleFromRequest.Count; i++)
+        {
+            var visibleId = visibleFromRequest[i];
+            merged.Add(visibleId);
+            if (hiddenAfter is not null && hiddenAfter.TryGetValue(visibleId, out var attached))
+            {
+                merged.AddRange(attached);
+            }
+        }
+
+        return merged;
+    }
+
+    private static bool IsVisibleChannelId(string channelId, IReadOnlySet<int> allowedChannelIds) =>
+        channelId.Length > 0
+        && channelId[0] != '0'
+        && int.TryParse(channelId, NumberStyles.None, CultureInfo.InvariantCulture, out var numericId)
+        && numericId > 0
+        && allowedChannelIds.Contains(numericId);
 
     private static async Task<UserSyncCollection<string>> ReadChannelListCollectionAsync(
         SqliteConnection connection,

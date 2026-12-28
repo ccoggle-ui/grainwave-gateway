@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Grainwave.LiveGateway.Providers;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Grainwave.LiveGateway.Catalog;
@@ -16,6 +17,7 @@ public static class GatewayCatalogServiceCollectionExtensions
         services.AddHostedService(provider => provider.GetRequiredService<ChannelCatalog>());
         services.TryAddSingleton<IChannelGroupLayoutService, ChannelGroupLayoutService>();
         services.TryAddSingleton<IChannelLayoutProjection, ChannelLayoutProjection>();
+        services.TryAddSingleton<IProviderCatalogFilter, ProviderCatalogFilter>();
         services.TryAddSingleton<ILogoCache, LogoCache>();
         return services;
     }

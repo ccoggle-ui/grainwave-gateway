@@ -14,6 +14,7 @@ using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Configuration;
 using Grainwave.LiveGateway.Dvr;
 using Grainwave.LiveGateway.Guide;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Sports;
 using Grainwave.LiveGateway.Storage;
 using Grainwave.LiveGateway.Streams;
@@ -132,6 +133,7 @@ public static class GatewayEndpoints
         [FromServices] IUserStore store,
         [FromServices] IChannelCatalog catalog,
         [FromServices] IChannelLayoutProjection layoutProjection,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] IGuideIndex guideIndex,
         [FromServices] IOptions<GuideCacheOptions> guideOptions,
         [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
@@ -195,15 +197,28 @@ public static class GatewayEndpoints
                 GatewayProblemCodes.GuideUnavailable);
         }
 
+        var filteredCatalog = await providerCatalogFilter.FilterAsync(
+            user,
+            catalog.GetSnapshot(user.BackendId),
+            cancellationToken);
+        if (!filteredCatalog.IsAvailable)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.CatalogUnavailable);
+        }
+
+        var allowedIds = filteredCatalog.AllowedSourceChannelIds;
         var targetChannelIds = requestedChannelIds
-            ?? SelectChannelIdsByNumber(catalog.GetSnapshot(user.BackendId), snapshot, options.MaxChannelIds);
+            ?? SelectChannelIdsByNumber(filteredCatalog.Snapshot, snapshot, options.MaxChannelIds, allowedIds);
         var useGzip = AcceptsGzip(context.Request.Headers.AcceptEncoding);
         var representationETag = ComputeGuideRepresentationETag(
             snapshot,
             effectiveStart,
             effectiveEnd,
             targetChannelIds,
-            useGzip);
+            useGzip,
+            filteredCatalog.AllowedSetHash);
 
         context.Response.Headers.ETag = $"\"{representationETag}\"";
         context.Response.Headers.CacheControl = "private, no-cache";
@@ -214,14 +229,20 @@ public static class GatewayEndpoints
             return Results.StatusCode(StatusCodes.Status304NotModified);
         }
 
-        var window = snapshot.QueryWindow(effectiveStart, effectiveEnd, targetChannelIds);
+        var queryChannelIds = allowedIds is null || requestedChannelIds is null
+            ? targetChannelIds
+            : FilterAllowedIds(targetChannelIds, allowedIds);
+        var window = snapshot.QueryWindow(effectiveStart, effectiveEnd, queryChannelIds);
         var programmesDto = new Dictionary<string, IReadOnlyList<GuideProgrammeDto>>(
             targetChannelIds.Count,
             StringComparer.Ordinal);
 
         foreach (var channelId in targetChannelIds)
         {
-            var items = window.TryGetValue(channelId, out var list) ? list : [];
+            var items = (allowedIds is null || allowedIds.Contains(channelId))
+                && window.TryGetValue(channelId, out var list)
+                    ? list
+                    : [];
             if (items.Count == 0)
             {
                 programmesDto[channelId.ToString(CultureInfo.InvariantCulture)] = [];
@@ -248,6 +269,7 @@ public static class GatewayEndpoints
         [FromServices] IUserStore store,
         [FromServices] IChannelCatalog catalog,
         [FromServices] IChannelLayoutProjection layoutProjection,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] IGuideIndex guideIndex,
         [FromServices] IOptions<GuideCacheOptions> guideOptions,
         [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
@@ -277,14 +299,28 @@ public static class GatewayEndpoints
                 GatewayProblemCodes.GuideUnavailable);
         }
 
+        var filteredCatalog = await providerCatalogFilter.FilterAsync(
+            user,
+            catalog.GetSnapshot(user.BackendId),
+            cancellationToken);
+        if (!filteredCatalog.IsAvailable)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.CatalogUnavailable);
+        }
+
+        var allowedIds = filteredCatalog.AllowedSourceChannelIds;
         var targetChannelIds = requestedChannelIds
-            ?? SelectChannelIdsByNumber(catalog.GetSnapshot(user.BackendId), snapshot, maxCount: int.MaxValue);
+            ?? SelectChannelIdsByNumber(filteredCatalog.Snapshot, snapshot, maxCount: int.MaxValue, allowedIds);
 
         var asOf = clock.GetUtcNow();
         var channelsDto = new Dictionary<string, NowChannelDto>(targetChannelIds.Count, StringComparer.Ordinal);
         foreach (var channelId in targetChannelIds)
         {
-            var (current, next) = snapshot.GetCurrentAndNext(channelId, asOf);
+            var (current, next) = allowedIds is null || allowedIds.Contains(channelId)
+                ? snapshot.GetCurrentAndNext(channelId, asOf)
+                : (null, null);
             channelsDto[channelId.ToString(CultureInfo.InvariantCulture)] = new NowChannelDto(
                 current is null ? null : ToGuideProgrammeDto(current),
                 next is null ? null : ToGuideProgrammeDto(next));
@@ -310,6 +346,7 @@ public static class GatewayEndpoints
         [FromServices] IUserStore store,
         [FromServices] IChannelCatalog catalog,
         [FromServices] IChannelLayoutProjection layoutProjection,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] IGuideIndex guideIndex,
         [FromServices] IOptions<GuideCacheOptions> guideOptions,
         [FromServices] IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
@@ -333,7 +370,34 @@ public static class GatewayEndpoints
         }
 
         var rawCatalogSnapshot = await catalog.GetSnapshotAsync(user.BackendId, cancellationToken);
-        var catalogSnapshot = rawCatalogSnapshot is null ? null : layoutProjection.Project(rawCatalogSnapshot);
+        ChannelCatalogSnapshot? catalogSnapshot;
+        if (user.EffectiveProviderList is not null)
+        {
+            if (rawCatalogSnapshot is null)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.CatalogUnavailable);
+            }
+
+            var filteredCatalog = await providerCatalogFilter.FilterAsync(
+                user,
+                layoutProjection.Project(rawCatalogSnapshot),
+                cancellationToken);
+            if (!filteredCatalog.IsAvailable)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.CatalogUnavailable);
+            }
+
+            catalogSnapshot = filteredCatalog.Snapshot!;
+        }
+        else
+        {
+            catalogSnapshot = rawCatalogSnapshot is null ? null : layoutProjection.Project(rawCatalogSnapshot);
+        }
+
         var guideSnapshot = await guideIndex.GetSnapshotAsync(user.BackendId, cancellationToken);
         if (catalogSnapshot is null && guideSnapshot is null)
         {
@@ -587,7 +651,8 @@ public static class GatewayEndpoints
     private static IReadOnlyList<int> SelectChannelIdsByNumber(
         ChannelCatalogSnapshot? catalogSnapshot,
         GuideBackendSnapshot guideSnapshot,
-        int maxCount)
+        int maxCount,
+        IReadOnlySet<int>? allowedChannelIds = null)
     {
         if (catalogSnapshot is not null)
         {
@@ -599,6 +664,21 @@ public static class GatewayEndpoints
             }
 
             return ids;
+        }
+
+        if (allowedChannelIds is not null)
+        {
+            var filtered = new List<int>(Math.Min(maxCount, guideSnapshot.OrderedChannelIds.Length));
+            for (var i = 0; i < guideSnapshot.OrderedChannelIds.Length && filtered.Count < maxCount; i++)
+            {
+                var id = guideSnapshot.OrderedChannelIds[i];
+                if (allowedChannelIds.Contains(id))
+                {
+                    filtered.Add(id);
+                }
+            }
+
+            return filtered;
         }
 
         var guideCount = Math.Min(maxCount, guideSnapshot.OrderedChannelIds.Length);
@@ -614,6 +694,23 @@ public static class GatewayEndpoints
         }
 
         return fallback;
+    }
+
+    private static IReadOnlyList<int> FilterAllowedIds(
+        IReadOnlyList<int> requestedChannelIds,
+        IReadOnlySet<int> allowedChannelIds)
+    {
+        var filtered = new List<int>(requestedChannelIds.Count);
+        for (var i = 0; i < requestedChannelIds.Count; i++)
+        {
+            var id = requestedChannelIds[i];
+            if (allowedChannelIds.Contains(id))
+            {
+                filtered.Add(id);
+            }
+        }
+
+        return filtered;
     }
 
     internal static bool AcceptsGzip(StringValues acceptEncoding)
@@ -664,16 +761,19 @@ public static class GatewayEndpoints
         DateTimeOffset effectiveStart,
         DateTimeOffset effectiveEnd,
         IReadOnlyList<int> targetChannelIds,
-        bool useGzip)
+        bool useGzip,
+        string? allowedSetHash = null)
     {
         var snapshotETagByteCount = Encoding.UTF8.GetByteCount(snapshot.ETag);
+        var allowedHashByteCount = allowedSetHash is null ? 0 : Encoding.UTF8.GetByteCount(allowedSetHash);
         var totalBytes = sizeof(int) + snapshotETagByteCount
             + 1
             + sizeof(long)
             + sizeof(long)
             + 1
             + sizeof(int)
-            + (targetChannelIds.Count * sizeof(int));
+            + (targetChannelIds.Count * sizeof(int))
+            + (allowedSetHash is null ? 0 : 1 + sizeof(int) + allowedHashByteCount);
 
         byte[]? rented = null;
         Span<byte> buffer = totalBytes <= 2048
@@ -705,6 +805,14 @@ public static class GatewayEndpoints
             {
                 BinaryPrimitives.WriteInt32LittleEndian(buffer[offset..], targetChannelIds[i]);
                 offset += sizeof(int);
+            }
+
+            if (allowedSetHash is not null)
+            {
+                buffer[offset++] = 1;
+                BinaryPrimitives.WriteInt32LittleEndian(buffer[offset..], allowedHashByteCount);
+                offset += sizeof(int);
+                offset += Encoding.UTF8.GetBytes(allowedSetHash, buffer[offset..]);
             }
 
             Span<byte> digest = stackalloc byte[SHA1.HashSizeInBytes];
@@ -769,6 +877,7 @@ public static class GatewayEndpoints
         [FromServices] IUserStore store,
         [FromServices] IChannelCatalog catalog,
         [FromServices] IChannelLayoutProjection layoutProjection,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         CancellationToken cancellationToken)
     {
         var user = await ResolveLiveTvUserAsync(context, store, cancellationToken);
@@ -787,7 +896,16 @@ public static class GatewayEndpoints
                 GatewayProblemCodes.CatalogUnavailable);
         }
 
-        var snapshot = layoutProjection.Project(rawSnapshot);
+        var projectedSnapshot = layoutProjection.Project(rawSnapshot);
+        var filtered = await providerCatalogFilter.FilterAsync(user, projectedSnapshot, cancellationToken);
+        if (!filtered.IsAvailable)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.CatalogUnavailable);
+        }
+
+        var snapshot = filtered.Snapshot!;
 
         var etagHeader = $"\"{snapshot.ETag}\"";
         context.Response.Headers.ETag = etagHeader;

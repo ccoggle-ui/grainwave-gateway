@@ -8,6 +8,7 @@ using System.Text.Json;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Configuration;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Sports;
 using Grainwave.LiveGateway.Storage;
 using Grainwave.Sports;
@@ -83,6 +84,7 @@ public static class SportsEndpoints
         HttpContext context,
         [FromServices] IUserStore users,
         [FromServices] IChannelCatalog channels,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] ScheduleCatalog scheduleCatalog,
         [FromServices] SportsService sports,
         [FromServices] SportsScheduleResponseCache cache,
@@ -115,7 +117,12 @@ public static class SportsEndpoints
             return InvalidRequest();
         }
 
-        var (caller, error) = await ResolveCallerAsync(context, users, channels, cancellationToken);
+        var (caller, error) = await ResolveCallerAsync(
+            context,
+            users,
+            channels,
+            providerCatalogFilter,
+            cancellationToken);
         if (caller is null)
         {
             return error!;
@@ -137,7 +144,8 @@ public static class SportsEndpoints
             rangeStart,
             rangeEnd,
             resolvedTz,
-            leagueId);
+            leagueId,
+            caller.AllowedSetHash);
         if (cache.TryGet(cacheKey, out var cached))
         {
             return WritePayload(context, cached, maxAgeSeconds: (int)SportsScheduleResponseCache.Ttl.TotalSeconds);
@@ -169,16 +177,46 @@ public static class SportsEndpoints
         return WritePayload(context, payload, maxAgeSeconds: (int)SportsScheduleResponseCache.Ttl.TotalSeconds);
     }
 
-    private static IResult GetLiveAsync(
+    private static async Task<IResult> GetLiveAsync(
         string? tz,
         HttpContext context,
+        [FromServices] IUserStore users,
+        [FromServices] IChannelCatalog channels,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
+        [FromServices] ScheduleCatalog scheduleCatalog,
         [FromServices] LiveScoreService liveScores,
         [FromServices] SportsService sports,
-        [FromServices] SportsCatalogRefresher refresher)
+        [FromServices] SportsCatalogRefresher refresher,
+        CancellationToken cancellationToken)
     {
         if (tz is not null && !TryResolveTimeZone(tz, out _))
         {
             return InvalidRequest();
+        }
+
+        var user = await GatewayEndpoints.ResolveLiveTvUserAsync(context, users, cancellationToken);
+        if (user is null)
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status403Forbidden,
+                SiloAuthFailureCodes.LiveTvNotEnabled);
+        }
+
+        SportsCaller? limitedCaller = null;
+        if (user.EffectiveProviderList is not null)
+        {
+            var (caller, error) = await ResolveCallerAsync(
+                context,
+                users,
+                channels,
+                providerCatalogFilter,
+                cancellationToken);
+            if (caller is null)
+            {
+                return error!;
+            }
+
+            limitedCaller = caller;
         }
 
         var live = liveScores.GetLiveState();
@@ -186,6 +224,27 @@ public static class SportsEndpoints
         {
             refresher.RequestBuild();
             return SportsNotReady();
+        }
+
+        if (limitedCaller is not null)
+        {
+            var filteredGames = new List<LiveGameTuple>(live.Games.Count);
+            foreach (var tuple in live.Games)
+            {
+                if (tuple.Id.StartsWith("t:", StringComparison.Ordinal))
+                {
+                    var game = scheduleCatalog.Resolve(tuple.Id);
+                    if (game is null || IsHiddenTitleOnlyGame(game, limitedCaller.VisibleChannelIds, live.NowUtc))
+                    {
+                        continue;
+                    }
+                }
+
+                filteredGames.Add(tuple);
+            }
+
+            var filteredToken = ComputeFilteredLiveToken(filteredGames, limitedCaller.Channels.ETag);
+            live = new LiveStateSnapshot(filteredToken, live.NowUtc, live.CatalogGeneration, filteredGames);
         }
 
         var built = sports.BuildLive(live);
@@ -202,6 +261,7 @@ public static class SportsEndpoints
         HttpContext context,
         [FromServices] IUserStore users,
         [FromServices] IChannelCatalog channels,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] ScheduleCatalog scheduleCatalog,
         [FromServices] SportsCatalogRefresher refresher,
         [FromServices] TimeProvider clock,
@@ -220,7 +280,12 @@ public static class SportsEndpoints
             return InvalidRequest();
         }
 
-        var (caller, error) = await ResolveCallerAsync(context, users, channels, cancellationToken);
+        var (caller, error) = await ResolveCallerAsync(
+            context,
+            users,
+            channels,
+            providerCatalogFilter,
+            cancellationToken);
         if (caller is null)
         {
             return error!;
@@ -280,6 +345,7 @@ public static class SportsEndpoints
         HttpContext context,
         [FromServices] IUserStore users,
         [FromServices] IChannelCatalog channels,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] ScheduleCatalog scheduleCatalog,
         [FromServices] SportsService sports,
         [FromServices] IUserSyncStore syncStore,
@@ -291,7 +357,12 @@ public static class SportsEndpoints
             return InvalidRequest();
         }
 
-        var (caller, error) = await ResolveCallerAsync(context, users, channels, cancellationToken);
+        var (caller, error) = await ResolveCallerAsync(
+            context,
+            users,
+            channels,
+            providerCatalogFilter,
+            cancellationToken);
         if (caller is null)
         {
             return error!;
@@ -350,13 +421,19 @@ public static class SportsEndpoints
         HttpContext context,
         [FromServices] IUserStore users,
         [FromServices] IChannelCatalog channels,
+        [FromServices] IProviderCatalogFilter providerCatalogFilter,
         [FromServices] ScheduleCatalog scheduleCatalog,
         [FromServices] SportsService sports,
         [FromServices] GameEnrichmentService enrichment,
         [FromServices] SportsCatalogRefresher refresher,
         CancellationToken cancellationToken)
     {
-        var (caller, error) = await ResolveCallerAsync(context, users, channels, cancellationToken);
+        var (caller, error) = await ResolveCallerAsync(
+            context,
+            users,
+            channels,
+            providerCatalogFilter,
+            cancellationToken);
         if (caller is null)
         {
             return error!;
@@ -393,6 +470,7 @@ public static class SportsEndpoints
         HttpContext context,
         IUserStore users,
         IChannelCatalog channels,
+        IProviderCatalogFilter providerCatalogFilter,
         CancellationToken cancellationToken)
     {
         var user = await GatewayEndpoints.ResolveLiveTvUserAsync(context, users, cancellationToken);
@@ -403,21 +481,70 @@ public static class SportsEndpoints
                 SiloAuthFailureCodes.LiveTvNotEnabled));
         }
 
-        var snapshot = await channels.GetSnapshotAsync(user.BackendId, cancellationToken);
-        if (snapshot is null)
+        var rawSnapshot = await channels.GetSnapshotAsync(user.BackendId, cancellationToken);
+        if (rawSnapshot is null)
         {
             return (null, GatewayProblem.Result(
                 StatusCodes.Status503ServiceUnavailable,
                 GatewayProblemCodes.CatalogUnavailable));
         }
 
+        var filtered = await providerCatalogFilter.FilterAsync(user, rawSnapshot, cancellationToken);
+        if (!filtered.IsAvailable)
+        {
+            return (null, GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.CatalogUnavailable));
+        }
+
+        var snapshot = filtered.Snapshot!;
         var visible = new HashSet<string>(snapshot.Channels.Count, StringComparer.Ordinal);
         foreach (var channel in snapshot.Channels)
         {
             visible.Add(SportsChannelId.Encode(user.BackendId, channel.Id));
         }
 
-        return (new SportsCaller(user, snapshot, visible, HashChannels(visible)), null);
+        return (
+            new SportsCaller(
+                user,
+                rawSnapshot,
+                snapshot,
+                visible,
+                HashChannels(visible),
+                filtered.AllowedSetHash),
+            null);
+    }
+
+    private static string ComputeFilteredLiveToken(
+        IReadOnlyList<LiveGameTuple> games,
+        string filteredCatalogETag)
+    {
+        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        AppendHashPart(hasher, "live-provider-v2");
+        AppendHashPart(hasher, filteredCatalogETag);
+        AppendHashPart(hasher, games.Count.ToString(CultureInfo.InvariantCulture));
+
+        foreach (var g in games)
+        {
+            AppendHashPart(hasher, g.Id);
+            AppendHashPart(hasher, g.State);
+            AppendHashPart(hasher, g.Detail is null ? "0" : "1:" + g.Detail);
+            AppendHashPart(hasher, g.AwayScore is null ? "0" : "1:" + g.AwayScore);
+            AppendHashPart(hasher, g.HomeScore is null ? "0" : "1:" + g.HomeScore);
+            AppendHashPart(hasher, g.AwayWinner switch { true => "T", false => "F", null => "N" });
+            AppendHashPart(hasher, g.HomeWinner switch { true => "T", false => "F", null => "N" });
+        }
+
+        return Convert.ToHexStringLower(hasher.GetHashAndReset())[..32];
+    }
+
+    private static void AppendHashPart(IncrementalHash hasher, string value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value);
+        Span<byte> length = stackalloc byte[4];
+        BitConverter.TryWriteBytes(length, bytes.Length);
+        hasher.AppendData(length);
+        hasher.AppendData(bytes);
     }
 
     private static string HashChannels(IReadOnlySet<string> channelIds)
@@ -443,7 +570,8 @@ public static class SportsEndpoints
         DateOnly rangeStart,
         DateOnly rangeEnd,
         string resolvedTz,
-        string? leagueId)
+        string? leagueId,
+        string? allowedSetHash = null)
     {
         var builder = new StringBuilder(256);
         builder.Append(backendId).Append('|')
@@ -459,6 +587,11 @@ public static class SportsEndpoints
             .OrderBy(static f => f, StringComparer.Ordinal))
         {
             builder.Append(follow).Append(',');
+        }
+
+        if (allowedSetHash is not null)
+        {
+            builder.Append("|p:").Append(allowedSetHash);
         }
 
         return builder.ToString();
@@ -621,9 +754,11 @@ public static class SportsEndpoints
 
     internal sealed record SportsCaller(
         LiveTvUser User,
+        ChannelCatalogSnapshot RawChannels,
         ChannelCatalogSnapshot Channels,
         IReadOnlySet<string> VisibleChannelIds,
-        string VisibilityHash);
+        string VisibilityHash,
+        string? AllowedSetHash);
 }
 
 /// <summary>
