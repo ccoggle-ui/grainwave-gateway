@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using Dapper;
 using Grainwave.LiveGateway.Auth;
+using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Configuration;
 using Microsoft.Data.Sqlite;
@@ -169,9 +170,11 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                            ELSE 0
                        END            AS Enabled,
                        u.backend_id   AS BackendId,
-                       u.stream_limit AS StreamLimit,
-                       u.group_id     AS GroupId,
-                       g.stream_limit AS GroupLimit
+                       u.stream_limit  AS StreamLimit,
+                       u.group_id      AS GroupId,
+                       g.stream_limit  AS GroupLimit,
+                       u.provider_list AS ProviderList,
+                       g.provider_list AS GroupProviderList
                 FROM users u
                 LEFT JOIN stream_groups g ON g.id = u.group_id
                 WHERE u.silo_user_id = @SiloUserId;
@@ -188,7 +191,10 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                 row.BackendId,
                 row.StreamLimit,
                 row.GroupId,
-                row.GroupLimit);
+                row.GroupLimit,
+                ProviderList.ResolveEffective(
+                    ProviderList.ParseStored(row.ProviderList),
+                    ProviderList.ParseStored(row.GroupProviderList)));
     }
 
     public async Task<bool> BackfillUsernameAsync(
@@ -240,7 +246,9 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                        u.updated_at           AS UpdatedAt,
                        u.group_id             AS GroupId,
                        g.name                 AS GroupName,
-                       g.stream_limit         AS GroupLimit
+                       g.stream_limit         AS GroupLimit,
+                       u.provider_list        AS ProviderList,
+                       g.provider_list        AS GroupProviderList
                 FROM users u
                 LEFT JOIN stream_groups g ON g.id = u.group_id
                 ORDER BY u.created_at ASC, u.silo_user_id ASC;
@@ -322,21 +330,24 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         var existing = await connection.QuerySingleOrDefaultAsync<ExistingUserRow>(
             new CommandDefinition(
                 """
-                SELECT silo_user_id         AS SiloUserId,
-                       username             AS Username,
-                       enabled              AS Enabled,
-                       backend_id           AS BackendId,
-                       dispatcharr_user_id  AS DispatcharrUserId,
-                       dispatcharr_username AS DispatcharrUsername,
-                       api_key_enc          AS ApiKeyEnc,
-                       xc_password_enc      AS XcPasswordEnc,
-                       stream_limit         AS StreamLimit,
-                       revocation_epoch     AS RevocationEpoch,
-                       created_at           AS CreatedAt,
-                       updated_at           AS UpdatedAt,
-                       group_id             AS GroupId
-                FROM users
-                WHERE silo_user_id = @SiloUserId;
+                SELECT u.silo_user_id         AS SiloUserId,
+                       u.username             AS Username,
+                       u.enabled              AS Enabled,
+                       u.backend_id           AS BackendId,
+                       u.dispatcharr_user_id  AS DispatcharrUserId,
+                       u.dispatcharr_username AS DispatcharrUsername,
+                       u.api_key_enc          AS ApiKeyEnc,
+                       u.xc_password_enc      AS XcPasswordEnc,
+                       u.stream_limit         AS StreamLimit,
+                       u.revocation_epoch     AS RevocationEpoch,
+                       u.created_at           AS CreatedAt,
+                       u.updated_at           AS UpdatedAt,
+                       u.group_id             AS GroupId,
+                       u.provider_list        AS ProviderList,
+                       g.provider_list        AS GroupProviderList
+                FROM users u
+                LEFT JOIN stream_groups g ON g.id = u.group_id
+                WHERE u.silo_user_id = @SiloUserId;
                 """,
                 new { command.SiloUserId },
                 transaction: transaction,
@@ -358,6 +369,13 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             : existing?.GroupId;
         var groupChanged = command.UpdateGroupId
             && !string.Equals(existing?.GroupId, effectiveGroupId, StringComparison.Ordinal);
+        var effectiveListChanged = groupChanged
+            && await DoesGroupChangeAlterEffectiveProviderListAsync(
+                connection,
+                transaction,
+                existing,
+                effectiveGroupId,
+                cancellationToken);
 
         if (command.MetadataOnly)
         {
@@ -381,10 +399,11 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                     new CommandDefinition(
                         """
                         UPDATE users
-                        SET username     = @Username,
-                            stream_limit = @StreamLimit,
-                            group_id     = @GroupId,
-                            updated_at   = @UpdatedAt
+                        SET username         = @Username,
+                            stream_limit     = @StreamLimit,
+                            group_id         = @GroupId,
+                            revocation_epoch = revocation_epoch + @EpochDelta,
+                            updated_at       = @UpdatedAt
                         WHERE silo_user_id = @SiloUserId;
                         """,
                         new
@@ -393,6 +412,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                             Username = metadataUsername,
                             command.StreamLimit,
                             GroupId = effectiveGroupId,
+                            EpochDelta = effectiveListChanged ? 1 : 0,
                             UpdatedAt = metadataNow,
                         },
                         transaction: transaction,
@@ -453,7 +473,9 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
 
         var now = NowIso();
         var createdAt = existing?.CreatedAt ?? now;
-        var epoch = existing?.RevocationEpoch ?? 0;
+        var epoch = existing is null
+            ? 0
+            : existing.RevocationEpoch + (effectiveListChanged ? 1 : 0);
         var effectiveUsername = ResolveUsername(command.Username, existing?.Username);
         var action = command.AuditAction ?? (existing is { Enabled: 1 } ? "user.update" : "user.enable");
 
@@ -499,6 +521,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                         api_key_enc          = excluded.api_key_enc,
                         xc_password_enc      = excluded.xc_password_enc,
                         stream_limit         = excluded.stream_limit,
+                        revocation_epoch     = excluded.revocation_epoch,
                         updated_at           = excluded.updated_at,
                         group_id             = excluded.group_id;
                     """,
@@ -586,21 +609,24 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         var existing = await connection.QuerySingleOrDefaultAsync<ExistingUserRow>(
             new CommandDefinition(
                 """
-                SELECT silo_user_id         AS SiloUserId,
-                       username             AS Username,
-                       enabled              AS Enabled,
-                       backend_id           AS BackendId,
-                       dispatcharr_user_id  AS DispatcharrUserId,
-                       dispatcharr_username AS DispatcharrUsername,
-                       api_key_enc          AS ApiKeyEnc,
-                       xc_password_enc      AS XcPasswordEnc,
-                       stream_limit         AS StreamLimit,
-                       revocation_epoch     AS RevocationEpoch,
-                       created_at           AS CreatedAt,
-                       updated_at           AS UpdatedAt,
-                       group_id             AS GroupId
-                FROM users
-                WHERE silo_user_id = @SiloUserId;
+                SELECT u.silo_user_id         AS SiloUserId,
+                       u.username             AS Username,
+                       u.enabled              AS Enabled,
+                       u.backend_id           AS BackendId,
+                       u.dispatcharr_user_id  AS DispatcharrUserId,
+                       u.dispatcharr_username AS DispatcharrUsername,
+                       u.api_key_enc          AS ApiKeyEnc,
+                       u.xc_password_enc      AS XcPasswordEnc,
+                       u.stream_limit         AS StreamLimit,
+                       u.revocation_epoch     AS RevocationEpoch,
+                       u.created_at           AS CreatedAt,
+                       u.updated_at           AS UpdatedAt,
+                       u.group_id             AS GroupId,
+                       u.provider_list        AS ProviderList,
+                       g.provider_list        AS GroupProviderList
+                FROM users u
+                LEFT JOIN stream_groups g ON g.id = u.group_id
+                WHERE u.silo_user_id = @SiloUserId;
                 """,
                 new { command.SiloUserId },
                 transaction: transaction,
@@ -615,7 +641,6 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         var now = NowIso();
         var createdAt = existing?.CreatedAt ?? now;
         var wasEnabled = existing is { Enabled: 1 };
-        var newEpoch = wasEnabled ? existing!.RevocationEpoch + 1 : existing?.RevocationEpoch ?? 0;
         var effectiveUsername = ResolveUsername(command.Username, existing?.Username);
         // Preserve existing backend identity across disable/retry so a changed requested
         // backendId cannot overwrite the backend holding active remote credentials.
@@ -628,6 +653,16 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             : existing?.GroupId;
         var groupChanged = command.UpdateGroupId
             && !string.Equals(existing?.GroupId, effectiveGroupId, StringComparison.Ordinal);
+        var effectiveListChanged = groupChanged
+            && await DoesGroupChangeAlterEffectiveProviderListAsync(
+                connection,
+                transaction,
+                existing,
+                effectiveGroupId,
+                cancellationToken);
+        var newEpoch = existing is null
+            ? 0
+            : existing.RevocationEpoch + (wasEnabled || effectiveListChanged ? 1 : 0);
 
         try
         {
@@ -1186,7 +1221,9 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             row.UpdatedAt,
             row.GroupId,
             row.GroupName,
-            row.GroupLimit);
+            row.GroupLimit,
+            ProviderList.ParseStored(row.ProviderList),
+            ProviderList.ParseStored(row.GroupProviderList));
 
     private static IReadOnlyList<(string Id, string Sql)> LoadMigrations()
     {
@@ -1225,6 +1262,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         public int StreamLimit { get; init; }
         public string? GroupId { get; init; }
         public int? GroupLimit { get; init; }
+        public string? ProviderList { get; init; }
+        public string? GroupProviderList { get; init; }
     }
 
     private sealed class UserSummaryRow
@@ -1243,6 +1282,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         public string? GroupId { get; init; }
         public string? GroupName { get; init; }
         public int? GroupLimit { get; init; }
+        public string? ProviderList { get; init; }
+        public string? GroupProviderList { get; init; }
     }
 
     private sealed class UserSecretsRow
@@ -1269,6 +1310,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         public string CreatedAt { get; init; } = string.Empty;
         public string UpdatedAt { get; init; } = string.Empty;
         public string? GroupId { get; init; }
+        public string? ProviderList { get; init; }
+        public string? GroupProviderList { get; init; }
     }
 
     private sealed class PendingBackendRevocationRow

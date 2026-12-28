@@ -2,6 +2,7 @@
 using System.Data;
 using System.Data.Common;
 using Dapper;
+using Grainwave.LiveGateway.Backends;
 using Microsoft.Data.Sqlite;
 
 namespace Grainwave.LiveGateway.Storage;
@@ -23,11 +24,14 @@ public sealed partial class SqliteStore
         var existing = await connection.QuerySingleOrDefaultAsync<ExistingUserRow>(
             new CommandDefinition(
                 """
-                SELECT silo_user_id AS SiloUserId,
-                       updated_at   AS UpdatedAt,
-                       group_id     AS GroupId
-                FROM users
-                WHERE silo_user_id = @SiloUserId;
+                SELECT u.silo_user_id  AS SiloUserId,
+                       u.updated_at    AS UpdatedAt,
+                       u.group_id      AS GroupId,
+                       u.provider_list AS ProviderList,
+                       g.provider_list AS GroupProviderList
+                FROM users u
+                LEFT JOIN stream_groups g ON g.id = u.group_id
+                WHERE u.silo_user_id = @SiloUserId;
                 """,
                 new { command.SiloUserId },
                 transaction: transaction,
@@ -44,6 +48,13 @@ public sealed partial class SqliteStore
             throw new StorePreconditionFailedException();
         }
 
+        var effectiveListChanged = await DoesGroupChangeAlterEffectiveProviderListAsync(
+            connection,
+            transaction,
+            existing,
+            targetGroupId,
+            cancellationToken);
+
         var now = NowIso();
         try
         {
@@ -51,14 +62,16 @@ public sealed partial class SqliteStore
                 new CommandDefinition(
                     """
                     UPDATE users
-                    SET group_id   = @GroupId,
-                        updated_at = @UpdatedAt
+                    SET group_id         = @GroupId,
+                        revocation_epoch = revocation_epoch + @EpochDelta,
+                        updated_at       = @UpdatedAt
                     WHERE silo_user_id = @SiloUserId;
                     """,
                     new
                     {
                         command.SiloUserId,
                         GroupId = targetGroupId,
+                        EpochDelta = effectiveListChanged ? 1 : 0,
                         UpdatedAt = now,
                     },
                     transaction: transaction,
@@ -90,6 +103,221 @@ public sealed partial class SqliteStore
         return updated;
     }
 
+    public async Task<SetUserProviderListResult?> SetUserProviderListAsync(
+        SetUserProviderListCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentException.ThrowIfNullOrWhiteSpace(command.SiloUserId);
+        if (command.ProviderList is { AllowsNothing: true })
+        {
+            throw new ArgumentException("A deny-all provider list cannot be stored.", nameof(command));
+        }
+
+        await using var connection = await OpenReadyConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+        var existing = await connection.QuerySingleOrDefaultAsync<ExistingUserRow>(
+            new CommandDefinition(
+                """
+                SELECT u.silo_user_id  AS SiloUserId,
+                       u.updated_at    AS UpdatedAt,
+                       u.group_id      AS GroupId,
+                       u.provider_list AS ProviderList,
+                       g.provider_list AS GroupProviderList
+                FROM users u
+                LEFT JOIN stream_groups g ON g.id = u.group_id
+                WHERE u.silo_user_id = @SiloUserId;
+                """,
+                new { command.SiloUserId },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        if (existing is null)
+        {
+            return null;
+        }
+
+        if (command.IfMatch is { IsRequired: true } ifMatch
+            && !ifMatch.MatchesExisting(existing.UpdatedAt))
+        {
+            throw new StorePreconditionFailedException();
+        }
+
+        var oldUserList = ProviderList.ParseStored(existing.ProviderList);
+        var groupList = ProviderList.ParseStored(existing.GroupProviderList);
+        var oldEffective = ProviderList.ResolveEffective(oldUserList, groupList);
+        var newEffective = ProviderList.ResolveEffective(command.ProviderList, groupList);
+        var effectiveChanged = !Equals(oldEffective, newEffective);
+
+        var now = NowIso();
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                """
+                UPDATE users
+                SET provider_list    = @ProviderList,
+                    revocation_epoch = revocation_epoch + @EpochDelta,
+                    updated_at       = @UpdatedAt
+                WHERE silo_user_id = @SiloUserId;
+                """,
+                new
+                {
+                    command.SiloUserId,
+                    ProviderList = command.ProviderList?.ToJson(),
+                    EpochDelta = effectiveChanged ? 1 : 0,
+                    UpdatedAt = now,
+                },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        await InsertAuditAsync(
+            connection,
+            transaction,
+            now,
+            command.Actor,
+            "user.provider_list_set",
+            command.SiloUserId,
+            cancellationToken,
+            command.ReportedActor);
+
+        var updated = await SelectUserSummaryAsync(
+            connection,
+            transaction,
+            command.SiloUserId,
+            cancellationToken)
+            ?? throw new InvalidOperationException("Updated user row could not be loaded.");
+
+        await transaction.CommitAsync(cancellationToken);
+
+        IReadOnlyList<string> affected = effectiveChanged ? [existing.SiloUserId] : [];
+        return new SetUserProviderListResult(updated, affected);
+    }
+
+    public async Task<SetGroupProviderListResult?> SetGroupProviderListAsync(
+        SetGroupProviderListCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentException.ThrowIfNullOrWhiteSpace(command.GroupId);
+        if (command.ProviderList is { AllowsNothing: true })
+        {
+            throw new ArgumentException("A deny-all provider list cannot be stored.", nameof(command));
+        }
+
+        var id = command.GroupId.Trim();
+
+        await using var connection = await OpenReadyConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+        var existing = await connection.QuerySingleOrDefaultAsync<ExistingGroupProviderListRow>(
+            new CommandDefinition(
+                """
+                SELECT id            AS Id,
+                       updated_at    AS UpdatedAt,
+                       provider_list AS ProviderList
+                FROM stream_groups
+                WHERE id = @Id;
+                """,
+                new { Id = id },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        if (existing is null)
+        {
+            return null;
+        }
+
+        if (command.IfMatch is { IsRequired: true } ifMatch
+            && !ifMatch.MatchesExisting(existing.UpdatedAt))
+        {
+            throw new StorePreconditionFailedException();
+        }
+
+        var oldGroupList = ProviderList.ParseStored(existing.ProviderList);
+        var newGroupList = command.ProviderList;
+        var now = NowIso();
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                """
+                UPDATE stream_groups
+                SET provider_list = @ProviderList,
+                    updated_at    = @UpdatedAt
+                WHERE id = @Id;
+                """,
+                new
+                {
+                    Id = id,
+                    ProviderList = newGroupList?.ToJson(),
+                    UpdatedAt = now,
+                },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        var affectedUserIds = new List<string>();
+        if (!Equals(oldGroupList, newGroupList))
+        {
+            var members = await connection.QueryAsync<GroupMemberProviderListRow>(
+                new CommandDefinition(
+                    """
+                    SELECT silo_user_id  AS SiloUserId,
+                           provider_list AS ProviderList
+                    FROM users
+                    WHERE group_id = @Id
+                    ORDER BY silo_user_id ASC;
+                    """,
+                    new { Id = id },
+                    transaction: transaction,
+                    cancellationToken: cancellationToken));
+
+            foreach (var member in members)
+            {
+                var userList = ProviderList.ParseStored(member.ProviderList);
+                var oldEffective = ProviderList.ResolveEffective(userList, oldGroupList);
+                var newEffective = ProviderList.ResolveEffective(userList, newGroupList);
+                if (!Equals(oldEffective, newEffective))
+                {
+                    affectedUserIds.Add(member.SiloUserId);
+                }
+            }
+
+            foreach (var userId in affectedUserIds)
+            {
+                await connection.ExecuteAsync(
+                    new CommandDefinition(
+                        """
+                        UPDATE users
+                        SET revocation_epoch = revocation_epoch + 1,
+                            updated_at       = @UpdatedAt
+                        WHERE silo_user_id = @SiloUserId;
+                        """,
+                        new
+                        {
+                            SiloUserId = userId,
+                            UpdatedAt = now,
+                        },
+                        transaction: transaction,
+                        cancellationToken: cancellationToken));
+            }
+        }
+
+        await InsertAuditAsync(
+            connection,
+            transaction,
+            now,
+            command.Actor,
+            "group.provider_list_set",
+            id,
+            cancellationToken,
+            command.ReportedActor);
+
+        var summary = await SelectGroupSummaryAsync(connection, transaction, id, cancellationToken)
+            ?? throw new InvalidOperationException("Updated stream group could not be loaded.");
+
+        await transaction.CommitAsync(cancellationToken);
+        return new SetGroupProviderListResult(summary, affectedUserIds);
+    }
+
     public async Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(
         CancellationToken cancellationToken = default)
     {
@@ -103,10 +331,11 @@ public sealed partial class SqliteStore
                        COUNT(u.silo_user_id)                                         AS MemberCount,
                        COALESCE(SUM(CASE WHEN u.enabled <> 0 THEN 1 ELSE 0 END), 0)  AS EnabledMemberCount,
                        g.created_at                                                  AS CreatedAt,
-                       g.updated_at                                                  AS UpdatedAt
+                       g.updated_at                                                  AS UpdatedAt,
+                       g.provider_list                                               AS ProviderList
                 FROM stream_groups g
                 LEFT JOIN users u ON u.group_id = g.id
-                GROUP BY g.id, g.name, g.stream_limit, g.created_at, g.updated_at
+                GROUP BY g.id, g.name, g.stream_limit, g.created_at, g.updated_at, g.provider_list
                 ORDER BY g.name ASC, g.id ASC;
                 """,
                 cancellationToken: cancellationToken));
@@ -429,7 +658,9 @@ public sealed partial class SqliteStore
                        u.updated_at           AS UpdatedAt,
                        u.group_id             AS GroupId,
                        g.name                 AS GroupName,
-                       g.stream_limit         AS GroupLimit
+                       g.stream_limit         AS GroupLimit,
+                       u.provider_list        AS ProviderList,
+                       g.provider_list        AS GroupProviderList
                 FROM users u
                 LEFT JOIN stream_groups g ON g.id = u.group_id
                 WHERE u.silo_user_id = @SiloUserId;
@@ -456,17 +687,67 @@ public sealed partial class SqliteStore
                        COUNT(u.silo_user_id)                                         AS MemberCount,
                        COALESCE(SUM(CASE WHEN u.enabled <> 0 THEN 1 ELSE 0 END), 0)  AS EnabledMemberCount,
                        g.created_at                                                  AS CreatedAt,
-                       g.updated_at                                                  AS UpdatedAt
+                       g.updated_at                                                  AS UpdatedAt,
+                       g.provider_list                                               AS ProviderList
                 FROM stream_groups g
                 LEFT JOIN users u ON u.group_id = g.id
                 WHERE g.id = @Id
-                GROUP BY g.id, g.name, g.stream_limit, g.created_at, g.updated_at;
+                GROUP BY g.id, g.name, g.stream_limit, g.created_at, g.updated_at, g.provider_list;
                 """,
                 new { Id = groupId },
                 transaction: transaction,
                 cancellationToken: cancellationToken));
 
         return row is null ? null : MapGroupSummary(row);
+    }
+
+    private static async Task<bool> DoesGroupChangeAlterEffectiveProviderListAsync(
+        SqliteConnection connection,
+        DbTransaction transaction,
+        ExistingUserRow? existing,
+        string? targetGroupId,
+        CancellationToken cancellationToken)
+    {
+        if (existing is null
+            || string.Equals(existing.GroupId, targetGroupId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (ProviderList.ParseStored(existing.ProviderList) is not null)
+        {
+            return false;
+        }
+
+        var oldGroupList = ProviderList.ParseStored(existing.GroupProviderList);
+        var newGroupList = await SelectGroupProviderListAsync(
+            connection,
+            transaction,
+            targetGroupId,
+            cancellationToken);
+
+        return !Equals(oldGroupList, newGroupList);
+    }
+
+    private static async Task<ProviderList?> SelectGroupProviderListAsync(
+        SqliteConnection connection,
+        DbTransaction transaction,
+        string? groupId,
+        CancellationToken cancellationToken)
+    {
+        if (groupId is null)
+        {
+            return null;
+        }
+
+        var raw = await connection.QuerySingleOrDefaultAsync<string?>(
+            new CommandDefinition(
+                "SELECT provider_list FROM stream_groups WHERE id = @Id;",
+                new { Id = groupId },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        return ProviderList.ParseStored(raw);
     }
 
     private static string? NormalizeNullableGroupId(string? groupId) =>
@@ -490,7 +771,8 @@ public sealed partial class SqliteStore
             checked((int)row.MemberCount),
             checked((int)row.EnabledMemberCount),
             row.CreatedAt,
-            row.UpdatedAt);
+            row.UpdatedAt,
+            ProviderList.ParseStored(row.ProviderList));
 
     private static GatewaySettings MapSettings(GatewaySettingsRow row) =>
         new(
@@ -510,6 +792,20 @@ public sealed partial class SqliteStore
         public long EnabledMemberCount { get; init; }
         public string CreatedAt { get; init; } = string.Empty;
         public string UpdatedAt { get; init; } = string.Empty;
+        public string? ProviderList { get; init; }
+    }
+
+    private sealed class ExistingGroupProviderListRow
+    {
+        public string Id { get; init; } = string.Empty;
+        public string UpdatedAt { get; init; } = string.Empty;
+        public string? ProviderList { get; init; }
+    }
+
+    private sealed class GroupMemberProviderListRow
+    {
+        public string SiloUserId { get; init; } = string.Empty;
+        public string? ProviderList { get; init; }
     }
 
     private sealed class GatewaySettingsRow

@@ -24,4 +24,7 @@ internal static class ReservedMigrations
 
     /// <summary>Implemented by <c>Storage/Migrations/009_recording_padding.sql</c>.</summary>
     public const string RecordingPadding = "009_recording_padding.sql";
+
+    /// <summary>Implemented by <c>Storage/Migrations/010_provider_lists.sql</c>.</summary>
+    public const string ProviderLists = "010_provider_lists.sql";
 }

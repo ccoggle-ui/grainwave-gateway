@@ -810,6 +810,102 @@ public sealed class StreamRelayTests : IDisposable
     }
 
     [Fact]
+    public void FileBackendRegistry_ValidatesProvidersConfiguration()
+    {
+        var omittedPath = Path.Combine(_tempDir, "backends-omitted-providers.json");
+        File.WriteAllText(
+            omittedPath,
+            $$"""
+            [
+              {
+                "id": "alpha",
+                "name": "Alpha",
+                "baseUrl": "http://127.0.0.1:19191",
+                "adminApiKeyFile": {{JsonSerializer.Serialize(_alphaKeyFile)}},
+                "channelProfileId": 1
+              },
+              {
+                "id": "beta",
+                "name": "Beta",
+                "baseUrl": "http://127.0.0.1:19192",
+                "adminApiKeyFile": {{JsonSerializer.Serialize(_alphaKeyFile)}},
+                "channelProfileId": 1,
+                "providers": []
+              }
+            ]
+            """);
+
+        var omittedRegistry = new FileBackendRegistry(Options.Create(new GatewayOptions { BackendsFile = omittedPath }));
+        Assert.Null(omittedRegistry.Find("alpha")!.Providers);
+        Assert.Null(omittedRegistry.Find("beta")!.Providers);
+
+        var validPath = Path.Combine(_tempDir, "backends-valid-providers.json");
+        File.WriteAllText(
+            validPath,
+            $$"""
+            [
+              {
+                "id": "alpha",
+                "name": "Alpha",
+                "baseUrl": "http://127.0.0.1:19191",
+                "adminApiKeyFile": {{JsonSerializer.Serialize(_alphaKeyFile)}},
+                "channelProfileId": 1,
+                "providers": [
+                  { "id": " xtream ", "name": " Xtream Live ", "m3uAccountIds": [2, 3] },
+                  { "id": "Xtream", "name": "BlueFire", "m3uAccountIds": [4] }
+                ]
+              }
+            ]
+            """);
+
+        var validRegistry = new FileBackendRegistry(Options.Create(new GatewayOptions { BackendsFile = validPath }));
+        var providers = validRegistry.Find("alpha")!.Providers;
+        Assert.NotNull(providers);
+        Assert.Equal(2, providers.Count);
+        Assert.Equal("xtream", providers[0].Id);
+        Assert.Equal("Xtream Live", providers[0].Name);
+        Assert.Equal([2, 3], providers[0].M3uAccountIds);
+        Assert.Equal("Xtream", providers[1].Id);
+        Assert.Equal([4], providers[1].M3uAccountIds);
+
+        var invalidCases = new[]
+        {
+            """[{ "id": "  ", "name": "Xtream", "m3uAccountIds": [2] }]""",
+            """[{ "id": "xtream", "name": "A", "m3uAccountIds": [2] }, { "id": "xtream", "name": "B", "m3uAccountIds": [3] }]""",
+            """[{ "id": "xtream", "name": "  ", "m3uAccountIds": [2] }]""",
+            """[{ "id": "xtream", "name": "Xtream", "m3uAccountIds": [] }]""",
+            """[{ "id": "xtream", "name": "Xtream" }]""",
+            """[{ "id": "xtream", "name": "Xtream", "m3uAccountIds": [0] }]""",
+            """[{ "id": "xtream", "name": "Xtream", "m3uAccountIds": [-1] }]""",
+            """[{ "id": "xtream", "name": "A", "m3uAccountIds": [2] }, { "id": "bluefire", "name": "B", "m3uAccountIds": [2] }]""",
+            """[{ "id": "xtream", "name": "A", "m3uAccountIds": [2, 2] }]""",
+            """[null]""",
+        };
+
+        for (var i = 0; i < invalidCases.Length; i++)
+        {
+            var invalidPath = Path.Combine(_tempDir, $"backends-invalid-providers-{i}.json");
+            File.WriteAllText(
+                invalidPath,
+                $$"""
+                [
+                  {
+                    "id": "alpha",
+                    "name": "Alpha",
+                    "baseUrl": "http://127.0.0.1:19191",
+                    "adminApiKeyFile": {{JsonSerializer.Serialize(_alphaKeyFile)}},
+                    "channelProfileId": 1,
+                    "providers": {{invalidCases[i]}}
+                  }
+                ]
+                """);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                new FileBackendRegistry(Options.Create(new GatewayOptions { BackendsFile = invalidPath })));
+        }
+    }
+
+    [Fact]
     public async Task Hls_PlaylistAndSegments_AreRelayedUnderTheGatewaySessionTokenAndTheTsRelayRefusesIt()
     {
         var catalog = new FakeChannelCatalog();

@@ -2,6 +2,14 @@
 namespace Grainwave.LiveGateway.Provisioning;
 
 /// <summary>
+/// A named upstream provider within a backend, grouping one or more Dispatcharr M3U account ids.
+/// </summary>
+public sealed record DispatcharrProviderConfig(
+    string Id,
+    string Name,
+    IReadOnlyList<int> M3uAccountIds);
+
+/// <summary>
 /// A Dispatcharr backend configured from <c>GRAINWAVE_BACKENDS_FILE</c>. Never stored in
 /// or edited through SQLite.
 /// </summary>
@@ -12,7 +20,8 @@ public sealed record DispatcharrBackendConfig(
     string AdminApiKeyFile,
     int ChannelProfileId,
     IReadOnlyDictionary<string, int>? OutputProfiles = null,
-    bool LivePause = false);
+    bool LivePause = false,
+    IReadOnlyList<DispatcharrProviderConfig>? Providers = null);
 
 public sealed record DispatcharrEnsureUserRequest(
     string SiloUserId,

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Grainwave.LiveGateway.Backends;
+
 namespace Grainwave.LiveGateway.Auth;
 
 /// <summary>
@@ -12,7 +14,8 @@ public sealed record LiveTvUser(
     string BackendId,
     int StreamLimit,
     string? GroupId = null,
-    int? GroupLimit = null);
+    int? GroupLimit = null,
+    ProviderList? EffectiveProviderList = null);
 
 /// <summary>
 /// Lookup for the Live TV allowlist. Implemented by the SQLite store in task 13; this

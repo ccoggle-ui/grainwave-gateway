@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Storage;
 
 namespace Grainwave.LiveGateway.Streams;
@@ -6,7 +7,8 @@ namespace Grainwave.LiveGateway.Streams;
 /// <summary>
 /// The account facts a relay needs: whether the user is enabled, their backend, their
 /// per-user stream limit, optional stream group membership and cap, the current
-/// <c>revocation_epoch</c>, and the Dispatcharr XC credentials the upstream URL is built from.
+/// <c>revocation_epoch</c>, the Dispatcharr XC credentials the upstream URL is built from,
+/// and the effective provider list.
 /// </summary>
 public sealed record StreamAccount(
     string SiloUserId,
@@ -17,7 +19,8 @@ public sealed record StreamAccount(
     string? DispatcharrUsername,
     string? XcPassword,
     string? GroupId = null,
-    int? GroupLimit = null);
+    int? GroupLimit = null,
+    ProviderList? EffectiveProviderList = null);
 
 /// <summary>
 /// Reads <see cref="StreamAccount"/> rows. Kept separate from <c>IUserStore</c> so the
@@ -63,7 +66,8 @@ public sealed class GatewayStoreStreamAccountDirectory(IGatewayStore store) : IS
                 user.DispatcharrUsername,
                 XcPassword: null,
                 user.GroupId,
-                user.GroupLimit);
+                user.GroupLimit,
+                user.EffectiveProviderList);
         }
 
         var secrets = await store.GetUserSecretsAsync(siloUserId, cancellationToken);
@@ -77,6 +81,7 @@ public sealed class GatewayStoreStreamAccountDirectory(IGatewayStore store) : IS
             user.DispatcharrUsername ?? secrets?.DispatcharrUsername,
             secrets?.XcPassword,
             user.GroupId,
-            user.GroupLimit);
+            user.GroupLimit,
+            user.EffectiveProviderList);
     }
 }

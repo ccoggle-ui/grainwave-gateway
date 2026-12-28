@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Text.Json.Serialization;
 using Grainwave.LiveGateway.Auth;
+using Grainwave.LiveGateway.Backends;
 
 namespace Grainwave.LiveGateway.Storage;
 
@@ -17,7 +19,12 @@ public sealed record StoredUserSummary(
     string UpdatedAt,
     string? GroupId = null,
     string? GroupName = null,
-    int? GroupLimit = null);
+    int? GroupLimit = null,
+    ProviderList? ProviderList = null,
+    ProviderList? GroupProviderList = null)
+{
+    public ProviderList? EffectiveProviderList => ProviderList ?? GroupProviderList;
+}
 
 public sealed record StoredUserSecrets(
     string SiloUserId,
@@ -70,7 +77,30 @@ public sealed record StreamGroupSummary(
     int MemberCount,
     int EnabledMemberCount,
     string CreatedAt,
-    string UpdatedAt);
+    string UpdatedAt,
+    [property: JsonIgnore] ProviderList? ProviderList = null);
+
+public sealed record SetUserProviderListCommand(
+    string SiloUserId,
+    ProviderList? ProviderList,
+    string Actor,
+    IfMatchCondition? IfMatch = null,
+    string? ReportedActor = null);
+
+public sealed record SetUserProviderListResult(
+    StoredUserSummary User,
+    IReadOnlyList<string> AffectedUserIds);
+
+public sealed record SetGroupProviderListCommand(
+    string GroupId,
+    ProviderList? ProviderList,
+    string Actor,
+    IfMatchCondition? IfMatch = null,
+    string? ReportedActor = null);
+
+public sealed record SetGroupProviderListResult(
+    StreamGroupSummary Group,
+    IReadOnlyList<string> AffectedUserIds);
 
 public sealed record CreateStreamGroupCommand(
     string Name,
@@ -392,6 +422,14 @@ public interface IGatewayStore : IUserStore, IUserUsernameBackfill
 
     Task<StoredUserSummary?> SetUserGroupAsync(
         SetUserGroupCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<SetUserProviderListResult?> SetUserProviderListAsync(
+        SetUserProviderListCommand command,
+        CancellationToken cancellationToken = default);
+
+    Task<SetGroupProviderListResult?> SetGroupProviderListAsync(
+        SetGroupProviderListCommand command,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(

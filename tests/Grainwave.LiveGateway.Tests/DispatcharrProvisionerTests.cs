@@ -3774,6 +3774,8 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         public Task RecordAuditAsync(string actor, string action, string target, string? reportedActor, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, reportedActor, cancellationToken);
         public Task<IReadOnlyList<AuditEntry>> ListAuditAsync(int limit = 100, CancellationToken cancellationToken = default) => inner.ListAuditAsync(limit, cancellationToken);
         public Task<StoredUserSummary?> SetUserGroupAsync(SetUserGroupCommand command, CancellationToken cancellationToken = default) => inner.SetUserGroupAsync(command, cancellationToken);
+        public Task<SetUserProviderListResult?> SetUserProviderListAsync(SetUserProviderListCommand command, CancellationToken cancellationToken = default) => inner.SetUserProviderListAsync(command, cancellationToken);
+        public Task<SetGroupProviderListResult?> SetGroupProviderListAsync(SetGroupProviderListCommand command, CancellationToken cancellationToken = default) => inner.SetGroupProviderListAsync(command, cancellationToken);
         public Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(CancellationToken cancellationToken = default) => inner.ListGroupsAsync(cancellationToken);
         public Task<StreamGroupSummary?> FindGroupAsync(string groupId, CancellationToken cancellationToken = default) => inner.FindGroupAsync(groupId, cancellationToken);
         public Task<StreamGroupSummary> CreateGroupAsync(CreateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.CreateGroupAsync(command, cancellationToken);
@@ -3815,6 +3817,8 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         public Task RecordAuditAsync(string actor, string action, string target, string? reportedActor, CancellationToken cancellationToken = default) => inner.RecordAuditAsync(actor, action, target, reportedActor, cancellationToken);
         public Task<IReadOnlyList<AuditEntry>> ListAuditAsync(int limit = 100, CancellationToken cancellationToken = default) => inner.ListAuditAsync(limit, cancellationToken);
         public Task<StoredUserSummary?> SetUserGroupAsync(SetUserGroupCommand command, CancellationToken cancellationToken = default) => inner.SetUserGroupAsync(command, cancellationToken);
+        public Task<SetUserProviderListResult?> SetUserProviderListAsync(SetUserProviderListCommand command, CancellationToken cancellationToken = default) => inner.SetUserProviderListAsync(command, cancellationToken);
+        public Task<SetGroupProviderListResult?> SetGroupProviderListAsync(SetGroupProviderListCommand command, CancellationToken cancellationToken = default) => inner.SetGroupProviderListAsync(command, cancellationToken);
         public Task<IReadOnlyList<StreamGroupSummary>> ListGroupsAsync(CancellationToken cancellationToken = default) => inner.ListGroupsAsync(cancellationToken);
         public Task<StreamGroupSummary?> FindGroupAsync(string groupId, CancellationToken cancellationToken = default) => inner.FindGroupAsync(groupId, cancellationToken);
         public Task<StreamGroupSummary> CreateGroupAsync(CreateStreamGroupCommand command, CancellationToken cancellationToken = default) => inner.CreateGroupAsync(command, cancellationToken);

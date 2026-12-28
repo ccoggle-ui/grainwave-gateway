@@ -91,7 +91,15 @@ public sealed class FileBackendRegistry : IBackendRegistry
                 entry.OutputProfiles is { Count: > 0 }
                     ? new Dictionary<string, int>(entry.OutputProfiles, StringComparer.Ordinal)
                     : null,
-                entry.LivePause));
+                entry.LivePause,
+                entry.Providers is { Count: > 0 }
+                    ? entry.Providers.Select(static provider => provider is null
+                        ? new DispatcharrProviderConfig(string.Empty, string.Empty, [])
+                        : new DispatcharrProviderConfig(
+                            provider.Id?.Trim() ?? string.Empty,
+                            provider.Name?.Trim() ?? string.Empty,
+                            provider.M3uAccountIds?.ToArray() ?? [])).ToArray()
+                    : null));
         }
 
         return result;
@@ -143,6 +151,63 @@ public sealed class FileBackendRegistry : IBackendRegistry
                 }
             }
         }
+
+        if (backend.Providers is { Count: > 0 } providers)
+        {
+            var seenProviderIds = new HashSet<string>(StringComparer.Ordinal);
+            var seenAccountIds = new Dictionary<int, string>();
+
+            foreach (var provider in providers)
+            {
+                if (provider is null)
+                {
+                    throw new InvalidOperationException(
+                        $"Backend '{backend.Id}' contains a null entry in 'providers'.");
+                }
+
+                if (string.IsNullOrWhiteSpace(provider.Id))
+                {
+                    throw new InvalidOperationException(
+                        $"Backend '{backend.Id}' has a provider entry with an empty 'id'.");
+                }
+
+                if (!seenProviderIds.Add(provider.Id))
+                {
+                    throw new InvalidOperationException(
+                        $"Backend '{backend.Id}' contains duplicate provider id '{provider.Id}'.");
+                }
+
+                if (string.IsNullOrWhiteSpace(provider.Name))
+                {
+                    throw new InvalidOperationException(
+                        $"Backend '{backend.Id}' provider '{provider.Id}' must define a non-empty 'name'.");
+                }
+
+                if (provider.M3uAccountIds is null || provider.M3uAccountIds.Count == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Backend '{backend.Id}' provider '{provider.Id}' must define at least one 'm3uAccountIds' entry.");
+                }
+
+                foreach (var accountId in provider.M3uAccountIds)
+                {
+                    if (accountId < 1)
+                    {
+                        throw new InvalidOperationException(
+                            $"Backend '{backend.Id}' provider '{provider.Id}' must only define 'm3uAccountIds' >= 1.");
+                    }
+
+                    if (!seenAccountIds.TryAdd(accountId, provider.Id))
+                    {
+                        var existingProviderId = seenAccountIds[accountId];
+                        throw new InvalidOperationException(
+                            string.Equals(existingProviderId, provider.Id, StringComparison.Ordinal)
+                                ? $"Backend '{backend.Id}' provider '{provider.Id}' repeats m3uAccountId {accountId}."
+                                : $"Backend '{backend.Id}' maps m3uAccountId {accountId} to both provider '{existingProviderId}' and '{provider.Id}'.");
+                    }
+                }
+            }
+        }
     }
 
     private sealed class RawBackendEntry
@@ -160,5 +225,16 @@ public sealed class FileBackendRegistry : IBackendRegistry
         public Dictionary<string, int>? OutputProfiles { get; set; }
 
         public bool LivePause { get; set; }
+
+        public List<RawProviderEntry?>? Providers { get; set; }
+    }
+
+    private sealed class RawProviderEntry
+    {
+        public string? Id { get; set; }
+
+        public string? Name { get; set; }
+
+        public List<int>? M3uAccountIds { get; set; }
     }
 }
