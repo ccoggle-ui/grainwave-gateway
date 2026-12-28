@@ -393,6 +393,85 @@ public sealed class DispatcharrClient : IDispatcharrClient
         return result;
     }
 
+    public async Task<IReadOnlyList<DispatcharrChannelStreams>> GetChannelsWithStreamsAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (profileId < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(profileId));
+        }
+
+        // Stream objects carry provider URLs with credentials; never keep or surface body text.
+        var rawChannels = await ReadAllPagesAsync<RawDispatcharrChannelStreams?>(
+            backend,
+            $"api/channels/channels/?channel_profile_id={profileId.ToString(CultureInfo.InvariantCulture)}&include_streams=true",
+            "GetChannelsWithStreams",
+            cancellationToken,
+            redactJsonError: true);
+
+        var result = new List<DispatcharrChannelStreams>(rawChannels.Count);
+        foreach (var raw in rawChannels)
+        {
+            result.Add(MapRequiredChannelStreams(backend, "GetChannelsWithStreams", raw, expectedChannelId: null));
+        }
+
+        return result;
+    }
+
+    public async Task<DispatcharrChannelStreams?> GetChannelWithStreamsAsync(
+        DispatcharrBackendConfig backend,
+        int channelId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (channelId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(channelId));
+        }
+
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Get,
+            $"api/channels/channels/{channelId.ToString(CultureInfo.InvariantCulture)}/?include_streams=true",
+            content: null,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        await EnsureSuccessAsync(backend, "GetChannelWithStreams", response, cancellationToken);
+
+        RawDispatcharrChannelStreams? raw;
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            raw = await JsonSerializer.DeserializeAsync<RawDispatcharrChannelStreams>(
+                stream,
+                JsonOptions,
+                cancellationToken);
+        }
+        catch (JsonException)
+        {
+            // Do not attach JsonException so response snippets (provider URLs) cannot enter exceptions or logs.
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned unreadable channel stream data for GetChannelWithStreams.",
+                response.StatusCode);
+        }
+
+        return MapRequiredChannelStreams(
+            backend,
+            "GetChannelWithStreams",
+            raw,
+            expectedChannelId: channelId,
+            response.StatusCode);
+    }
+
     public async Task<IReadOnlyList<DispatcharrCategory>> GetCategoriesAsync(
         DispatcharrBackendConfig backend,
         CancellationToken cancellationToken = default)
@@ -960,7 +1039,8 @@ public sealed class DispatcharrClient : IDispatcharrClient
         DispatcharrBackendConfig backend,
         string initialRelativePath,
         string operation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool redactJsonError = false)
     {
         var all = new List<T>();
         await ReadPagesCoreAsync<T>(
@@ -972,7 +1052,8 @@ public sealed class DispatcharrClient : IDispatcharrClient
                 all.AddRange(pageItems);
                 return true;
             },
-            cancellationToken);
+            cancellationToken,
+            redactJsonError);
         return all;
     }
 
@@ -981,7 +1062,8 @@ public sealed class DispatcharrClient : IDispatcharrClient
         string initialRelativePath,
         string operation,
         Func<List<T>, bool> onPageItems,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool redactJsonError = false)
     {
         var backendBaseUri = BuildBaseUri(backend);
         var currentUri = BuildUri(backendBaseUri, initialRelativePath);
@@ -999,7 +1081,7 @@ public sealed class DispatcharrClient : IDispatcharrClient
 
             await EnsureSuccessAsync(backend, operation, response, cancellationToken);
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            var (items, nextRaw) = await ReadListPageAsync<T>(stream, cancellationToken);
+            var (items, nextRaw) = await ReadListPageAsync<T>(stream, cancellationToken, redactJsonError);
 
             if (!onPageItems(items) || string.IsNullOrWhiteSpace(nextRaw))
             {
@@ -1025,7 +1107,8 @@ public sealed class DispatcharrClient : IDispatcharrClient
 
     private static async Task<(List<T> Items, string? Next)> ReadListPageAsync<T>(
         Stream stream,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool redactJsonError = false)
     {
         try
         {
@@ -1057,7 +1140,9 @@ public sealed class DispatcharrClient : IDispatcharrClient
         }
         catch (JsonException ex)
         {
-            throw new DispatcharrClientException("Malformed Dispatcharr JSON list payload.", innerException: ex);
+            throw redactJsonError
+                ? new DispatcharrClientException("Malformed Dispatcharr JSON list payload.")
+                : new DispatcharrClientException("Malformed Dispatcharr JSON list payload.", innerException: ex);
         }
     }
 
@@ -1741,6 +1826,74 @@ public sealed class DispatcharrClient : IDispatcharrClient
 
         var value = prop.GetString();
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static DispatcharrChannelStreams MapRequiredChannelStreams(
+        DispatcharrBackendConfig backend,
+        string operation,
+        RawDispatcharrChannelStreams? raw,
+        int? expectedChannelId,
+        HttpStatusCode? statusCode = null)
+    {
+        if (raw is null || raw.Id is not > 0 || raw.Streams is null)
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned unreadable channel stream data for {operation}.",
+                statusCode);
+        }
+
+        var channelId = raw.Id.Value;
+        if (expectedChannelId.HasValue && channelId != expectedChannelId.Value)
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned mismatched channel id for {operation}.",
+                statusCode);
+        }
+
+        var streams = new List<DispatcharrChannelStream>(raw.Streams.Count);
+        foreach (var rawStream in raw.Streams)
+        {
+            if (rawStream is null || rawStream.Id is not > 0)
+            {
+                throw new DispatcharrClientException(
+                    $"Dispatcharr backend '{backend.Id}' returned unreadable channel stream data for {operation}.",
+                    statusCode);
+            }
+
+            streams.Add(new DispatcharrChannelStream(rawStream.Id.Value, rawStream.M3uAccount));
+        }
+
+        var effectiveNumber = raw.EffectiveChannelNumber ?? raw.ChannelNumber;
+        if (effectiveNumber is 0.0)
+        {
+            effectiveNumber = 0.0;
+        }
+
+        return new DispatcharrChannelStreams(channelId, effectiveNumber, streams);
+    }
+
+    private sealed class RawDispatcharrChannelStreams
+    {
+        [JsonPropertyName("id")]
+        public int? Id { get; set; }
+
+        [JsonPropertyName("channel_number")]
+        public double? ChannelNumber { get; set; }
+
+        [JsonPropertyName("effective_channel_number")]
+        public double? EffectiveChannelNumber { get; set; }
+
+        [JsonPropertyName("streams")]
+        public List<RawDispatcharrChannelStream?>? Streams { get; set; }
+    }
+
+    private sealed class RawDispatcharrChannelStream
+    {
+        [JsonPropertyName("id")]
+        public int? Id { get; set; }
+
+        [JsonPropertyName("m3u_account")]
+        public int? M3uAccount { get; set; }
     }
 
     private sealed class RawDispatcharrRecording

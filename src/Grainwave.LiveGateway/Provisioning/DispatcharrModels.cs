@@ -55,6 +55,15 @@ public sealed record DispatcharrChannel(
     string? EffectiveTvgId,
     int? EffectiveEpgDataId);
 
+public sealed record DispatcharrChannelStream(
+    int Id,
+    int? M3uAccountId);
+
+public sealed record DispatcharrChannelStreams(
+    int Id,
+    double? EffectiveChannelNumber,
+    IReadOnlyList<DispatcharrChannelStream> Streams);
+
 public sealed record DispatcharrCategory(
     [property: JsonPropertyName("id")] int Id,
     [property: JsonPropertyName("name")] string Name,

@@ -99,4 +99,16 @@ public interface IDispatcharrClient
         int recordingId,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("DVR recordings are not implemented by this client.");
+
+    Task<IReadOnlyList<DispatcharrChannelStreams>> GetChannelsWithStreamsAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel stream reads are not implemented by this client.");
+
+    Task<DispatcharrChannelStreams?> GetChannelWithStreamsAsync(
+        DispatcharrBackendConfig backend,
+        int channelId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel stream reads are not implemented by this client.");
 }

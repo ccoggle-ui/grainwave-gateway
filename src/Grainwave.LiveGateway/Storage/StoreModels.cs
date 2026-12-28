@@ -598,3 +598,26 @@ public interface ISportsChannelOverridePersistence
         ReplaceSportsChannelOverridesCommand command,
         CancellationToken cancellationToken = default);
 }
+
+public sealed record ProviderCopyRecord(
+    string BackendId,
+    int SourceChannelId,
+    string StreamKey,
+    int CopyChannelId,
+    string State,
+    string UpdatedAt);
+
+/// <summary>
+/// Reads active <c>provider_copies</c> rows and checks whether any enabled user on a backend
+/// has an effective provider list. Write operations are added in step 6.
+/// </summary>
+public interface IProviderCopyStore
+{
+    Task<IReadOnlyList<ProviderCopyRecord>> ListActiveProviderCopiesAsync(
+        string backendId,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> HasEnabledUserWithProviderListAsync(
+        string backendId,
+        CancellationToken cancellationToken = default);
+}
