@@ -58,3 +58,36 @@ public static class RecordingPlaybackKinds
     public const string Hls = "hls";
     public const string Fmp4 = "fmp4";
 }
+
+public sealed record ConflictingRecordingSummary(
+    string Id,
+    string? Title,
+    int SourceChannelId,
+    DateTimeOffset StartTime,
+    string State);
+
+public enum ProviderListRecordingCheckStatus
+{
+    Ok,
+    Unavailable,
+}
+
+public sealed record ProviderListRecordingCheckResult(
+    ProviderListRecordingCheckStatus Status,
+    IReadOnlyList<ConflictingRecordingSummary> Recordings)
+{
+    public bool IsUnavailable => Status == ProviderListRecordingCheckStatus.Unavailable;
+
+    public static ProviderListRecordingCheckResult Ok(IReadOnlyList<ConflictingRecordingSummary> recordings) =>
+        new(ProviderListRecordingCheckStatus.Ok, recordings);
+
+    public static ProviderListRecordingCheckResult Unavailable { get; } =
+        new(ProviderListRecordingCheckStatus.Unavailable, []);
+}
+
+public enum UpstreamChannelRecordingUsage
+{
+    None,
+    InUse,
+    Unknown,
+}

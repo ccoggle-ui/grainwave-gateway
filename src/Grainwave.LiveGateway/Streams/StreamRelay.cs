@@ -50,12 +50,14 @@ public sealed class StreamRelay(
         HttpContext context,
         StreamToken token,
         StreamAccount account,
-        StreamRegistration registration)
+        StreamRegistration registration,
+        int upstreamChannelId)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(registration);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(upstreamChannelId, 0);
 
         var backend = backendRegistry.Find(token.BackendId);
         if (backend is null)
@@ -87,7 +89,7 @@ public sealed class StreamRelay(
 
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            BuildUpstreamUri(backend, account, token.ChannelId, token.Variant));
+            BuildUpstreamUri(backend, account, upstreamChannelId, token.Variant));
         var client = httpClientFactory.CreateClient(HttpClientName);
 
         HttpResponseMessage upstream;
@@ -245,13 +247,15 @@ public sealed class StreamRelay(
     internal static Uri BuildUpstreamUri(
         DispatcharrBackendConfig backend,
         StreamAccount account,
-        int channelId,
+        int upstreamChannelId,
         string variant = StreamVariants.Source)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(upstreamChannelId, 0);
+
         var baseUri = new Uri(backend.BaseUrl.TrimEnd('/') + "/", UriKind.Absolute);
         var path = string.Create(
             CultureInfo.InvariantCulture,
-            $"live/{Uri.EscapeDataString(account.DispatcharrUsername!)}/{Uri.EscapeDataString(account.XcPassword!)}/{channelId}.ts");
+            $"live/{Uri.EscapeDataString(account.DispatcharrUsername!)}/{Uri.EscapeDataString(account.XcPassword!)}/{upstreamChannelId}.ts");
 
         // Dispatcharr applies an Output Profile (a transcode before delivery) when the
         // request names one; the id comes from this gateway's own config, never the client.

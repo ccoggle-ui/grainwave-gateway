@@ -31,6 +31,13 @@ public sealed record StreamRegistrationResult(
         new(status, null);
 }
 
+public readonly record struct LiveStreamChannelCandidate(
+    string SiloUserId,
+    Guid ConnectionId,
+    string BackendId,
+    int SourceChannelId,
+    int UpstreamChannelId);
+
 /// <summary>
 /// One live relay. Disposing it releases its concurrency slot and its cancellation
 /// source, so a relay that ends for any reason never leaks a slot.
@@ -79,6 +86,15 @@ public sealed class StreamRegistration : IAsyncDisposable
 
     public StreamRegistrationKind Kind { get; }
 
+    /// <summary>Backend id recorded once the live stream's upstream channel is resolved; null for DVR or until resolved.</summary>
+    public string? BackendId => _registry.GetResolvedChannel(this).BackendId;
+
+    /// <summary>Source channel id recorded once the live stream's upstream channel is resolved; null for DVR or until resolved.</summary>
+    public int? SourceChannelId => _registry.GetResolvedChannel(this).SourceChannelId;
+
+    /// <summary>Upstream Dispatcharr channel id recorded once resolved; null for DVR or until resolved.</summary>
+    public int? UpstreamChannelId => _registry.GetResolvedChannel(this).UpstreamChannelId;
+
     /// <summary>SHA-256 digest of the signed <c>.ts</c> token for hand-over lookup; never logged.</summary>
     internal string? TokenKey { get; }
 
@@ -86,6 +102,9 @@ public sealed class StreamRegistration : IAsyncDisposable
     internal bool OwnsSlot;
     internal bool Unregistered;
     internal DateTimeOffset? PausedAt;
+    internal string? ResolvedBackendId;
+    internal int? ResolvedSourceChannelId;
+    internal int? ResolvedUpstreamChannelId;
 
     /// <summary>
     /// The <c>.ts</c> stream whose slot this HLS registration took over, while that stream may
@@ -573,6 +592,142 @@ public sealed class ActiveStreamRegistry : IDisposable
         lock (_gate)
         {
             registration.PausedAt = null;
+        }
+    }
+
+    /// <summary>
+    /// Records the backend, source channel and resolved upstream channel on a live stream
+    /// registration under the registry lock. DVR registrations stay null.
+    /// </summary>
+    internal void SetResolvedChannel(
+        StreamRegistration registration,
+        string backendId,
+        int sourceChannelId,
+        int upstreamChannelId)
+    {
+        ArgumentNullException.ThrowIfNull(registration);
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sourceChannelId, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(upstreamChannelId, 0);
+
+        lock (_gate)
+        {
+            if (registration.Unregistered
+                || registration.Kind != StreamRegistrationKind.Stream
+                || registration.DispatcharrRecordingId is not null)
+            {
+                return;
+            }
+
+            registration.ResolvedBackendId = backendId;
+            registration.ResolvedSourceChannelId = sourceChannelId;
+            registration.ResolvedUpstreamChannelId = upstreamChannelId;
+        }
+    }
+
+    internal (string? BackendId, int? SourceChannelId, int? UpstreamChannelId) GetResolvedChannel(
+        StreamRegistration registration)
+    {
+        lock (_gate)
+        {
+            return (
+                registration.ResolvedBackendId,
+                registration.ResolvedSourceChannelId,
+                registration.ResolvedUpstreamChannelId);
+        }
+    }
+
+    /// <summary>
+    /// Copies live stream registrations (both slotted and unslotted) on <paramref name="backendId"/>
+    /// whose resolved upstream channel id equals their source channel id. Copy streams, DVR
+    /// registrations, and unresolved registrations are excluded.
+    /// </summary>
+    internal IReadOnlyList<LiveStreamChannelCandidate> SnapshotSourceStreamCandidates(string backendId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+
+        List<LiveStreamChannelCandidate>? candidates = null;
+        lock (_gate)
+        {
+            CollectSourceCandidatesLocked(_byUser, backendId, ref candidates);
+            CollectSourceCandidatesLocked(_unslottedByUser, backendId, ref candidates);
+        }
+
+        return candidates is null ? [] : candidates;
+    }
+
+    /// <summary>
+    /// Cancels a single live stream registration (slotted or unslotted) only if it is still
+    /// live for <paramref name="siloUserId"/> with <paramref name="expectedUpstreamChannelId"/>.
+    /// Cancellation runs outside the registry lock so callbacks (such as HLS session disposal)
+    /// can safely re-enter the registry.
+    /// </summary>
+    internal bool TryCancelConnection(
+        string siloUserId,
+        Guid connectionId,
+        int expectedUpstreamChannelId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
+
+        StreamRegistration? target = null;
+        lock (_gate)
+        {
+            if (_byUser.TryGetValue(siloUserId, out var active)
+                && active.TryGetValue(connectionId, out var activeReg)
+                && !activeReg.Unregistered
+                && !activeReg.IsCancellationRequested
+                && activeReg.ResolvedUpstreamChannelId == expectedUpstreamChannelId)
+            {
+                target = activeReg;
+            }
+            else if (_unslottedByUser.TryGetValue(siloUserId, out var unslotted)
+                && unslotted.TryGetValue(connectionId, out var unslottedReg)
+                && !unslottedReg.Unregistered
+                && !unslottedReg.IsCancellationRequested
+                && unslottedReg.ResolvedUpstreamChannelId == expectedUpstreamChannelId)
+            {
+                target = unslottedReg;
+            }
+        }
+
+        if (target is null)
+        {
+            return false;
+        }
+
+        Cancel(target);
+        return true;
+    }
+
+    private static void CollectSourceCandidatesLocked(
+        Dictionary<string, Dictionary<Guid, StreamRegistration>> table,
+        string backendId,
+        ref List<LiveStreamChannelCandidate>? candidates)
+    {
+        foreach (var userRegs in table.Values)
+        {
+            foreach (var reg in userRegs.Values)
+            {
+                if (reg.Unregistered
+                    || reg.IsCancellationRequested
+                    || reg.DispatcharrRecordingId is not null
+                    || reg.Kind != StreamRegistrationKind.Stream
+                    || reg.ResolvedSourceChannelId is not int sourceId
+                    || reg.ResolvedUpstreamChannelId is not int upstreamId
+                    || upstreamId != sourceId
+                    || !string.Equals(reg.ResolvedBackendId, backendId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                candidates ??= [];
+                candidates.Add(new LiveStreamChannelCandidate(
+                    reg.SiloUserId,
+                    reg.ConnectionId,
+                    reg.ResolvedBackendId!,
+                    sourceId,
+                    upstreamId));
+            }
         }
     }
 

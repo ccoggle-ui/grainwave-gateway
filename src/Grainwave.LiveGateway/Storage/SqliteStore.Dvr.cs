@@ -60,7 +60,8 @@ public sealed partial class SqliteStore
                        programme_start          AS ProgrammeStart,
                        programme_end            AS ProgrammeEnd,
                        pad_start_minutes        AS PadStartMinutes,
-                       pad_end_minutes          AS PadEndMinutes
+                       pad_end_minutes          AS PadEndMinutes,
+                       source_channel_id        AS SourceChannelId
                 FROM recordings_owner
                 WHERE silo_user_id = @SiloUserId
                   AND backend_id = @BackendId
@@ -101,7 +102,8 @@ public sealed partial class SqliteStore
                        programme_start          AS ProgrammeStart,
                        programme_end            AS ProgrammeEnd,
                        pad_start_minutes        AS PadStartMinutes,
-                       pad_end_minutes          AS PadEndMinutes
+                       pad_end_minutes          AS PadEndMinutes,
+                       source_channel_id        AS SourceChannelId
                 FROM recordings_owner
                 WHERE dispatcharr_recording_id = @RecordingKey
                   AND silo_user_id = @SiloUserId
@@ -151,6 +153,26 @@ public sealed partial class SqliteStore
             padEndMinutes: null,
             cancellationToken);
 
+    public Task AddRecordingOwnerAsync(
+        string recordingKey,
+        string backendId,
+        string siloUserId,
+        DateTimeOffset? programmeStart,
+        DateTimeOffset? programmeEnd,
+        int? padStartMinutes,
+        int? padEndMinutes,
+        CancellationToken cancellationToken = default) =>
+        AddRecordingOwnerAsync(
+            recordingKey,
+            backendId,
+            siloUserId,
+            programmeStart,
+            programmeEnd,
+            padStartMinutes,
+            padEndMinutes,
+            sourceChannelId: null,
+            cancellationToken);
+
     public async Task AddRecordingOwnerAsync(
         string recordingKey,
         string backendId,
@@ -159,6 +181,7 @@ public sealed partial class SqliteStore
         DateTimeOffset? programmeEnd,
         int? padStartMinutes,
         int? padEndMinutes,
+        int? sourceChannelId,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(recordingKey);
@@ -176,7 +199,8 @@ public sealed partial class SqliteStore
                     programme_start,
                     programme_end,
                     pad_start_minutes,
-                    pad_end_minutes)
+                    pad_end_minutes,
+                    source_channel_id)
                 VALUES (
                     @RecordingKey,
                     @BackendId,
@@ -184,7 +208,8 @@ public sealed partial class SqliteStore
                     @ProgrammeStart,
                     @ProgrammeEnd,
                     @PadStartMinutes,
-                    @PadEndMinutes);
+                    @PadEndMinutes,
+                    @SourceChannelId);
                 """,
                 new
                 {
@@ -195,6 +220,7 @@ public sealed partial class SqliteStore
                     ProgrammeEnd = FormatOptionalUtc(programmeEnd),
                     PadStartMinutes = padStartMinutes,
                     PadEndMinutes = padEndMinutes,
+                    SourceChannelId = sourceChannelId,
                 },
                 cancellationToken: cancellationToken));
     }
@@ -233,7 +259,8 @@ public sealed partial class SqliteStore
             ParseOptionalUtc(row.ProgrammeStart),
             ParseOptionalUtc(row.ProgrammeEnd),
             row.PadStartMinutes,
-            row.PadEndMinutes);
+            row.PadEndMinutes,
+            row.SourceChannelId);
 
     private static string? FormatOptionalUtc(DateTimeOffset? value) =>
         value?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
@@ -269,5 +296,6 @@ public sealed partial class SqliteStore
         public string? ProgrammeEnd { get; init; }
         public int? PadStartMinutes { get; init; }
         public int? PadEndMinutes { get; init; }
+        public int? SourceChannelId { get; init; }
     }
 }

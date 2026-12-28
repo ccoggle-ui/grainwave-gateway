@@ -11,6 +11,8 @@ public interface IChannelStreamIndex
 {
     event EventHandler<ChannelStreamIndexChangedEventArgs>? SnapshotChanged;
 
+    event EventHandler<ChannelStreamIndexRefreshCompletedEventArgs>? RefreshCompleted;
+
     ChannelStreamIndexSnapshot? GetSnapshot(string backendId);
 
     Task<ChannelStreamIndexSnapshot?> GetSnapshotAsync(

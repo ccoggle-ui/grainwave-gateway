@@ -935,6 +935,7 @@ public static class GatewayEndpoints
         [FromServices] IOptions<GatewayOptions> options,
         [FromServices] TimeProvider clock,
         CancellationToken cancellationToken,
+        [FromServices] IProviderChannelResolver? providerResolver = null,
         [FromQuery] string? variant = null,
         [FromQuery] string? format = null)
     {
@@ -997,6 +998,30 @@ public static class GatewayEndpoints
             }
 
             if (!switchedSnapshot.TryGetChannel(channelId, out _))
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status404NotFound,
+                    GatewayProblemCodes.NotFound);
+            }
+        }
+
+        if (confirmedAccount.EffectiveProviderList is { } effectiveList)
+        {
+            var resolution = providerResolver is null
+                ? ProviderChannelResolution.Denied
+                : await providerResolver.ResolveFreshAsync(
+                    confirmedAccount.BackendId,
+                    effectiveList,
+                    channelId,
+                    cancellationToken);
+            if (resolution.IsTemporarilyUnavailable)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.CatalogUnavailable);
+            }
+
+            if (!resolution.IsAllowed)
             {
                 return GatewayProblem.Result(
                     StatusCodes.Status404NotFound,
@@ -1100,7 +1125,8 @@ public static class GatewayEndpoints
         [FromServices] ActiveStreamRegistry activeStreams,
         [FromServices] StreamRelay relay,
         [FromServices] TimeProvider clock,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromServices] IProviderChannelResolver? providerResolver = null)
     {
         var validation = tokenCodec.Validate(token, clock.GetUtcNow().ToUnixTimeSeconds());
         if (!validation.IsValid || validation.Token is not { } claims || claims.IsHls)
@@ -1169,7 +1195,70 @@ public static class GatewayEndpoints
 
                 if (HasSameEnforcementLimits(currentAccount, confirmedAccount!))
                 {
-                    await relay.RelayAsync(context, claims, confirmedAccount!, registrationResult.Registration);
+                    int upstreamChannelId;
+                    if (confirmedAccount!.EffectiveProviderList is { } effectiveList)
+                    {
+                        ProviderChannelResolution resolution;
+                        if (providerResolver is null)
+                        {
+                            resolution = ProviderChannelResolution.Denied;
+                        }
+                        else
+                        {
+                            using var resolveCts = CancellationTokenSource.CreateLinkedTokenSource(
+                                cancellationToken,
+                                registrationResult.Registration.CancellationToken);
+                            try
+                            {
+                                resolution = await providerResolver.ResolveFreshAsync(
+                                    confirmedAccount.BackendId,
+                                    effectiveList,
+                                    claims.ChannelId,
+                                    resolveCts.Token);
+                            }
+                            catch (OperationCanceledException) when (registrationResult.Registration.IsCancellationRequested)
+                            {
+                                return GatewayProblem.Result(
+                                    StatusCodes.Status401Unauthorized,
+                                    SiloAuthFailureCodes.InvalidCredential);
+                            }
+                        }
+
+                        if (registrationResult.Registration.IsCancellationRequested)
+                        {
+                            return GatewayProblem.Result(
+                                StatusCodes.Status401Unauthorized,
+                                SiloAuthFailureCodes.InvalidCredential);
+                        }
+
+                        if (!resolution.IsAllowed || resolution.UpstreamChannelId is not int resolvedId)
+                        {
+                            await StreamRelay.WriteJsonAsync(
+                                context,
+                                StatusCodes.Status503ServiceUnavailable,
+                                new StreamRelayError(StreamRelayError.BackendUnavailable));
+                            return Results.Empty;
+                        }
+
+                        upstreamChannelId = resolvedId;
+                    }
+                    else
+                    {
+                        upstreamChannelId = claims.ChannelId;
+                    }
+
+                    activeStreams.SetResolvedChannel(
+                        registrationResult.Registration,
+                        confirmedAccount.BackendId,
+                        claims.ChannelId,
+                        upstreamChannelId);
+
+                    await relay.RelayAsync(
+                        context,
+                        claims,
+                        confirmedAccount,
+                        registrationResult.Registration,
+                        upstreamChannelId);
                     return Results.Empty;
                 }
 

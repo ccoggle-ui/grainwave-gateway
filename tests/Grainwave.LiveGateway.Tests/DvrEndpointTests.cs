@@ -15,6 +15,7 @@ using Grainwave.LiveGateway.Configuration;
 using Grainwave.LiveGateway.Dvr;
 using Grainwave.LiveGateway.Guide;
 using Grainwave.LiveGateway.Logging;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Provisioning;
 using Grainwave.LiveGateway.Storage;
 using Grainwave.LiveGateway.Streams;
@@ -929,7 +930,8 @@ public sealed partial class DvrEndpointTests : IDisposable
         IGuideIndex? guide = null,
         CapturingLoggerProvider? loggerProvider = null,
         IRecordingAudioTranscoder? transcoder = null,
-        int? maxAudioTranscodes = null) =>
+        int? maxAudioTranscodes = null,
+        IProviderChannelResolver? providerResolver = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) =>
@@ -956,6 +958,11 @@ public sealed partial class DvrEndpointTests : IDisposable
                 if (guide is not null)
                 {
                     services.Replace(ServiceDescriptor.Singleton(guide));
+                }
+
+                if (providerResolver is not null)
+                {
+                    services.Replace(ServiceDescriptor.Singleton(providerResolver));
                 }
 
                 services.AddHttpClient<IDispatcharrClient, DispatcharrClient>()
@@ -1153,6 +1160,7 @@ public sealed partial class DvrEndpointTests : IDisposable
         public bool RedirectHlsToFile { get; set; }
         public string? OffOriginRedirectUrl { get; set; }
         public bool SimulateBrokenUpstreamOutOfBoundsRange { get; set; }
+        public HttpStatusCode? FailListWithStatus { get; set; }
         public HttpStatusCode? FailPatchWithStatus { get; set; }
         public HttpStatusCode? FailStopWithStatus { get; set; }
         public Func<DateTimeOffset>? StoppedAtClock { get; set; }
@@ -1209,6 +1217,16 @@ public sealed partial class DvrEndpointTests : IDisposable
             }
         }
 
+        public int? TryGetStoredChannel(int id)
+        {
+            lock (_gate)
+            {
+                return _recordings.TryGetValue(id, out var rec)
+                    ? rec.ChannelId
+                    : null;
+            }
+        }
+
         public void SetFileBytes(int id, byte[] bytes, string contentType = "video/mp4")
         {
             lock (_gate)
@@ -1248,6 +1266,11 @@ public sealed partial class DvrEndpointTests : IDisposable
 
             if (path == "/api/channels/recordings/" && request.Method == HttpMethod.Get)
             {
+                if (FailListWithStatus is { } failList)
+                {
+                    return new HttpResponseMessage(failList);
+                }
+
                 List<object> list;
                 lock (_gate)
                 {

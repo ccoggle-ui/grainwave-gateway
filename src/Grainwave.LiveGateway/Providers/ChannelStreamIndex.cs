@@ -30,6 +30,8 @@ public sealed class ChannelStreamIndex : IChannelStreamIndex, IHostedService, IA
 
     public event EventHandler<ChannelStreamIndexChangedEventArgs>? SnapshotChanged;
 
+    public event EventHandler<ChannelStreamIndexRefreshCompletedEventArgs>? RefreshCompleted;
+
     public ChannelStreamIndex(
         IBackendRegistry backendRegistry,
         IDispatcharrClient client,
@@ -269,6 +271,7 @@ public sealed class ChannelStreamIndex : IChannelStreamIndex, IHostedService, IA
         CancellationToken cancellationToken)
     {
         ChannelStreamIndexSnapshot? changedSnapshot = null;
+        ChannelStreamIndexRefreshCompletedEventArgs refreshCompleted;
         ChannelStreamIndexRefreshResult result;
 
         await state.RefreshLock.WaitAsync(cancellationToken);
@@ -313,6 +316,11 @@ public sealed class ChannelStreamIndex : IChannelStreamIndex, IHostedService, IA
                 snapshot.Channels.Count,
                 snapshot.Version);
 
+            refreshCompleted = new ChannelStreamIndexRefreshCompletedEventArgs(
+                state.Backend.Id,
+                Succeeded: true,
+                snapshot.Version,
+                refreshedAt);
             result = new ChannelStreamIndexRefreshResult(Succeeded: true, snapshot, ErrorMessage: null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -321,6 +329,7 @@ public sealed class ChannelStreamIndex : IChannelStreamIndex, IHostedService, IA
         }
         catch (Exception ex) when (ex is DispatcharrClientException or HttpRequestException or IOException or JsonException)
         {
+            var attemptedAt = _clock.GetUtcNow();
             var previous = Volatile.Read(ref state.Snapshot);
             if (previous is not null && !previous.Stale)
             {
@@ -334,6 +343,11 @@ public sealed class ChannelStreamIndex : IChannelStreamIndex, IHostedService, IA
                 ex.GetType().Name);
 
             var validPrevious = GetValidSnapshot(state);
+            refreshCompleted = new ChannelStreamIndexRefreshCompletedEventArgs(
+                state.Backend.Id,
+                Succeeded: false,
+                validPrevious?.Version,
+                attemptedAt);
             result = new ChannelStreamIndexRefreshResult(Succeeded: false, validPrevious, ex.Message);
         }
         finally
@@ -345,6 +359,8 @@ public sealed class ChannelStreamIndex : IChannelStreamIndex, IHostedService, IA
         {
             NotifySnapshotChanged(changedSnapshot);
         }
+
+        NotifyRefreshCompleted(refreshCompleted);
 
         return result;
     }
@@ -416,6 +432,30 @@ public sealed class ChannelStreamIndex : IChannelStreamIndex, IHostedService, IA
                     ex,
                     "ChannelStreamIndex.SnapshotChanged subscriber threw for backend {BackendId}",
                     snapshot.BackendId);
+            }
+        }
+    }
+
+    private void NotifyRefreshCompleted(ChannelStreamIndexRefreshCompletedEventArgs args)
+    {
+        var handler = RefreshCompleted;
+        if (handler is null)
+        {
+            return;
+        }
+
+        foreach (var subscriber in handler.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler<ChannelStreamIndexRefreshCompletedEventArgs>)subscriber)(this, args);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "ChannelStreamIndex.RefreshCompleted subscriber threw for backend {BackendId}",
+                    args.BackendId);
             }
         }
     }
