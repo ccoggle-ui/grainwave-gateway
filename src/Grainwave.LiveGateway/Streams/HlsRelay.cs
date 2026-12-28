@@ -7,6 +7,7 @@ using System.Net;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Configuration;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Provisioning;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -60,6 +61,7 @@ public sealed class HlsRelay : IDisposable
     private readonly TimeProvider _clock;
     private readonly ILogger<HlsRelay> _logger;
     private readonly IStreamAccountDirectory? _accounts;
+    private readonly IProviderChannelResolver? _providerResolver;
     private readonly int _livePauseSeconds;
     private readonly ConcurrentDictionary<string, HlsSession> _sessions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, EndedSession> _ended = new(StringComparer.Ordinal);
@@ -75,7 +77,8 @@ public sealed class HlsRelay : IDisposable
         TimeProvider clock,
         ILogger<HlsRelay> logger,
         IStreamAccountDirectory? accounts = null,
-        IOptions<GatewayOptions>? options = null)
+        IOptions<GatewayOptions>? options = null,
+        IProviderChannelResolver? providerResolver = null)
     {
         _httpClientFactory = httpClientFactory;
         _backends = backends;
@@ -83,6 +86,7 @@ public sealed class HlsRelay : IDisposable
         _clock = clock;
         _logger = logger;
         _accounts = accounts;
+        _providerResolver = providerResolver;
         _livePauseSeconds = options?.Value.LivePauseSeconds ?? GatewayOptions.DefaultLivePauseSeconds;
         _sweeper = _clock.CreateTimer(_ => Sweep(), state: null, SweepInterval, SweepInterval);
     }
@@ -450,9 +454,59 @@ public sealed class HlsRelay : IDisposable
                     return null;
                 }
 
-                var upstreamToken = _ended.ContainsKey(sessionToken)
+                if (_ended.ContainsKey(sessionToken))
+                {
+                    ReturnSlotUnlessDeleted(sessionToken, registration);
+                    await registration.DisposeAsync();
+                    pendingRegistration = null;
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return null;
+                }
+
+                int upstreamChannelId;
+                if (currentAccount.EffectiveProviderList is { } effectiveList)
+                {
+                    var resolution = await ResolveUpstreamChannelAsync(
+                        backend.Id,
+                        effectiveList,
+                        token.ChannelId,
+                        registration,
+                        context.RequestAborted);
+                    if (_ended.ContainsKey(sessionToken))
+                    {
+                        ReturnSlotUnlessDeleted(sessionToken, registration);
+                        await registration.DisposeAsync();
+                        pendingRegistration = null;
+                        context.Response.StatusCode = StatusCodes.Status404NotFound;
+                        return null;
+                    }
+
+                    if (!resolution.IsAllowed
+                        || resolution.UpstreamChannelId is not int resolvedId
+                        || registration.IsCancellationRequested)
+                    {
+                        ReturnSlotUnlessDeleted(sessionToken, registration);
+                        await registration.DisposeAsync();
+                        pendingRegistration = null;
+                        await StreamRelay.WriteJsonAsync(
+                            context,
+                            StatusCodes.Status503ServiceUnavailable,
+                            new StreamRelayError(StreamRelayError.BackendUnavailable));
+                        return null;
+                    }
+
+                    upstreamChannelId = resolvedId;
+                }
+                else
+                {
+                    upstreamChannelId = token.ChannelId;
+                }
+
+                _activeStreams.SetResolvedChannel(registration, backend.Id, token.ChannelId, upstreamChannelId);
+
+                var upstreamToken = _ended.ContainsKey(sessionToken) || registration.IsCancellationRequested
                     ? null
-                    : await OpenUpstreamAsync(backend, currentAccount, token, registration, context);
+                    : await OpenUpstreamAsync(backend, currentAccount, token, upstreamChannelId, registration, context);
                 if (_ended.ContainsKey(sessionToken))
                 {
                     ReturnSlotUnlessDeleted(sessionToken, registration);
@@ -484,6 +538,13 @@ public sealed class HlsRelay : IDisposable
                         _ = relay.EndSessionAsync(key, target);
                     },
                     (this, sessionToken, session)));
+
+                if (session.Registration.IsCancellationRequested)
+                {
+                    await EndSessionAsync(sessionToken, session);
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return null;
+                }
 
                 if (tookOverSlot)
                 {
@@ -698,18 +759,50 @@ public sealed class HlsRelay : IDisposable
         return DisposeSessionAsync(session, returnSlot);
     }
 
+    private async Task<ProviderChannelResolution> ResolveUpstreamChannelAsync(
+        string backendId,
+        ProviderList effectiveList,
+        int sourceChannelId,
+        StreamRegistration registration,
+        CancellationToken requestAborted)
+    {
+        if (_providerResolver is null)
+        {
+            return ProviderChannelResolution.Denied;
+        }
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            requestAborted,
+            registration.CancellationToken);
+        try
+        {
+            return await _providerResolver.ResolveFreshAsync(
+                backendId,
+                effectiveList,
+                sourceChannelId,
+                linked.Token);
+        }
+        catch (OperationCanceledException) when (!requestAborted.IsCancellationRequested)
+        {
+            return ProviderChannelResolution.Denied;
+        }
+    }
+
     /// <summary>Asks Dispatcharr for an HLS session and returns the opaque token from its redirect, or null.</summary>
     private async Task<string?> OpenUpstreamAsync(
         DispatcharrBackendConfig backend,
         StreamAccount account,
         StreamToken token,
+        int upstreamChannelId,
         StreamRegistration registration,
         HttpContext context)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(upstreamChannelId, 0);
+
         var baseUri = new Uri(backend.BaseUrl.TrimEnd('/') + "/", UriKind.Absolute);
         var path = string.Create(
             CultureInfo.InvariantCulture,
-            $"live/{Uri.EscapeDataString(account.DispatcharrUsername!)}/{Uri.EscapeDataString(account.XcPassword!)}/{token.ChannelId}.m3u8");
+            $"live/{Uri.EscapeDataString(account.DispatcharrUsername!)}/{Uri.EscapeDataString(account.XcPassword!)}/{upstreamChannelId}.m3u8");
         if (StreamVariants.IsTranscoded(token.Variant)
             && backend.OutputProfiles is { } profiles
             && profiles.TryGetValue(token.Variant, out var profileId))

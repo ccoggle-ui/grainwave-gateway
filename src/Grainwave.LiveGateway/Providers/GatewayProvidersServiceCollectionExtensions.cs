@@ -15,6 +15,8 @@ public static class GatewayProvidersServiceCollectionExtensions
         services.TryAddSingleton<IChannelStreamIndex>(provider => provider.GetRequiredService<ChannelStreamIndex>());
         services.AddHostedService(provider => provider.GetRequiredService<ChannelStreamIndex>());
         services.TryAddSingleton<IProviderChannelResolver, ProviderChannelResolverService>();
+        services.TryAddSingleton<ProviderStreamSweepService>();
+        services.AddHostedService(provider => provider.GetRequiredService<ProviderStreamSweepService>());
         return services;
     }
 }

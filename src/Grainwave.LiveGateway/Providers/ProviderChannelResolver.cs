@@ -19,6 +19,49 @@ public static class ProviderChannelResolver
         channelNumber is >= TeamarrChannelNumberMin and < TeamarrChannelNumberMax + 1;
 
     /// <summary>
+    /// Reports whether <paramref name="channel"/> contains any stream whose M3U account is
+    /// not allowed by <paramref name="effectiveList"/> on <paramref name="backendProviders"/>.
+    /// Reordering streams or adding another allowed stream returns <see langword="false"/>.
+    /// </summary>
+    public static bool HasDisallowedStream(
+        ProviderList effectiveList,
+        IReadOnlyList<DispatcharrProviderConfig>? backendProviders,
+        ChannelStreamsEntry channel)
+    {
+        ArgumentNullException.ThrowIfNull(effectiveList);
+        ArgumentNullException.ThrowIfNull(channel);
+
+        if (!TryBuildAccountPriorityMap(backendProviders, effectiveList, out var accountPriority))
+        {
+            return true;
+        }
+
+        return HasDisallowedStream(channel, accountPriority);
+    }
+
+    internal static bool HasDisallowedStream(
+        ChannelStreamsEntry channel,
+        IReadOnlyDictionary<int, int> accountPriority)
+    {
+        var streams = channel.Streams;
+        if (streams.IsDefaultOrEmpty)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < streams.Length; i++)
+        {
+            var accountId = streams[i].M3uAccountId;
+            if (accountId is null || !accountPriority.ContainsKey(accountId.Value))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Resolves one channel against a stream-index snapshot.
     /// Returns <see cref="ProviderChannelResolution.TemporarilyUnavailable"/> when a limited
     /// list cannot be evaluated because <paramref name="snapshot"/> is unavailable.

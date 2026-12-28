@@ -433,6 +433,50 @@ public sealed class ProviderChannelResolverTests
         Assert.Empty(unavailable.SourceChannelIds);
     }
 
+    [Fact]
+    public void HasDisallowedStream_FlagsDisallowedUnattributedOrCustomStreams_AllowsReorderAndExtraAllowed()
+    {
+        var bluefireAndXtream = List("bluefire", "xtream");
+
+        // All streams allowed in list order.
+        Assert.False(ProviderChannelResolver.HasDisallowedStream(
+            bluefireAndXtream,
+            OwnerProviders,
+            Channel(10, 100, (101, 4))));
+
+        // Reordered or gained another allowed stream -> still safe.
+        Assert.False(ProviderChannelResolver.HasDisallowedStream(
+            bluefireAndXtream,
+            OwnerProviders,
+            Channel(10, 100, (102, 2), (101, 4))));
+
+        // Gained a stream from a provider not on the list -> disallowed.
+        Assert.True(ProviderChannelResolver.HasDisallowedStream(
+            bluefireAndXtream,
+            OwnerProviders,
+            Channel(10, 100, (101, 4), (103, 3))));
+
+        // Gained an unattributed (null) or custom (account 1) stream -> disallowed.
+        Assert.True(ProviderChannelResolver.HasDisallowedStream(
+            List("xtream", "primehub-backup", "bluefire"),
+            OwnerProviders,
+            Channel(10, 100, (101, 4), (104, null))));
+        Assert.True(ProviderChannelResolver.HasDisallowedStream(
+            List("xtream", "primehub-backup", "bluefire"),
+            OwnerProviders,
+            Channel(10, 100, (101, 4), (105, 1))));
+
+        // DenyAll or backend without providers -> fail closed.
+        Assert.True(ProviderChannelResolver.HasDisallowedStream(
+            ProviderList.DenyAll,
+            OwnerProviders,
+            Channel(10, 100, (101, 4))));
+        Assert.True(ProviderChannelResolver.HasDisallowedStream(
+            bluefireAndXtream,
+            backendProviders: null,
+            Channel(10, 100, (101, 4))));
+    }
+
     private static ProviderList List(params string[] ids) => ProviderList.Create(ids);
 
     private static ChannelStreamsEntry Channel(int id, double? number, params (int StreamId, int? AccountId)[] streams) =>
@@ -462,6 +506,12 @@ public sealed class ProviderChannelResolverTests
         public ChannelStreamIndexSnapshot? Snapshot { get; set; }
 
         public event EventHandler<ChannelStreamIndexChangedEventArgs>? SnapshotChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event EventHandler<ChannelStreamIndexRefreshCompletedEventArgs>? RefreshCompleted
         {
             add { }
             remove { }

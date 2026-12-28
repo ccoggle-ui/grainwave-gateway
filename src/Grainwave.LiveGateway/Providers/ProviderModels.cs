@@ -241,6 +241,12 @@ public sealed record ChannelStreamIndexChangedEventArgs(
     long Version,
     DateTimeOffset RefreshedAtUtc);
 
+public sealed record ChannelStreamIndexRefreshCompletedEventArgs(
+    string BackendId,
+    bool Succeeded,
+    long? Version,
+    DateTimeOffset AttemptedAtUtc);
+
 public enum ProviderResolutionStatus
 {
     Allowed,
