@@ -20,7 +20,7 @@ public static class GatewayProvidersServiceCollectionExtensions
         services.TryAddSingleton<IProviderProfileService, ProviderProfileService>();
         services.TryAddSingleton<ProviderStreamSweepService>();
         services.AddHostedService(provider => provider.GetRequiredService<ProviderStreamSweepService>());
-        services.AddOptions<ProviderCopySyncOptions>();
+        services.AddOptions<ProviderCopySyncOptions>().BindConfiguration("ProviderCopySync");
         services.TryAddSingleton<ProviderCopySyncService>();
         services.TryAddSingleton<IProviderCopySync>(provider => provider.GetRequiredService<ProviderCopySyncService>());
         services.AddHostedService(provider => provider.GetRequiredService<ProviderCopySyncService>());
