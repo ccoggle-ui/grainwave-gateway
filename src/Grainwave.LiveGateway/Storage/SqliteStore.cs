@@ -18,7 +18,7 @@ namespace Grainwave.LiveGateway.Storage;
 /// SQLite persistence backed by embedded, ordered SQL migrations and AES-256-GCM secret
 /// encryption for per-user Dispatcharr credentials.
 /// </summary>
-public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecordingOwnerStore, ISportsTeamStore, ISportsChannelOverridePersistence, IChannelGroupLayoutStore, IProviderCopyStore, IDisposable
+public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecordingOwnerStore, ISportsTeamStore, ISportsChannelOverridePersistence, IChannelGroupLayoutStore, IProviderCopyStore, IUserProviderSyncStore, IDisposable
 {
     private const string MigrationResourcePrefix = "Grainwave.LiveGateway.Storage.Migrations.";
 
@@ -248,7 +248,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                        g.name                 AS GroupName,
                        g.stream_limit         AS GroupLimit,
                        u.provider_list        AS ProviderList,
-                       g.provider_list        AS GroupProviderList
+                       g.provider_list        AS GroupProviderList,
+                       u.synced_provider_list AS SyncedProviderList
                 FROM users u
                 LEFT JOIN stream_groups g ON g.id = u.group_id
                 ORDER BY u.created_at ASC, u.silo_user_id ASC;
@@ -497,7 +498,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                         revocation_epoch,
                         created_at,
                         updated_at,
-                        group_id)
+                        group_id,
+                        synced_provider_list)
                     VALUES (
                         @SiloUserId,
                         @Username,
@@ -511,7 +513,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                         @RevocationEpoch,
                         @CreatedAt,
                         @UpdatedAt,
-                        @GroupId)
+                        @GroupId,
+                        @SyncedProviderList)
                     ON CONFLICT(silo_user_id) DO UPDATE SET
                         username             = excluded.username,
                         enabled              = 1,
@@ -523,7 +526,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                         stream_limit         = excluded.stream_limit,
                         revocation_epoch     = excluded.revocation_epoch,
                         updated_at           = excluded.updated_at,
-                        group_id             = excluded.group_id;
+                        group_id             = excluded.group_id,
+                        synced_provider_list = excluded.synced_provider_list;
                     """,
                     new
                     {
@@ -539,6 +543,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
                         CreatedAt = createdAt,
                         UpdatedAt = now,
                         GroupId = effectiveGroupId,
+                        SyncedProviderList = FormatSyncedProviderList(command.SyncedProviderList),
                     },
                     transaction: transaction,
                     cancellationToken: cancellationToken));
@@ -1223,7 +1228,8 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
             row.GroupName,
             row.GroupLimit,
             ProviderList.ParseStored(row.ProviderList),
-            ProviderList.ParseStored(row.GroupProviderList));
+            ProviderList.ParseStored(row.GroupProviderList),
+            ProviderList.ParseStored(row.SyncedProviderList));
 
     private static IReadOnlyList<(string Id, string Sql)> LoadMigrations()
     {
@@ -1284,6 +1290,7 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
         public int? GroupLimit { get; init; }
         public string? ProviderList { get; init; }
         public string? GroupProviderList { get; init; }
+        public string? SyncedProviderList { get; init; }
     }
 
     private sealed class UserSecretsRow

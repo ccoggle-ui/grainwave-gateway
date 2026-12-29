@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Streams;
 
 namespace Grainwave.LiveGateway.Dvr;
@@ -64,7 +65,26 @@ public sealed record ConflictingRecordingSummary(
     string? Title,
     int SourceChannelId,
     DateTimeOffset StartTime,
-    string State);
+    string State,
+    string? ChannelName = null);
+
+/// <summary>Finds the recordings that stand in the way of a provider list change.</summary>
+public interface IProviderListRecordingCheck
+{
+    /// <summary>
+    /// Returns the recordings that cannot follow the user to <paramref name="proposedEffectiveList"/>:
+    /// one that is running on a channel the list would not use, one whose channel has no allowed
+    /// stream, and one that starts soon while its copy does not exist yet. Other scheduled
+    /// recordings are moved by the recording reconciler, and removing a list never conflicts
+    /// because a recording on a copy still works. The caller holds the user's
+    /// <see cref="Endpoints.UserAdminLockProvider"/> lock so that no recording is created meanwhile.
+    /// </summary>
+    Task<ProviderListRecordingCheckResult> FindConflictingRecordingsForProviderListAsync(
+        string siloUserId,
+        string backendId,
+        ProviderList? proposedEffectiveList,
+        CancellationToken cancellationToken = default);
+}
 
 public enum ProviderListRecordingCheckStatus
 {
@@ -83,13 +103,6 @@ public sealed record ProviderListRecordingCheckResult(
 
     public static ProviderListRecordingCheckResult Unavailable { get; } =
         new(ProviderListRecordingCheckStatus.Unavailable, []);
-}
-
-public enum UpstreamChannelRecordingUsage
-{
-    None,
-    InUse,
-    Unknown,
 }
 
 public sealed record LimitedRecordingReconcileResult(

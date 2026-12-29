@@ -22,6 +22,7 @@ public static class GatewayDvrServiceCollectionExtensions
             });
         services.TryAddSingleton<RecordingTokenCodec>();
         services.TryAddSingleton<DvrService>();
+        services.TryAddSingleton<IProviderListRecordingCheck>(provider => provider.GetRequiredService<DvrService>());
         services.TryAddSingleton<ProviderRecordingReconcileService>();
         services.AddHostedService(provider => provider.GetRequiredService<ProviderRecordingReconcileService>());
         services.TryAddSingleton<RecordingRelay>();

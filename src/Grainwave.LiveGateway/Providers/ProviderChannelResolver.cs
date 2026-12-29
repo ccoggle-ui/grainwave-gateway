@@ -347,7 +347,7 @@ public static class ProviderChannelResolver
             ChannelEvaluationKind.RequiresCopy =>
                 activeCopies.TryGetCopyChannelId(sourceChannelId, evaluation.StreamKey!, out var copyChannelId)
                     ? ProviderChannelResolution.Copy(copyChannelId, evaluation.StreamKey!)
-                    : ProviderChannelResolution.Denied,
+                    : ProviderChannelResolution.DeniedUntilCopied,
             _ => ProviderChannelResolution.Denied,
         };
 

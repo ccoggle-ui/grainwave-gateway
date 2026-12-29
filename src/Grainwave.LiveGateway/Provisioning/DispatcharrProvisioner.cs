@@ -86,6 +86,14 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
         var targetProfileId = await ResolveTargetProfileIdAsync(user, backend, cancellationToken);
 
         var existingRemote = await _client.GetUserByUsernameAsync(backend, expectedUsername, cancellationToken);
+        if (user.KeepCredentials
+            && !(user.HasExistingCredentials && existingRemote is not null && HasRemoteCredentials(existingRemote)))
+        {
+            throw new ProvisionerUnavailableException(
+                $"Dispatcharr account '{expectedUsername}' on backend '{backend.Id}' is missing or has no credentials.",
+                remoteWriteAttempted: false);
+        }
+
         if (existingRemote is null)
         {
             var password = GenerateSafeSecret(PasswordLength);

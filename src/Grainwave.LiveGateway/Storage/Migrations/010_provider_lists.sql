@@ -3,6 +3,10 @@
 ALTER TABLE users
     ADD COLUMN provider_list TEXT NULL;
 
+-- The effective list last pushed to Dispatcharr: NULL = the backend's default profile, '?' = unknown.
+ALTER TABLE users
+    ADD COLUMN synced_provider_list TEXT NULL;
+
 ALTER TABLE stream_groups
     ADD COLUMN provider_list TEXT NULL;
 

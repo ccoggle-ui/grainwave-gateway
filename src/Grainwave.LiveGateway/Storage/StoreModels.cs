@@ -21,9 +21,23 @@ public sealed record StoredUserSummary(
     string? GroupName = null,
     int? GroupLimit = null,
     ProviderList? ProviderList = null,
-    ProviderList? GroupProviderList = null)
+    ProviderList? GroupProviderList = null,
+    ProviderList? SyncedProviderList = null)
 {
     public ProviderList? EffectiveProviderList => ProviderList ?? GroupProviderList;
+
+    /// <summary>
+    /// Whether Dispatcharr still has to be moved to the user's effective list.
+    /// <see cref="SyncedProviderList"/> is <see cref="Backends.ProviderList.DenyAll"/> when what
+    /// Dispatcharr has is unknown, which differs from every list that can be pushed. An unreadable
+    /// effective list is never pending: Dispatcharr has no profile for it, and the gateway itself
+    /// refuses every channel until an admin repairs the list.
+    /// </summary>
+    public bool SyncPending =>
+        Enabled
+        && HasCredentials
+        && EffectiveProviderList is not { AllowsNothing: true }
+        && !Equals(SyncedProviderList, EffectiveProviderList);
 }
 
 public sealed record StoredUserSecrets(
@@ -33,6 +47,10 @@ public sealed record StoredUserSecrets(
     string? ApiKey,
     string? XcPassword);
 
+/// <param name="SyncedProviderList">
+/// The list given to <c>EnsureUserAsync</c> for the account being stored, null for the backend's
+/// default profile. Ignored when <paramref name="MetadataOnly"/> is set.
+/// </param>
 public sealed record UpsertEnabledUserCommand(
     string SiloUserId,
     string? Username,
@@ -49,7 +67,8 @@ public sealed record UpsertEnabledUserCommand(
     string? GroupId = null,
     string? ReportedActor = null,
     string? AuditAction = null,
-    bool InsertOnly = false);
+    bool InsertOnly = false,
+    ProviderList? SyncedProviderList = null);
 
 public sealed record DisableUserCommand(
     string SiloUserId,
@@ -730,4 +749,48 @@ public interface IProviderCopyStore
         string backendId,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("Effective provider list queries are not implemented by this store.");
+}
+
+/// <summary>
+/// Tracks which effective provider list each user's Dispatcharr account was last moved to
+/// (<c>users.synced_provider_list</c>). None of these change <c>updated_at</c>, so an admin's
+/// <c>If-Match</c> stays valid while Dispatcharr catches up.
+/// </summary>
+public interface IUserProviderSyncStore
+{
+    /// <summary>
+    /// Users of the backend with <see cref="StoredUserSummary.SyncPending"/> set. Users with a
+    /// pending backend or auth revocation are left out: whoever finishes that provisions them again.
+    /// </summary>
+    Task<IReadOnlyList<StoredUserSummary>> ListUsersPendingProviderSyncAsync(
+        string backendId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Records the list that was pushed, not the current one, so that a change made in between
+    /// stays pending. Returns false when the user is no longer on <paramref name="backendId"/>.
+    /// </summary>
+    Task<bool> SetSyncedProviderListAsync(
+        string siloUserId,
+        string backendId,
+        ProviderList? pushedList,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Call before pushing a list that differs from the recorded one. The push may take effect
+    /// although its answer is lost; with the old value kept, changing the list back would then
+    /// look as if there were nothing to do.
+    /// </summary>
+    Task MarkUserProviderSyncUnknownAsync(
+        string siloUserId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks every enabled user of the backend whose effective list is
+    /// <paramref name="effectiveList"/>. Returns how many there are.
+    /// </summary>
+    Task<int> MarkProviderListSyncUnknownAsync(
+        string backendId,
+        ProviderList effectiveList,
+        CancellationToken cancellationToken = default);
 }

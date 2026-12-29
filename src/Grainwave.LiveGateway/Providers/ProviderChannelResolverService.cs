@@ -242,7 +242,7 @@ public sealed class ProviderChannelResolverService(
         var copies = await _copyStore.ListActiveProviderCopiesAsync(backendId, cancellationToken);
         return ProviderCopyIndex.TryFindActiveCopy(copies, sourceChannelId, evaluation.StreamKey!, out var copyChannelId)
             ? ProviderChannelResolution.Copy(copyChannelId, evaluation.StreamKey!)
-            : ProviderChannelResolution.Denied;
+            : ProviderChannelResolution.DeniedUntilCopied;
     }
 
     private readonly record struct AllowedSourcesCacheKey(

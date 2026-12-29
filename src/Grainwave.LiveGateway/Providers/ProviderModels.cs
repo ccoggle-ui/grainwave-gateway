@@ -276,6 +276,12 @@ public sealed record ProviderChannelResolution(
     bool UsesCopy,
     string? StreamKey)
 {
+    /// <summary>
+    /// Set on a <see cref="ProviderResolutionStatus.Denied"/> answer when the channel has allowed
+    /// streams but the copy holding them does not exist yet.
+    /// </summary>
+    public bool CopyMissing { get; init; }
+
     public bool IsAllowed => Status == ProviderResolutionStatus.Allowed;
 
     public bool IsTemporarilyUnavailable => Status == ProviderResolutionStatus.TemporarilyUnavailable;
@@ -288,6 +294,8 @@ public sealed record ProviderChannelResolution(
 
     public static ProviderChannelResolution Denied { get; } =
         new(ProviderResolutionStatus.Denied, UpstreamChannelId: null, UsesCopy: false, StreamKey: null);
+
+    public static ProviderChannelResolution DeniedUntilCopied { get; } = Denied with { CopyMissing = true };
 
     public static ProviderChannelResolution TemporarilyUnavailable { get; } =
         new(ProviderResolutionStatus.TemporarilyUnavailable, UpstreamChannelId: null, UsesCopy: false, StreamKey: null);

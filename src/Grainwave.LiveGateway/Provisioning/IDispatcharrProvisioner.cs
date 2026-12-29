@@ -25,6 +25,10 @@ public sealed record DispatcharrBackendConfig(
     bool LivePause = false,
     IReadOnlyList<DispatcharrProviderConfig>? Providers = null);
 
+/// <param name="KeepCredentials">
+/// Fail before any write to the user when the account is missing or has lost its credentials,
+/// instead of creating or rotating them. For callers that are not prepared to store new ones.
+/// </param>
 public sealed record DispatcharrEnsureUserRequest(
     string SiloUserId,
     string Username,
@@ -32,7 +36,8 @@ public sealed record DispatcharrEnsureUserRequest(
     int? ExistingDispatcharrUserId,
     string? ExistingDispatcharrUsername,
     bool HasExistingCredentials,
-    ProviderList? EffectiveProviderList = null);
+    ProviderList? EffectiveProviderList = null,
+    bool KeepCredentials = false);
 
 public sealed record DispatcharrProvisionedAccount(
     int DispatcharrUserId,

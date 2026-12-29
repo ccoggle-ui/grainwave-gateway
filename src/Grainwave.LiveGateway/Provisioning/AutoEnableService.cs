@@ -366,7 +366,8 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                 UpdateGroupId: groupId is not null,
                 GroupId: groupId,
                 AuditAction: AuditAction,
-                InsertOnly: true);
+                InsertOnly: true,
+                SyncedProviderList: effectiveProviderList);
 
         StoredUserSummary created;
         try

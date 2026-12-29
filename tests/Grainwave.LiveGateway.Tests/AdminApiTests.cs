@@ -1146,6 +1146,60 @@ public sealed class AdminApiTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(savedDoc.RootElement.GetProperty("updatedAt").GetString()));
     }
 
+    [Fact]
+    public async Task PutUser_RecordsTheListGivenToDispatcharr_AndKeepsTheUserPendingWhenThatFails()
+    {
+        File.WriteAllText(
+            _backendsFile,
+            """
+            [
+              {
+                "id": "main",
+                "name": "Primary Dispatcharr",
+                "baseUrl": "http://127.0.0.1:19191",
+                "adminApiKeyFile": "/secrets/synthetic-admin-key",
+                "channelProfileId": 1,
+                "providers": [{"id": "bluefire", "name": "BlueFire", "m3uAccountIds": [4]}]
+              }
+            ]
+            """);
+        var provisioner = new FakeProvisioner();
+        using var factory = CreateFactory(provisioner);
+        using var admin = CreateClientForPort(factory, AdminPort, AdminToken);
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var bluefire = ProviderList.Create(["bluefire"]);
+
+        async Task<StoredUserSummary> PutAsync(int streamLimit)
+        {
+            using var response = await admin.PutAsJsonAsync(
+                "/admin/api/users/42",
+                new { username = "alice", enabled = true, backendId = "main", streamLimit });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await store.FindUserAsync("42"))!;
+        }
+
+        Assert.False((await PutAsync(1)).SyncPending);
+
+        await store.SetUserProviderListAsync(new SetUserProviderListCommand("42", bluefire, "admin"));
+        provisioner.NextEnsureException = new ProvisionerUnavailableException("synthetic");
+        Assert.True((await PutAsync(2)).SyncPending);
+
+        var synced = await PutAsync(3);
+        Assert.Equal(bluefire, provisioner.LastEnsureRequest?.EffectiveProviderList);
+        Assert.Equal(bluefire, synced.SyncedProviderList);
+
+        // Nothing new to push: a failure leaves the recorded list.
+        provisioner.NextEnsureException = new ProvisionerUnavailableException("synthetic");
+        Assert.Equal(bluefire, (await PutAsync(4)).SyncedProviderList);
+
+        // New credentials are stored together with the list the account was created on.
+        await store.SetUserProviderListAsync(new SetUserProviderListCommand("42", null, "admin"));
+        provisioner.RotateOnExistingCredentials = true;
+        var rotated = await PutAsync(5);
+        Assert.Null(rotated.SyncedProviderList);
+        Assert.False(rotated.SyncPending);
+    }
+
     private WebApplicationFactory<Program> CreateFactory(
         IDispatcharrProvisioner provisioner,
         Func<IGatewayStore, IGatewayStore>? wrapStore = null)

@@ -62,11 +62,12 @@ public sealed class DvrService(
     TimeProvider clock,
     ILogger<DvrService> logger,
     ActiveStreamRegistry? activeStreams = null,
-    IGatewayStore? gatewayStore = null)
+    IGatewayStore? gatewayStore = null) : IProviderListRecordingCheck
 {
     private const int MaxPaddingMinutes = 60;
     internal static readonly TimeSpan CancelLeadTime = TimeSpan.FromMinutes(5);
     internal static readonly TimeSpan MinPatchLeadTime = TimeSpan.FromSeconds(30);
+    internal static readonly TimeSpan MissingCopyLeadTime = TimeSpan.FromMinutes(15);
     internal const string ProviderCancelAuditActor = "system";
     internal const string ProviderCancelAuditAction = "recording.provider_cancelled";
 
@@ -668,12 +669,7 @@ public sealed class DvrService(
             new RecordingPlayResponse(url, token, kind, expiresAt, resolvedVariant));
     }
 
-    /// <summary>
-    /// Returns a user's scheduled and in-progress recordings whose current upstream channel
-    /// does not match what <paramref name="proposedEffectiveList"/> resolves for their source
-    /// channel. Callers holding <see cref="UserAdminLockProvider"/> may call this directly;
-    /// it does not acquire the lock itself.
-    /// </summary>
+    /// <inheritdoc />
     public async Task<ProviderListRecordingCheckResult> FindConflictingRecordingsForProviderListAsync(
         string siloUserId,
         string backendId,
@@ -682,6 +678,11 @@ public sealed class DvrService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
         ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+
+        if (proposedEffectiveList is null)
+        {
+            return ProviderListRecordingCheckResult.Ok([]);
+        }
 
         var ownedRows = await ownerStore.ListUserRecordingsAsync(siloUserId, backendId, cancellationToken);
         if (ownedRows.Count == 0)
@@ -715,7 +716,8 @@ public sealed class DvrService(
 
         var ownedById = ownedRows.ToDictionary(static r => r.DispatcharrRecordingId);
         var now = clock.GetUtcNow();
-        Dictionary<int, ProviderChannelResolution>? resolutionsBySource = null;
+        var catalogSnapshot = catalog.GetSnapshot(backend.Id);
+        var resolutionsBySource = new Dictionary<int, ProviderChannelResolution>();
         var conflicts = new List<ConflictingRecordingSummary>();
 
         foreach (var rec in backendRecordings)
@@ -732,42 +734,44 @@ public sealed class DvrService(
             }
 
             var sourceChannelId = ResolveSourceChannelId(owner, rec);
-            int? expectedUpstreamChannelId;
-            if (proposedEffectiveList is null)
+            if (!resolutionsBySource.TryGetValue(sourceChannelId, out var resolution))
             {
-                expectedUpstreamChannelId = sourceChannelId;
-            }
-            else
-            {
-                resolutionsBySource ??= new Dictionary<int, ProviderChannelResolution>();
-                if (!resolutionsBySource.TryGetValue(sourceChannelId, out var resolution))
-                {
-                    resolution = await providerResolver.ResolveFreshAsync(
-                        backend.Id,
-                        proposedEffectiveList,
-                        sourceChannelId,
-                        cancellationToken);
-                    resolutionsBySource[sourceChannelId] = resolution;
-                }
-
-                if (resolution.Status == ProviderResolutionStatus.TemporarilyUnavailable)
-                {
-                    return ProviderListRecordingCheckResult.Unavailable;
-                }
-
-                expectedUpstreamChannelId = resolution.Status == ProviderResolutionStatus.Allowed
-                    ? resolution.UpstreamChannelId
-                    : null;
+                resolution = await providerResolver.ResolveFreshAsync(
+                    backend.Id,
+                    proposedEffectiveList,
+                    sourceChannelId,
+                    cancellationToken);
+                resolutionsBySource[sourceChannelId] = resolution;
             }
 
-            if (expectedUpstreamChannelId != rec.ChannelId)
+            if (resolution.Status == ProviderResolutionStatus.TemporarilyUnavailable)
             {
+                return ProviderListRecordingCheckResult.Unavailable;
+            }
+
+            // The reconciler no longer moves a recording this close to its start either.
+            var staysWhereItIs = status == RecordingStatuses.InProgress || rec.StartTime - now < MinPatchLeadTime;
+            var canFollow = staysWhereItIs
+                ? resolution.IsAllowed && resolution.UpstreamChannelId == rec.ChannelId
+                : resolution.IsAllowed
+                    || (resolution.CopyMissing && rec.StartTime - now > MissingCopyLeadTime);
+            if (!canFollow)
+            {
+                string? channelName = null;
+                if (catalogSnapshot is not null
+                    && catalogSnapshot.TryGetChannel(sourceChannelId, out var channel)
+                    && channel is not null)
+                {
+                    channelName = channel.Name;
+                }
+
                 conflicts.Add(new ConflictingRecordingSummary(
                     owner.RecordingKey,
                     rec.Title,
                     sourceChannelId,
                     owner.ProgrammeStart ?? rec.StartTime,
-                    status));
+                    status,
+                    channelName));
             }
         }
 
@@ -780,56 +784,6 @@ public sealed class DvrService(
         });
 
         return ProviderListRecordingCheckResult.Ok(conflicts);
-    }
-
-    /// <summary>
-    /// Reports whether any Dispatcharr recording on <paramref name="backendId"/> (of any owner
-    /// and any status) references <paramref name="upstreamChannelId"/> via a live
-    /// <c>ListRecordingsAsync</c> call. Any failure returns
-    /// <see cref="UpstreamChannelRecordingUsage.Unknown"/> so copy retirement fails closed.
-    /// </summary>
-    public async Task<UpstreamChannelRecordingUsage> CheckUpstreamChannelRecordingsAsync(
-        string backendId,
-        int upstreamChannelId,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(upstreamChannelId, 0);
-
-        var backend = backendRegistry.Find(backendId);
-        if (backend is null)
-        {
-            return UpstreamChannelRecordingUsage.Unknown;
-        }
-
-        IReadOnlyList<DispatcharrRecording> backendRecordings;
-        try
-        {
-            backendRecordings = await dispatcharrClient.ListRecordingsAsync(backend, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex) when (IsTransientBackendFailure(ex))
-        {
-            logger.LogWarning(
-                "Failed to list Dispatcharr recordings for channel usage check on backend {BackendId} channel {ChannelId}: {ErrorType}",
-                backend.Id,
-                upstreamChannelId,
-                ex.GetType().Name);
-            return UpstreamChannelRecordingUsage.Unknown;
-        }
-
-        foreach (var rec in backendRecordings)
-        {
-            if (rec.ChannelId == upstreamChannelId)
-            {
-                return UpstreamChannelRecordingUsage.InUse;
-            }
-        }
-
-        return UpstreamChannelRecordingUsage.None;
     }
 
     /// <summary>

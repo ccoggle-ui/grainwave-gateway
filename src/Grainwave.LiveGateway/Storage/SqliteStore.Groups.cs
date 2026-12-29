@@ -660,7 +660,8 @@ public sealed partial class SqliteStore
                        g.name                 AS GroupName,
                        g.stream_limit         AS GroupLimit,
                        u.provider_list        AS ProviderList,
-                       g.provider_list        AS GroupProviderList
+                       g.provider_list        AS GroupProviderList,
+                       u.synced_provider_list AS SyncedProviderList
                 FROM users u
                 LEFT JOIN stream_groups g ON g.id = u.group_id
                 WHERE u.silo_user_id = @SiloUserId;

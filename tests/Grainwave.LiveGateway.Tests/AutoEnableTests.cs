@@ -860,6 +860,7 @@ public sealed class AutoEnableTests : IDisposable
         Assert.NotNull(row);
         Assert.Equal(groupId, row!.GroupId);
         Assert.Equal(expectedList, row.EffectiveProviderList);
+        Assert.False(row.SyncPending);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ namespace Grainwave.LiveGateway.Providers;
 
 /// <summary>
 /// Registers the per-backend channel stream index, provider channel resolver, list profiles, and
-/// the hosted services that sweep streams and keep provider copies in sync.
+/// the hosted services that sweep streams and keep provider copies and users' profiles in sync.
 /// </summary>
 public static class GatewayProvidersServiceCollectionExtensions
 {
@@ -24,6 +24,10 @@ public static class GatewayProvidersServiceCollectionExtensions
         services.TryAddSingleton<ProviderCopySyncService>();
         services.TryAddSingleton<IProviderCopySync>(provider => provider.GetRequiredService<ProviderCopySyncService>());
         services.AddHostedService(provider => provider.GetRequiredService<ProviderCopySyncService>());
+        services.TryAddSingleton<ProviderUserSyncService>();
+        services.TryAddSingleton<IProviderUserSync>(provider => provider.GetRequiredService<ProviderUserSyncService>());
+        services.AddHostedService(provider => provider.GetRequiredService<ProviderUserSyncService>());
+        services.TryAddSingleton<ProviderListChangeCoordinator>();
         return services;
     }
 }

@@ -254,6 +254,7 @@ public static class AdminEndpoints
         UpsertAdminUserRequest request,
         HttpContext httpContext,
         IGatewayStore store,
+        IUserProviderSyncStore syncStore,
         IBackendRegistry backendRegistry,
         IDispatcharrProvisioner provisioner,
         UserAdminLockProvider userLocks,
@@ -354,6 +355,9 @@ public static class AdminEndpoints
             var isBackendSwitch = existing is not null
                 && !string.IsNullOrWhiteSpace(existing.BackendId)
                 && !string.Equals(existing.BackendId, backend.Id, StringComparison.Ordinal);
+            var pushesOtherList = existing is not null
+                && !isBackendSwitch
+                && !Equals(existing.SyncedProviderList, effectiveProviderList);
 
             var hasExistingCredentials = false;
             int? existingDispatcharrUserId = null;
@@ -433,6 +437,11 @@ public static class AdminEndpoints
                             return Results.Ok(ToResponse(metadataUpdated));
                         }
 
+                        if (pushesOtherList)
+                        {
+                            await syncStore.MarkUserProviderSyncUnknownAsync(normalizedId, cancellationToken);
+                        }
+
                         var syncPending = false;
                         try
                         {
@@ -472,7 +481,8 @@ public static class AdminEndpoints
                                             actor,
                                             UpdateGroupId: request.HasGroupId,
                                             GroupId: normalizedGroupId,
-                                            ReportedActor: reportedActor),
+                                            ReportedActor: reportedActor,
+                                            SyncedProviderList: effectiveProviderList),
                                         CancellationToken.None);
                                 }
                                 catch
@@ -496,6 +506,14 @@ public static class AdminEndpoints
                                         backend);
                                     throw;
                                 }
+                            }
+                            else
+                            {
+                                await syncStore.SetSyncedProviderListAsync(
+                                    normalizedId,
+                                    backend.Id,
+                                    effectiveProviderList,
+                                    CancellationToken.None);
                             }
                         }
                         catch (Exception ex) when (ex is ProvisionerNotConfiguredException or ProvisionerUnavailableException)
@@ -561,6 +579,11 @@ public static class AdminEndpoints
             if (canRecordPreCallIntent || shouldRecordPendingAuth)
             {
                 activeStreams?.CancelUser(normalizedId);
+            }
+
+            if (pushesOtherList)
+            {
+                await syncStore.MarkUserProviderSyncUnknownAsync(normalizedId, cancellationToken);
             }
 
             DispatcharrProvisionedAccount provisioned;
@@ -782,7 +805,8 @@ public static class AdminEndpoints
                 IfMatch: ifMatch,
                 UpdateGroupId: request.HasGroupId,
                 GroupId: normalizedGroupId,
-                ReportedActor: reportedActor);
+                ReportedActor: reportedActor,
+                SyncedProviderList: effectiveProviderList);
 
             StoredUserSummary updated;
             try
@@ -1634,25 +1658,64 @@ public sealed record AdminAuditResponse(IReadOnlyList<AuditEntry> Entries);
 
 /// <summary>
 /// Ref-counted per-user async lock serializing admin mutations for the same
-/// <c>siloUserId</c> without blocking independent users.
+/// <c>siloUserId</c> without blocking independent users. Stream groups have locks of their own.
 /// </summary>
 public sealed class UserAdminLockProvider
 {
-    private readonly ConcurrentDictionary<string, LockEntry> _locks = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<LockKey, LockEntry> _locks = new();
 
-    public async ValueTask<IAsyncDisposable> AcquireAsync(
+    public ValueTask<IAsyncDisposable> AcquireAsync(
         string siloUserId,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
+        return AcquireAsync(new LockKey(IsGroup: false, siloUserId), cancellationToken);
+    }
 
+    /// <summary>
+    /// Locks several groups and users as one scope. Groups come before users, each sorted, so
+    /// scopes cannot deadlock with each other or with a single user lock. Do not call this, or
+    /// <see cref="AcquireAsync(string, CancellationToken)"/>, while already holding a lock.
+    /// </summary>
+    public async ValueTask<IAsyncDisposable> AcquireAsync(
+        IEnumerable<string> groupIds,
+        IEnumerable<string> siloUserIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(groupIds);
+        ArgumentNullException.ThrowIfNull(siloUserIds);
+
+        var keys = groupIds.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(static id => new LockKey(IsGroup: true, id))
+            .Concat(siloUserIds.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+                .Select(static id => new LockKey(IsGroup: false, id)))
+            .ToArray();
+        var scope = new Scope(keys.Length);
+        try
+        {
+            foreach (var key in keys)
+            {
+                scope.Add(await AcquireAsync(key, cancellationToken));
+            }
+
+            return scope;
+        }
+        catch
+        {
+            await scope.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async ValueTask<IAsyncDisposable> AcquireAsync(LockKey key, CancellationToken cancellationToken)
+    {
         LockEntry entry;
         lock (_locks)
         {
-            if (!_locks.TryGetValue(siloUserId, out entry!))
+            if (!_locks.TryGetValue(key, out entry!))
             {
                 entry = new LockEntry();
-                _locks[siloUserId] = entry;
+                _locks[key] = entry;
             }
 
             entry.RefCount++;
@@ -1661,16 +1724,16 @@ public sealed class UserAdminLockProvider
         try
         {
             await entry.Semaphore.WaitAsync(cancellationToken);
-            return new Releaser(this, siloUserId, entry);
+            return new Releaser(this, key, entry);
         }
         catch
         {
-            ReleaseRef(siloUserId, entry, releaseSemaphore: false);
+            ReleaseRef(key, entry, releaseSemaphore: false);
             throw;
         }
     }
 
-    private void ReleaseRef(string key, LockEntry entry, bool releaseSemaphore)
+    private void ReleaseRef(LockKey key, LockEntry entry, bool releaseSemaphore)
     {
         if (releaseSemaphore)
         {
@@ -1696,7 +1759,24 @@ public sealed class UserAdminLockProvider
         public int RefCount { get; set; }
     }
 
-    private sealed class Releaser(UserAdminLockProvider owner, string key, LockEntry entry) : IAsyncDisposable
+    private readonly record struct LockKey(bool IsGroup, string Id);
+
+    private sealed class Scope(int capacity) : IAsyncDisposable
+    {
+        private readonly List<IAsyncDisposable> _locks = new(capacity);
+
+        public void Add(IAsyncDisposable heldLock) => _locks.Add(heldLock);
+
+        public async ValueTask DisposeAsync()
+        {
+            for (var i = _locks.Count - 1; i >= 0; i--)
+            {
+                await _locks[i].DisposeAsync();
+            }
+        }
+    }
+
+    private sealed class Releaser(UserAdminLockProvider owner, LockKey key, LockEntry entry) : IAsyncDisposable
     {
         private int _disposed;
 

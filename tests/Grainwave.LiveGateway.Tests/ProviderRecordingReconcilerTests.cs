@@ -821,6 +821,11 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         streamIndex.RaiseRefreshCompleted("alpha", succeeded: true, version: 6, now);
         await hostedService.WaitUntilIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(4, Volatile.Read(ref runCount));
+
+        // 4) A changed list asks for a run without waiting for a refresh.
+        hostedService.RequestReconcile("alpha");
+        await hostedService.WaitUntilIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(5, Volatile.Read(ref runCount));
     }
 
     public void Dispose()

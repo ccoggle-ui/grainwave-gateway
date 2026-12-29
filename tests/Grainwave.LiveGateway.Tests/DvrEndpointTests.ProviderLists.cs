@@ -396,7 +396,8 @@ public sealed partial class DvrEndpointTests
 
         Assert.Empty(backend.ObservedPatchBodies);
 
-        // Proposed-list check treats the legacy row's source channel as 101, flagging conflict against copy 9001.
+        // Once it is running it cannot move to copy 9001; the check takes the legacy row's source channel as 101.
+        backend.SetRecordingState(legacyId, "recording", hasFile: false, isHls: true);
         var dvrService = factory.Services.GetRequiredService<DvrService>();
         var check = await dvrService.FindConflictingRecordingsForProviderListAsync("42", "alpha", BluefireOnly);
         Assert.Equal(ProviderListRecordingCheckStatus.Ok, check.Status);
@@ -405,10 +406,9 @@ public sealed partial class DvrEndpointTests
         Assert.Equal(101, conflict.SourceChannelId);
         Assert.Equal("Pre-010 Recording", conflict.Title);
         Assert.Equal(t1, conflict.StartTime);
-        Assert.Equal(RecordingStatuses.Scheduled, conflict.State);
+        Assert.Equal(RecordingStatuses.InProgress, conflict.State);
 
         // Stop on legacy NULL row also returns channelId 101 and Channel 101.
-        backend.SetRecordingState(legacyId, "recording", hasFile: false, isHls: true);
         using (var stopRes = await alice.PostAsync($"/livetv/api/v1/recordings/alpha%3A{legacyId}/stop", content: null))
         {
             Assert.Equal(HttpStatusCode.OK, stopRes.StatusCode);
@@ -458,153 +458,81 @@ public sealed partial class DvrEndpointTests
             r => r.Method == "POST" && r.Path == "/api/channels/recordings/");
     }
 
-    [Fact]
-    public async Task FindConflictingRecordingsForProviderList_CoversAllowedDisallowedRunningFinishedAndUnavailable()
+    [Theory]
+    [InlineData("scheduled", 180, "same", false)]
+    [InlineData("scheduled", 180, "other", false)]
+    [InlineData("scheduled", 10, "other", false)]
+    [InlineData("scheduled", 0.25, "other", true)]
+    [InlineData("scheduled", 180, "denied", true)]
+    [InlineData("scheduled", 180, "missing", false)]
+    [InlineData("scheduled", 16, "missing", false)]
+    [InlineData("scheduled", 15, "missing", true)]
+    [InlineData("scheduled", 0.25, "same", false)]
+    [InlineData("recording", -15, "same", false)]
+    [InlineData("recording", -15, "other", true)]
+    [InlineData("recording", -15, "missing", true)]
+    [InlineData("recording", -15, "denied", true)]
+    [InlineData("completed", -120, "denied", false)]
+    [InlineData("stopped", -120, "denied", false)]
+    [InlineData("failed", -120, "denied", false)]
+    public async Task FindConflictingRecordings_ReportsOnlyRecordingsThatCannotFollow(
+        string dispatcharrStatus,
+        double startsInMinutes,
+        string resolvesTo,
+        bool expectConflict)
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
         var backend = new FakeDispatcharrDvrServer();
-        var catalog = CreateCatalog("alpha", 101, 102, 103, 104, 105, 106, 107);
-
-        ProviderChannelResolution ResolveForTest(string _, ProviderList? list, int sourceId)
+        var resolver = new StubProviderChannelResolver((_, _, _) => resolvesTo switch
         {
-            if (list == XtreamOnly)
-            {
-                return sourceId switch
-                {
-                    101 => ProviderChannelResolution.Copy(9001, "20"), // matches existing copy 9001 -> allowed
-                    102 => ProviderChannelResolution.Source(102),      // matches existing source 102 -> allowed
-                    103 => ProviderChannelResolution.Denied,           // scheduled, denied -> conflict
-                    104 => ProviderChannelResolution.Copy(9042, "42"), // scheduled on 9041, now resolves to 9042 -> conflict
-                    105 => ProviderChannelResolution.Denied,           // running, denied -> conflict
-                    106 => ProviderChannelResolution.TemporarilyUnavailable, // finished -> must be ignored!
-                    107 => ProviderChannelResolution.Denied,           // stopped/failed -> must be ignored!
-                    _ => ProviderChannelResolution.Denied,
-                };
-            }
-
-            return ProviderChannelResolution.TemporarilyUnavailable;
-        }
-
-        var resolver = new StubProviderChannelResolver(ResolveForTest);
-
-        using var factory = CreateFactory(backend.HandleAsync, clock, catalog, providerResolver: resolver);
+            "same" => ProviderChannelResolution.Copy(9001, "20"),
+            "other" => ProviderChannelResolution.Copy(9002, "21"),
+            "missing" => ProviderChannelResolution.DeniedUntilCopied,
+            _ => ProviderChannelResolution.Denied,
+        });
+        using var factory = CreateFactory(backend.HandleAsync, clock, CreateCatalog("alpha", 101), providerResolver: resolver);
         await EnableUserAsync(factory, "42", "alice", "alpha");
 
-        var ownerStore = factory.Services.GetRequiredService<IRecordingOwnerStore>();
-        var now = clock.GetUtcNow();
+        var start = clock.GetUtcNow().AddMinutes(startsInMinutes);
+        var id = backend.SeedRecording(9001, start, start.AddHours(1), status: dispatcharrStatus, title: "Match", isHls: true);
+        await factory.Services.GetRequiredService<IRecordingOwnerStore>()
+            .AddRecordingOwnerAsync($"alpha:{id}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 101);
 
-        // 1. Scheduled on copy 9001 (source 101) - allowed under XtreamOnly, conflicting under null (unlimited).
-        var rec1 = backend.SeedRecording(9001, now.AddHours(3), now.AddHours(4), status: "scheduled", title: "Allowed Copy");
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{rec1}", "alpha", "42", now.AddHours(3), now.AddHours(4), 0, 0, sourceChannelId: 101);
+        var check = await factory.Services.GetRequiredService<IProviderListRecordingCheck>()
+            .FindConflictingRecordingsForProviderListAsync("42", "alpha", XtreamOnly);
 
-        // 2. Scheduled on source 102 - allowed under both XtreamOnly and null.
-        var rec2 = backend.SeedRecording(102, now.AddHours(4), now.AddHours(5), status: "scheduled", title: "Allowed Source");
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{rec2}", "alpha", "42", now.AddHours(4), now.AddHours(5), 0, 0, sourceChannelId: 102);
-
-        // 3. Scheduled on source 103 - denied under XtreamOnly.
-        var rec3 = backend.SeedRecording(103, now.AddHours(2), now.AddHours(3), status: "scheduled", title: "Denied Scheduled");
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{rec3}", "alpha", "42", now.AddHours(2), now.AddHours(3), 0, 0, sourceChannelId: 103);
-
-        // 4. Scheduled on copy 9041 (source 104) - resolves to different copy 9042 under XtreamOnly.
-        var rec4 = backend.SeedRecording(9041, now.AddHours(5), now.AddHours(6), status: "scheduled", title: "Moved Copy");
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{rec4}", "alpha", "42", now.AddHours(5), now.AddHours(6), 0, 0, sourceChannelId: 104);
-
-        // 5. Running (in_progress) on source 105 - denied under XtreamOnly.
-        var rec5 = backend.SeedRecording(105, now.AddMinutes(-15), now.AddMinutes(45), status: "recording", title: "Running Match", isHls: true);
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{rec5}", "alpha", "42", now.AddMinutes(-15), now.AddMinutes(45), 0, 0, sourceChannelId: 105);
-
-        // 6-8. Finished recordings (completed, stopped, failed) - never included, never resolved.
-        var rec6 = backend.SeedRecording(106, now.AddHours(-3), now.AddHours(-2), status: "completed", title: "Completed Show", hasFile: true);
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{rec6}", "alpha", "42", now.AddHours(-3), now.AddHours(-2), 0, 0, sourceChannelId: 106);
-
-        var rec7 = backend.SeedRecording(107, now.AddHours(-2), now.AddHours(-1), status: "stopped", title: "Stopped Show", hasFile: true);
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{rec7}", "alpha", "42", now.AddHours(-2), now.AddHours(-1), 0, 0, sourceChannelId: 107);
-
-        var rec8 = backend.SeedRecording(107, now.AddHours(-4), now.AddHours(-3), status: "failed", title: "Failed Show");
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{rec8}", "alpha", "42", now.AddHours(-4), now.AddHours(-3), 0, 0, sourceChannelId: 107);
-
-        var dvrService = factory.Services.GetRequiredService<DvrService>();
-
-        // Proposed list XtreamOnly: returns rec5 (running), rec3 (denied), rec4 (different upstream), sorted by StartTime.
-        var xtreamCheck = await dvrService.FindConflictingRecordingsForProviderListAsync("42", "alpha", XtreamOnly);
-        Assert.Equal(ProviderListRecordingCheckStatus.Ok, xtreamCheck.Status);
-        Assert.False(xtreamCheck.IsUnavailable);
-        Assert.Equal(3, xtreamCheck.Recordings.Count);
-
-        Assert.Equal(
-            new ConflictingRecordingSummary($"alpha:{rec5}", "Running Match", 105, now.AddMinutes(-15), RecordingStatuses.InProgress),
-            xtreamCheck.Recordings[0]);
-        Assert.Equal(
-            new ConflictingRecordingSummary($"alpha:{rec3}", "Denied Scheduled", 103, now.AddHours(2), RecordingStatuses.Scheduled),
-            xtreamCheck.Recordings[1]);
-        Assert.Equal(
-            new ConflictingRecordingSummary($"alpha:{rec4}", "Moved Copy", 104, now.AddHours(5), RecordingStatuses.Scheduled),
-            xtreamCheck.Recordings[2]);
-
-        // Finished channel 106 was never passed to the resolver.
-        Assert.DoesNotContain(resolver.FreshCalls, c => c.ChannelId == 106);
-
-        // Proposed list null (unlimited): makes no resolver calls, flags copy recordings (rec1, rec4) whose upstream != source.
-        resolver.ClearCalls();
-        var nullCheck = await dvrService.FindConflictingRecordingsForProviderListAsync("42", "alpha", proposedEffectiveList: null);
-        Assert.Equal(ProviderListRecordingCheckStatus.Ok, nullCheck.Status);
-        Assert.Empty(resolver.FreshCalls);
-        Assert.Equal(
-            [$"alpha:{rec1}", $"alpha:{rec4}"],
-            nullCheck.Recordings.Select(static r => r.Id).ToList());
-
-        // Unavailable from resolver -> reports Unavailable (not empty Ok).
-        var unavailableResolver = await dvrService.FindConflictingRecordingsForProviderListAsync("42", "alpha", BluefireOnly);
-        Assert.Equal(ProviderListRecordingCheckStatus.Unavailable, unavailableResolver.Status);
-        Assert.True(unavailableResolver.IsUnavailable);
-        Assert.Empty(unavailableResolver.Recordings);
-
-        // Unavailable from Dispatcharr ListRecordingsAsync -> reports Unavailable (not empty Ok).
-        backend.FailListWithStatus = HttpStatusCode.BadGateway;
-        var unavailableBackend = await dvrService.FindConflictingRecordingsForProviderListAsync("42", "alpha", proposedEffectiveList: null);
-        Assert.Equal(ProviderListRecordingCheckStatus.Unavailable, unavailableBackend.Status);
-        Assert.True(unavailableBackend.IsUnavailable);
+        Assert.Equal(ProviderListRecordingCheckStatus.Ok, check.Status);
+        ConflictingRecordingSummary[] expected = expectConflict
+            ? [new($"alpha:{id}", "Match", 101, start, dispatcharrStatus == "scheduled" ? RecordingStatuses.Scheduled : RecordingStatuses.InProgress, "Channel 101")]
+            : [];
+        Assert.Equal(expected, check.Recordings);
     }
 
     [Fact]
-    public async Task CheckUpstreamChannelRecordings_ReportsInUseForAnyOwnerOrStatus_NoneWhenAbsent_AndUnknownOnFailure()
+    public async Task FindConflictingRecordings_CannotBeJudged_IsUnavailable_AndRemovingAListNeverConflicts()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
         var backend = new FakeDispatcharrDvrServer();
-        var catalog = CreateCatalog("alpha", 101);
-
-        using var factory = CreateFactory(backend.HandleAsync, clock, catalog);
-        await EnableUserAsync(factory, "43", "bob", "alpha");
+        var resolver = new StubProviderChannelResolver((_, list, _) => list == XtreamOnly
+            ? ProviderChannelResolution.Copy(9001, "20")
+            : ProviderChannelResolution.TemporarilyUnavailable);
+        using var factory = CreateFactory(backend.HandleAsync, clock, CreateCatalog("alpha", 101), providerResolver: resolver);
+        await EnableUserAsync(factory, "42", "alice", "alpha");
+        var start = clock.GetUtcNow().AddMinutes(-5);
+        var id = backend.SeedRecording(9001, start, start.AddHours(1), status: "recording", title: "Match", isHls: true);
+        await factory.Services.GetRequiredService<IRecordingOwnerStore>()
+            .AddRecordingOwnerAsync($"alpha:{id}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 101);
         var dvrService = factory.Services.GetRequiredService<DvrService>();
-        var now = clock.GetUtcNow();
 
-        // Seed completed unowned recording on copy 9001 and failed recording for Bob on copy 9002.
-        backend.SeedRecording(9001, now.AddHours(-2), now.AddHours(-1), status: "completed", title: "Unowned Finished", hasFile: true);
-        var bobRec = backend.SeedRecording(9002, now.AddHours(-3), now.AddHours(-2), status: "failed", title: "Bob Failed");
-        var ownerStore = factory.Services.GetRequiredService<IRecordingOwnerStore>();
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{bobRec}", "alpha", "43", now.AddHours(-3), now.AddHours(-2), 0, 0, sourceChannelId: 101);
+        Assert.True((await dvrService.FindConflictingRecordingsForProviderListAsync("42", "alpha", BluefireOnly)).IsUnavailable);
 
-        Assert.Equal(
-            UpstreamChannelRecordingUsage.InUse,
-            await dvrService.CheckUpstreamChannelRecordingsAsync("alpha", 9001));
-        Assert.Equal(
-            UpstreamChannelRecordingUsage.InUse,
-            await dvrService.CheckUpstreamChannelRecordingsAsync("alpha", 9002));
-        Assert.Equal(
-            UpstreamChannelRecordingUsage.None,
-            await dvrService.CheckUpstreamChannelRecordingsAsync("alpha", 9999));
+        backend.FailListWithStatus = HttpStatusCode.BadGateway;
+        Assert.True((await dvrService.FindConflictingRecordingsForProviderListAsync("42", "alpha", XtreamOnly)).IsUnavailable);
 
-        // Dispatcharr failure must be reported as Unknown, never None.
-        backend.FailListWithStatus = HttpStatusCode.InternalServerError;
-        Assert.Equal(
-            UpstreamChannelRecordingUsage.Unknown,
-            await dvrService.CheckUpstreamChannelRecordingsAsync("alpha", 9999));
-
-        // Unknown backend must also be reported as Unknown, never None.
-        backend.FailListWithStatus = null;
-        Assert.Equal(
-            UpstreamChannelRecordingUsage.Unknown,
-            await dvrService.CheckUpstreamChannelRecordingsAsync("no-such-backend", 9001));
+        // Running on a copy, and Dispatcharr is down: a user without a list can still keep it.
+        var withoutList = await dvrService.FindConflictingRecordingsForProviderListAsync("42", "alpha", proposedEffectiveList: null);
+        Assert.Equal(ProviderListRecordingCheckStatus.Ok, withoutList.Status);
+        Assert.Empty(withoutList.Recordings);
     }
 
     [Fact]
@@ -666,17 +594,6 @@ public sealed partial class DvrEndpointTests
 
         public IReadOnlyList<(string BackendId, ProviderList? List, int ChannelId)> FreshCalls => _freshCalls.ToArray();
         public IReadOnlyList<(string BackendId, ProviderList? List, int ChannelId)> SnapshotCalls => _snapshotCalls.ToArray();
-
-        public void ClearCalls()
-        {
-            while (_freshCalls.TryDequeue(out _))
-            {
-            }
-
-            while (_snapshotCalls.TryDequeue(out _))
-            {
-            }
-        }
 
         public Task<ProviderChannelResolution> ResolveFromSnapshotAsync(
             string backendId,

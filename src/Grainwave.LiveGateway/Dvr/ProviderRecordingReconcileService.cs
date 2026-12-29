@@ -5,7 +5,7 @@ namespace Grainwave.LiveGateway.Dvr;
 
 /// <summary>
 /// Reconciles limited users' scheduled recordings after each successful channel stream index
-/// refresh. Runs at most one pass per backend at a time, coalescing overlapping refresh
+/// refresh and on request. Runs at most one pass per backend at a time, coalescing overlapping refresh
 /// notifications and containing exceptions.
 /// </summary>
 public sealed class ProviderRecordingReconcileService : BackgroundService
@@ -144,20 +144,25 @@ public sealed class ProviderRecordingReconcileService : BackgroundService
 
     private void OnRefreshCompleted(object? sender, ChannelStreamIndexRefreshCompletedEventArgs args)
     {
-        if (!args.Succeeded || string.IsNullOrWhiteSpace(args.BackendId))
+        if (args.Succeeded && !string.IsNullOrWhiteSpace(args.BackendId))
         {
-            return;
+            RequestReconcile(args.BackendId);
         }
+    }
+
+    public void RequestReconcile(string backendId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
 
         TaskCompletionSource? toWake = null;
         lock (_signalGate)
         {
-            if (_stopped || !_pendingSet.Add(args.BackendId))
+            if (_stopped || !_pendingSet.Add(backendId))
             {
                 return;
             }
 
-            _pendingBackends.Enqueue(args.BackendId);
+            _pendingBackends.Enqueue(backendId);
             toWake = _waiter;
             _waiter = null;
         }

@@ -166,6 +166,23 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         Assert.Single(handler.Requests, r => r.Method == HttpMethod.Patch && r.Path == "/api/accounts/users/101/");
     }
 
+    [Theory]
+    [InlineData("""[]""")]
+    [InlineData("""[{"id":101,"username":"grainwave_42","user_level":0,"channel_profiles":[7],"stream_limit":3,"api_key":null,"custom_properties":{}}]""")]
+    public async Task EnsureUser_KeepingCredentials_WritesNothingWhenTheAccountOrItsCredentialsAreGone(string users)
+    {
+        var handler = new FixtureStubHandler();
+        handler.EnqueueRaw(HttpMethod.Get, "/api/accounts/users/", users);
+        var (provisioner, _) = CreateProvisioner(handler);
+
+        var ex = await Assert.ThrowsAsync<ProvisionerUnavailableException>(() => provisioner.EnsureUserAsync(
+            new DispatcharrEnsureUserRequest("42", "alice", 3, 101, "grainwave_42", HasExistingCredentials: true, KeepCredentials: true),
+            _backend));
+
+        Assert.False(ex.RemoteWriteAttempted);
+        Assert.Equal(HttpMethod.Get, Assert.Single(handler.Requests).Method);
+    }
+
     [Fact]
     public async Task EnsureUser_When400OnBadXcPassword_ThrowsProvisionerUnavailableWithoutLeakingSecrets()
     {

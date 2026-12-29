@@ -254,7 +254,7 @@ public sealed class ProviderChannelResolverTests
 
         if (expectCopyRequired)
         {
-            Assert.Equal(ProviderChannelResolution.Denied, withoutCopy);
+            Assert.Equal(ProviderChannelResolution.DeniedUntilCopied, withoutCopy);
             Assert.Equal(ProviderChannelResolution.Copy(9500, "5001"), withCopy);
             var item = Assert.Single(wanted);
             Assert.Equal(500, item.SourceChannelId);
@@ -309,7 +309,7 @@ public sealed class ProviderChannelResolverTests
 
         // ...but fresh single-channel read catches the new disallowed stream and denies until copy "421" exists.
         var freshWithoutCopy = await service.ResolveFreshAsync("boxd", list, 42);
-        Assert.Equal(ProviderChannelResolution.Denied, freshWithoutCopy);
+        Assert.Equal(ProviderChannelResolution.DeniedUntilCopied, freshWithoutCopy);
         Assert.False(freshWithoutCopy.IsAllowed);
         Assert.False(freshWithoutCopy.IsTemporarilyUnavailable);
         Assert.Equal(1, fakeClient.SingleChannelCalls);
