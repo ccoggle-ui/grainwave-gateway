@@ -11,7 +11,7 @@ namespace Grainwave.LiveGateway.Dvr;
 public sealed class ProviderRecordingReconcileService : BackgroundService
 {
     private readonly IChannelStreamIndex _streamIndex;
-    private readonly DvrService _dvrService;
+    private readonly IServiceProvider _services;
     private readonly ILogger<ProviderRecordingReconcileService> _logger;
 
     private readonly object _signalGate = new();
@@ -25,11 +25,11 @@ public sealed class ProviderRecordingReconcileService : BackgroundService
 
     public ProviderRecordingReconcileService(
         IChannelStreamIndex streamIndex,
-        DvrService dvrService,
+        IServiceProvider services,
         ILogger<ProviderRecordingReconcileService> logger)
     {
         _streamIndex = streamIndex ?? throw new ArgumentNullException(nameof(streamIndex));
-        _dvrService = dvrService ?? throw new ArgumentNullException(nameof(dvrService));
+        _services = services ?? throw new ArgumentNullException(nameof(services));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -118,7 +118,9 @@ public sealed class ProviderRecordingReconcileService : BackgroundService
 
                 try
                 {
-                    await _dvrService.ReconcileLimitedRecordingsAsync(backendId, stoppingToken);
+                    // Resolved on first use: building DvrService loads the stream signing key.
+                    var dvrService = _services.GetRequiredService<DvrService>();
+                    await dvrService.ReconcileLimitedRecordingsAsync(backendId, stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
