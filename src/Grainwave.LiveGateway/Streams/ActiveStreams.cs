@@ -657,6 +657,43 @@ public sealed class ActiveStreamRegistry : IDisposable
     }
 
     /// <summary>
+    /// Reports whether any registered live stream (slotted or unslotted) on
+    /// <paramref name="backendId"/> plays from <paramref name="upstreamChannelId"/>. A cancelled
+    /// stream counts until it has unregistered.
+    /// </summary>
+    internal bool HasStreamOnUpstreamChannel(string backendId, int upstreamChannelId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+
+        lock (_gate)
+        {
+            return HasUpstreamLocked(_byUser, backendId, upstreamChannelId)
+                || HasUpstreamLocked(_unslottedByUser, backendId, upstreamChannelId);
+        }
+    }
+
+    private static bool HasUpstreamLocked(
+        Dictionary<string, Dictionary<Guid, StreamRegistration>> table,
+        string backendId,
+        int upstreamChannelId)
+    {
+        foreach (var userRegs in table.Values)
+        {
+            foreach (var reg in userRegs.Values)
+            {
+                if (!reg.Unregistered
+                    && reg.ResolvedUpstreamChannelId == upstreamChannelId
+                    && string.Equals(reg.ResolvedBackendId, backendId, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Cancels a single live stream registration (slotted or unslotted) only if it is still
     /// live for <paramref name="siloUserId"/> with <paramref name="expectedUpstreamChannelId"/>.
     /// Cancellation runs outside the registry lock so callbacks (such as HLS session disposal)

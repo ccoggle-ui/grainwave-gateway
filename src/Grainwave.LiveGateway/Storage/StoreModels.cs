@@ -697,6 +697,17 @@ public interface IProviderCopyStore
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("Provider copy writes are not implemented by this store.");
 
+    /// <summary>
+    /// Changes the <c>stream_key</c> of a retired row in one step, keeping its state and
+    /// <c>updated_at</c>. Returns false when the row is missing or active, or the key is taken.
+    /// </summary>
+    Task<bool> RekeyRetiredProviderCopyAsync(
+        string backendId,
+        int copyChannelId,
+        string newStreamKey,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Provider copy writes are not implemented by this store.");
+
     Task<IReadOnlyList<ProviderList>> ListEffectiveProviderListsAsync(
         string backendId,
         CancellationToken cancellationToken = default) =>

@@ -62,22 +62,7 @@ public sealed class ProviderProfileService(
         ProviderList list,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(backend);
-        ArgumentNullException.ThrowIfNull(list);
-
-        if (backend.Providers is not { Count: > 0 })
-        {
-            throw new ProviderProfileUnavailableException(
-                $"Backend '{backend.Id}' does not configure providers.");
-        }
-
-        if (list.AllowsNothing || list.Count == 0)
-        {
-            throw new ProviderProfileUnavailableException(
-                $"Provider list for backend '{backend.Id}' is invalid or deny-all.");
-        }
-
-        var profileName = FormatProfileName(list);
+        var profileName = GetProfileNameOrThrow(backend, list);
         await using var profileLock = await AcquireLockAsync(
             new ProfileLockKey(backend.Id, profileName),
             cancellationToken);
@@ -92,11 +77,7 @@ public sealed class ProviderProfileService(
             copyIndex);
 
         var (profile, created) = await FindOrCreateProfileAsync(backend, profileName, cancellationToken);
-        if (!IsManagedProfileName(profile.Name))
-        {
-            throw new InvalidOperationException(
-                $"Refusing to modify Dispatcharr profile {profile.Id} on backend '{backend.Id}' without prefix '{ProfileNamePrefix}'.");
-        }
+        ThrowIfNotManaged(backend, profile);
 
         var currentIds = new HashSet<int>(profile.ChannelIds);
         var toDisable = new List<int>();
@@ -143,10 +124,57 @@ public sealed class ProviderProfileService(
         return new ProviderProfileSyncResult(profile.Id, created, added, removed);
     }
 
-    public async Task<int> EmptyProfileAsync(
+    public async Task<ProviderProfileEnableResult> EnableCopiesAsync(
+        DispatcharrBackendConfig backend,
+        ProviderList list,
+        IReadOnlyCollection<int> copyChannelIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(copyChannelIds);
+
+        var profileName = GetProfileNameOrThrow(backend, list);
+        await using var profileLock = await AcquireLockAsync(
+            new ProfileLockKey(backend.Id, profileName),
+            cancellationToken);
+
+        var (profile, created) = await FindOrCreateProfileAsync(backend, profileName, cancellationToken);
+        ThrowIfNotManaged(backend, profile);
+
+        var enabled = new HashSet<int>(copyChannelIds);
+        enabled.IntersectWith(profile.ChannelIds);
+        var toEnable = copyChannelIds.Where(id => !enabled.Contains(id)).Distinct().Order().ToList();
+        for (var offset = 0; offset < toEnable.Count; offset += MaxBatchSize)
+        {
+            // The batch call drops the ids Dispatcharr rejects, so what is left was applied.
+            var batch = toEnable.GetRange(offset, Math.Min(MaxBatchSize, toEnable.Count - offset));
+            await ApplySingleBatchWithRetryAsync(backend, profile.Id, batch, enable: true, cancellationToken);
+            enabled.UnionWith(batch);
+        }
+
+        return new ProviderProfileEnableResult(profile.Id, created, enabled);
+    }
+
+    public Task<int> EmptyProfileAsync(
         DispatcharrBackendConfig backend,
         int profileId,
+        CancellationToken cancellationToken = default) =>
+        EmptyProfileCoreAsync(backend, profileId, isUnused: null, cancellationToken);
+
+    public Task<int> EmptyProfileIfUnusedAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        Func<CancellationToken, Task<bool>> isUnused,
         CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(isUnused);
+        return EmptyProfileCoreAsync(backend, profileId, isUnused, cancellationToken);
+    }
+
+    private async Task<int> EmptyProfileCoreAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        Func<CancellationToken, Task<bool>>? isUnused,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(backend);
         if (profileId <= 0)
@@ -154,17 +182,7 @@ public sealed class ProviderProfileService(
             throw new ArgumentOutOfRangeException(nameof(profileId));
         }
 
-        var profiles = await _client.ListChannelProfilesAsync(backend, cancellationToken);
-        DispatcharrChannelProfile? target = null;
-        for (var i = 0; i < profiles.Count; i++)
-        {
-            if (profiles[i].Id == profileId)
-            {
-                target = profiles[i];
-                break;
-            }
-        }
-
+        var target = await FindProfileByIdAsync(backend, profileId, cancellationToken);
         if (target is null)
         {
             return 0;
@@ -181,9 +199,22 @@ public sealed class ProviderProfileService(
             return 0;
         }
 
+        var profileName = target.Name;
         await using var profileLock = await AcquireLockAsync(
-            new ProfileLockKey(backend.Id, target.Name),
+            new ProfileLockKey(backend.Id, profileName),
             cancellationToken);
+
+        if (isUnused is not null && !await isUnused(cancellationToken))
+        {
+            return 0;
+        }
+
+        // Read again under the lock: whoever held it may have changed the members.
+        target = await FindProfileByIdAsync(backend, profileId, cancellationToken);
+        if (target is null || !string.Equals(target.Name, profileName, StringComparison.Ordinal))
+        {
+            return 0;
+        }
 
         var uniqueIds = new HashSet<int>(target.ChannelIds.Count);
         var toDisable = new List<int>(target.ChannelIds.Count);
@@ -211,6 +242,44 @@ public sealed class ProviderProfileService(
             removed);
 
         return removed;
+    }
+
+    private static string GetProfileNameOrThrow(DispatcharrBackendConfig backend, ProviderList list)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        ArgumentNullException.ThrowIfNull(list);
+
+        if (backend.Providers is not { Count: > 0 })
+        {
+            throw new ProviderProfileUnavailableException(
+                $"Backend '{backend.Id}' does not configure providers.");
+        }
+
+        if (list.AllowsNothing || list.Count == 0)
+        {
+            throw new ProviderProfileUnavailableException(
+                $"Provider list for backend '{backend.Id}' is invalid or deny-all.");
+        }
+
+        return FormatProfileName(list);
+    }
+
+    private static void ThrowIfNotManaged(DispatcharrBackendConfig backend, DispatcharrChannelProfile profile)
+    {
+        if (!IsManagedProfileName(profile.Name))
+        {
+            throw new InvalidOperationException(
+                $"Refusing to modify Dispatcharr profile {profile.Id} on backend '{backend.Id}' without prefix '{ProfileNamePrefix}'.");
+        }
+    }
+
+    private async Task<DispatcharrChannelProfile?> FindProfileByIdAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        CancellationToken cancellationToken)
+    {
+        var profiles = await _client.ListChannelProfilesAsync(backend, cancellationToken);
+        return profiles.FirstOrDefault(profile => profile.Id == profileId);
     }
 
     private async Task<ChannelStreamIndexSnapshot> GetUsableSnapshotOrThrowAsync(

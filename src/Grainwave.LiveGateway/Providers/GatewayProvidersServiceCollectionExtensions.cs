@@ -4,7 +4,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Grainwave.LiveGateway.Providers;
 
 /// <summary>
-/// Registers the per-backend channel stream index hosted service and provider channel resolver.
+/// Registers the per-backend channel stream index, provider channel resolver, list profiles, and
+/// the hosted services that sweep streams and keep provider copies in sync.
 /// </summary>
 public static class GatewayProvidersServiceCollectionExtensions
 {
@@ -19,6 +20,10 @@ public static class GatewayProvidersServiceCollectionExtensions
         services.TryAddSingleton<IProviderProfileService, ProviderProfileService>();
         services.TryAddSingleton<ProviderStreamSweepService>();
         services.AddHostedService(provider => provider.GetRequiredService<ProviderStreamSweepService>());
+        services.AddOptions<ProviderCopySyncOptions>();
+        services.TryAddSingleton<ProviderCopySyncService>();
+        services.TryAddSingleton<IProviderCopySync>(provider => provider.GetRequiredService<ProviderCopySyncService>());
+        services.AddHostedService(provider => provider.GetRequiredService<ProviderCopySyncService>());
         return services;
     }
 }

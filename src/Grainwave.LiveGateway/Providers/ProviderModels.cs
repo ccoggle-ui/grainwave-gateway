@@ -20,6 +20,22 @@ public static class ProviderCopyStates
 /// </summary>
 public static class ProviderStreamKey
 {
+    private const string ReplacedPrefix = "replaced:";
+
+    /// <summary>
+    /// A key for a retired copy whose real key belongs to another row or cannot be formatted.
+    /// It is unique per copy channel and never equals a key made from stream ids, so the old
+    /// channel stays tracked until it is deleted without blocking a new copy.
+    /// </summary>
+    public static string ForReplacedCopy(int copyChannelId) =>
+        ReplacedPrefix + copyChannelId.ToString(CultureInfo.InvariantCulture);
+
+    public static bool IsReplacedCopy(string streamKey)
+    {
+        ArgumentNullException.ThrowIfNull(streamKey);
+        return streamKey.StartsWith(ReplacedPrefix, StringComparison.Ordinal);
+    }
+
     public static string Format(ReadOnlySpan<int> streamIds)
     {
         if (streamIds.IsEmpty)

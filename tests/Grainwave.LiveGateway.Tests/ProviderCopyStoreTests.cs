@@ -136,6 +136,27 @@ public sealed class ProviderCopyStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task RekeyRetiredProviderCopy_ChangesOnlyAFreeKeyOfARetiredRow()
+    {
+        var clock = new MutableClock(BaseUtc);
+        using var store = await CreateInitializedStoreAsync(clock);
+        await store.UpsertActiveProviderCopyAsync("boxd", 101, "10", 9101);
+        await store.InsertRetiredProviderCopyAsync("boxd", 101, "10,11", 9102);
+        await store.InsertRetiredProviderCopyAsync("boxd", 102, "20", 9103);
+        clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.False(await store.RekeyRetiredProviderCopyAsync("boxd", 9101, "12"));
+        Assert.False(await store.RekeyRetiredProviderCopyAsync("boxd", 9102, "10"));
+        Assert.False(await store.RekeyRetiredProviderCopyAsync("other", 9102, "12"));
+
+        // The same key on another source does not get in the way.
+        Assert.True(await store.RekeyRetiredProviderCopyAsync("boxd", 9102, "20"));
+        var row = Assert.Single(await store.ListProviderCopiesAsync("boxd"), r => r.CopyChannelId == 9102);
+        Assert.Equal((101, "20", ProviderCopyStates.Retired), (row.SourceChannelId, row.StreamKey, row.State));
+        Assert.Equal(BaseUtc, DateTimeOffset.Parse(row.UpdatedAt, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public async Task ListEffectiveProviderLists_UsesExistingPrecedenceEnabledFilterAndParsing()
     {
         var clock = new MutableClock(BaseUtc);

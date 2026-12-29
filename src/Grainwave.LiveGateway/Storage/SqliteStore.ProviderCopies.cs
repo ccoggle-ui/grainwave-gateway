@@ -259,6 +259,48 @@ public sealed partial class SqliteStore
         return affected > 0;
     }
 
+    public async Task<bool> RekeyRetiredProviderCopyAsync(
+        string backendId,
+        int copyChannelId,
+        string newStreamKey,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+        if (copyChannelId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(copyChannelId));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(newStreamKey);
+
+        await using var connection = await OpenReadyConnectionAsync(cancellationToken);
+        var affected = await connection.ExecuteAsync(
+            new CommandDefinition(
+                """
+                UPDATE provider_copies
+                SET stream_key = @StreamKey
+                WHERE backend_id = @BackendId
+                  AND copy_channel_id = @CopyChannelId
+                  AND state = 'retired'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM provider_copies other
+                      WHERE other.backend_id = provider_copies.backend_id
+                        AND other.source_channel_id = provider_copies.source_channel_id
+                        AND other.stream_key = @StreamKey
+                  );
+                """,
+                new
+                {
+                    BackendId = backendId.Trim(),
+                    CopyChannelId = copyChannelId,
+                    StreamKey = newStreamKey.Trim(),
+                },
+                cancellationToken: cancellationToken));
+
+        return affected > 0;
+    }
+
     public async Task<IReadOnlyList<ProviderList>> ListEffectiveProviderListsAsync(
         string backendId,
         CancellationToken cancellationToken = default)
