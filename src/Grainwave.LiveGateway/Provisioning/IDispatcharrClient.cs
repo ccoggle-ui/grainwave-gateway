@@ -94,6 +94,15 @@ public interface IDispatcharrClient
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("DVR recordings are not implemented by this client.");
 
+    Task<DispatcharrRecording> UpdateRecordingChannelAsync(
+        DispatcharrBackendConfig backend,
+        int recordingId,
+        int channelId,
+        DateTimeOffset startTime,
+        DateTimeOffset endTime,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("DVR recordings are not implemented by this client.");
+
     Task StopRecordingAsync(
         DispatcharrBackendConfig backend,
         int recordingId,
@@ -111,4 +120,58 @@ public interface IDispatcharrClient
         int channelId,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("Channel stream reads are not implemented by this client.");
+
+    Task<IReadOnlyList<DispatcharrHiddenChannel>> ListHiddenChannelsAsync(
+        DispatcharrBackendConfig backend,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Hidden channel reads are not implemented by this client.");
+
+    Task<DispatcharrChannelDetails?> GetChannelDetailsAsync(
+        DispatcharrBackendConfig backend,
+        int channelId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel detail reads are not implemented by this client.");
+
+    Task<DispatcharrHiddenChannel> CreateHiddenChannelAsync(
+        DispatcharrBackendConfig backend,
+        DispatcharrCreateHiddenChannelRequest request,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Hidden channel creation is not implemented by this client.");
+
+    Task<bool> DeleteChannelAsync(
+        DispatcharrBackendConfig backend,
+        int channelId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel deletion is not implemented by this client.");
+
+    Task<DispatcharrCategory> CreateChannelGroupAsync(
+        DispatcharrBackendConfig backend,
+        string name,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel group creation is not implemented by this client.");
+
+    Task<IReadOnlyList<DispatcharrChannelProfile>> ListChannelProfilesAsync(
+        DispatcharrBackendConfig backend,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel profile reads are not implemented by this client.");
+
+    Task<DispatcharrChannelProfile> CreateEmptyChannelProfileAsync(
+        DispatcharrBackendConfig backend,
+        string name,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel profile creation is not implemented by this client.");
+
+    Task<bool> DeleteChannelProfileAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel profile deletion is not implemented by this client.");
+
+    Task<DispatcharrProfileMembershipUpdateResult> UpdateChannelProfileMembershipAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        IReadOnlyList<int> enableIds,
+        IReadOnlyList<int> disableIds,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Channel profile membership updates are not implemented by this client.");
 }

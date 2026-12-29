@@ -472,6 +472,172 @@ public sealed class DispatcharrClient : IDispatcharrClient
             response.StatusCode);
     }
 
+    public async Task<IReadOnlyList<DispatcharrHiddenChannel>> ListHiddenChannelsAsync(
+        DispatcharrBackendConfig backend,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+
+        var rawChannels = await ReadAllPagesAsync<RawDispatcharrHiddenChannel?>(
+            backend,
+            "api/channels/channels/?visibility_filter=hidden",
+            "ListHiddenChannels",
+            cancellationToken,
+            redactJsonError: true);
+
+        var result = new List<DispatcharrHiddenChannel>(rawChannels.Count);
+        foreach (var raw in rawChannels)
+        {
+            result.Add(MapRequiredHiddenChannel(backend, "ListHiddenChannels", raw));
+        }
+
+        return result;
+    }
+
+    public async Task<DispatcharrChannelDetails?> GetChannelDetailsAsync(
+        DispatcharrBackendConfig backend,
+        int channelId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (channelId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(channelId));
+        }
+
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Get,
+            $"api/channels/channels/{channelId.ToString(CultureInfo.InvariantCulture)}/",
+            content: null,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        await EnsureSuccessAsync(backend, "GetChannelDetails", response, cancellationToken);
+        var raw = await ReadRequiredJsonAsync<RawDispatcharrChannelDetails>(
+            backend,
+            "GetChannelDetails",
+            response,
+            cancellationToken,
+            redactJsonError: true);
+
+        return MapRequiredChannelDetails(
+            backend,
+            "GetChannelDetails",
+            raw,
+            expectedChannelId: channelId,
+            response.StatusCode);
+    }
+
+    public async Task<DispatcharrHiddenChannel> CreateHiddenChannelAsync(
+        DispatcharrBackendConfig backend,
+        DispatcharrCreateHiddenChannelRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
+
+        if (request.ChannelGroupId < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(request), "ChannelGroupId must be at least 1.");
+        }
+
+        if (request.LogoId is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(request), "LogoId must be positive when specified.");
+        }
+
+        if (request.StreamProfileId is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(request), "StreamProfileId must be positive when specified.");
+        }
+
+        if (request.StreamIds is null || request.StreamIds.Count == 0)
+        {
+            throw new ArgumentException("StreamIds must contain at least one stream id.", nameof(request));
+        }
+
+        var streams = new JsonArray();
+        for (var i = 0; i < request.StreamIds.Count; i++)
+        {
+            var streamId = request.StreamIds[i];
+            if (streamId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(request), "StreamIds must contain only positive stream ids.");
+            }
+
+            streams.Add(JsonValue.Create(streamId));
+        }
+
+        // Send explicit null channel_number (else Dispatcharr assigns one) and empty
+        // channel_profile_ids (else Dispatcharr adds the channel to every profile).
+        // Never send tvg_id or epg_data_id.
+        var payload = new JsonObject
+        {
+            ["name"] = request.Name,
+            ["logo_id"] = request.LogoId,
+            ["stream_profile_id"] = request.StreamProfileId,
+            ["channel_group_id"] = request.ChannelGroupId,
+            ["streams"] = streams,
+            ["channel_number"] = null,
+            ["hidden_from_output"] = true,
+            ["channel_profile_ids"] = new JsonArray(),
+        };
+
+        using var content = CreateJsonContent(payload);
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Post,
+            "api/channels/channels/",
+            content,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        await EnsureSuccessAsync(backend, "CreateHiddenChannel", response, cancellationToken);
+        var raw = await ReadRequiredJsonAsync<RawDispatcharrHiddenChannel>(
+            backend,
+            "CreateHiddenChannel",
+            response,
+            cancellationToken,
+            redactJsonError: true);
+
+        return MapRequiredHiddenChannel(backend, "CreateHiddenChannel", raw, response.StatusCode);
+    }
+
+    public async Task<bool> DeleteChannelAsync(
+        DispatcharrBackendConfig backend,
+        int channelId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (channelId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(channelId));
+        }
+
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Delete,
+            $"api/channels/channels/{channelId.ToString(CultureInfo.InvariantCulture)}/",
+            content: null,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        await EnsureSuccessAsync(backend, "DeleteChannel", response, cancellationToken);
+        return true;
+    }
+
     public async Task<IReadOnlyList<DispatcharrCategory>> GetCategoriesAsync(
         DispatcharrBackendConfig backend,
         CancellationToken cancellationToken = default)
@@ -483,6 +649,238 @@ public sealed class DispatcharrClient : IDispatcharrClient
             "api/channels/groups/",
             "GetCategories",
             cancellationToken);
+    }
+
+    public async Task<DispatcharrCategory> CreateChannelGroupAsync(
+        DispatcharrBackendConfig backend,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var payload = new JsonObject
+        {
+            ["name"] = name,
+        };
+
+        using var content = CreateJsonContent(payload);
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Post,
+            "api/channels/groups/",
+            content,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        await EnsureSuccessAsync(backend, "CreateChannelGroup", response, cancellationToken);
+        var created = await ReadRequiredJsonAsync<DispatcharrCategory>(
+            backend,
+            "CreateChannelGroup",
+            response,
+            cancellationToken,
+            redactJsonError: true);
+
+        if (created.Id <= 0 || string.IsNullOrWhiteSpace(created.Name))
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned an invalid channel group payload for CreateChannelGroup.",
+                response.StatusCode);
+        }
+
+        return created;
+    }
+
+    public async Task<IReadOnlyList<DispatcharrChannelProfile>> ListChannelProfilesAsync(
+        DispatcharrBackendConfig backend,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+
+        var rawProfiles = await ReadAllPagesAsync<RawDispatcharrChannelProfile?>(
+            backend,
+            "api/channels/profiles/",
+            "ListChannelProfiles",
+            cancellationToken,
+            redactJsonError: true);
+
+        var result = new List<DispatcharrChannelProfile>(rawProfiles.Count);
+        foreach (var raw in rawProfiles)
+        {
+            result.Add(MapRequiredChannelProfile(backend, "ListChannelProfiles", raw));
+        }
+
+        return result;
+    }
+
+    public async Task<DispatcharrChannelProfile> CreateEmptyChannelProfileAsync(
+        DispatcharrBackendConfig backend,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var payload = new JsonObject
+        {
+            ["name"] = name,
+            ["start_empty"] = true,
+        };
+
+        using var content = CreateJsonContent(payload);
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Post,
+            "api/channels/profiles/",
+            content,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        await EnsureSuccessAsync(backend, "CreateEmptyChannelProfile", response, cancellationToken);
+        var raw = await ReadRequiredJsonAsync<RawDispatcharrChannelProfile>(
+            backend,
+            "CreateEmptyChannelProfile",
+            response,
+            cancellationToken,
+            redactJsonError: true);
+
+        var profile = MapRequiredChannelProfile(backend, "CreateEmptyChannelProfile", raw, response.StatusCode);
+        if (profile.ChannelIds.Count > 0)
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' created channel profile {profile.Id} with {profile.ChannelIds.Count} enabled channels despite start_empty=true.",
+                response.StatusCode);
+        }
+
+        return profile;
+    }
+
+    public async Task<bool> DeleteChannelProfileAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (profileId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(profileId));
+        }
+
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Delete,
+            $"api/channels/profiles/{profileId.ToString(CultureInfo.InvariantCulture)}/",
+            content: null,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        await EnsureSuccessAsync(backend, "DeleteChannelProfile", response, cancellationToken);
+        return true;
+    }
+
+    public async Task<DispatcharrProfileMembershipUpdateResult> UpdateChannelProfileMembershipAsync(
+        DispatcharrBackendConfig backend,
+        int profileId,
+        IReadOnlyList<int> enableIds,
+        IReadOnlyList<int> disableIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        if (profileId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(profileId));
+        }
+
+        ArgumentNullException.ThrowIfNull(enableIds);
+        ArgumentNullException.ThrowIfNull(disableIds);
+
+        var enableSet = new HashSet<int>();
+        var channels = new JsonArray();
+
+        for (var i = 0; i < enableIds.Count; i++)
+        {
+            var channelId = enableIds[i];
+            if (channelId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(enableIds), "Channel ids must be positive.");
+            }
+
+            if (enableSet.Add(channelId))
+            {
+                channels.Add(new JsonObject
+                {
+                    ["channel_id"] = channelId,
+                    ["enabled"] = true,
+                });
+            }
+        }
+
+        var disableSet = new HashSet<int>();
+        for (var i = 0; i < disableIds.Count; i++)
+        {
+            var channelId = disableIds[i];
+            if (channelId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(disableIds), "Channel ids must be positive.");
+            }
+
+            if (enableSet.Contains(channelId))
+            {
+                throw new ArgumentException(
+                    $"Channel id {channelId} cannot appear in both enableIds and disableIds.",
+                    nameof(disableIds));
+            }
+
+            if (disableSet.Add(channelId))
+            {
+                channels.Add(new JsonObject
+                {
+                    ["channel_id"] = channelId,
+                    ["enabled"] = false,
+                });
+            }
+        }
+
+        if (channels.Count == 0)
+        {
+            return DispatcharrProfileMembershipUpdateResult.Success;
+        }
+
+        var payload = new JsonObject
+        {
+            ["channels"] = channels,
+        };
+
+        using var content = CreateJsonContent(payload);
+        using var response = await SendAuthenticatedAsync(
+            backend,
+            HttpMethod.Patch,
+            $"api/channels/profiles/{profileId.ToString(CultureInfo.InvariantCulture)}/channels/bulk-update/",
+            content,
+            HttpCompletionOption.ResponseContentRead,
+            cancellationToken);
+
+        if (response.IsSuccessStatusCode)
+        {
+            return DispatcharrProfileMembershipUpdateResult.Success;
+        }
+
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var invalidChannels = await TryReadInvalidChannelsAsync(response, cancellationToken);
+            if (invalidChannels is { Count: > 0 })
+            {
+                return DispatcharrProfileMembershipUpdateResult.WithInvalidChannels(invalidChannels);
+            }
+        }
+
+        await EnsureSuccessAsync(backend, "UpdateChannelProfileMembership", response, cancellationToken);
+        return DispatcharrProfileMembershipUpdateResult.Success;
     }
 
     public async Task<DispatcharrGridResult> GetGridAsync(
@@ -791,12 +1189,52 @@ public sealed class DispatcharrClient : IDispatcharrClient
         return true;
     }
 
-    public async Task<DispatcharrRecording> UpdateRecordingTimesAsync(
+    public Task<DispatcharrRecording> UpdateRecordingTimesAsync(
         DispatcharrBackendConfig backend,
         int recordingId,
         DateTimeOffset startTime,
         DateTimeOffset endTime,
+        CancellationToken cancellationToken = default) =>
+        PatchRecordingAsync(
+            backend,
+            recordingId,
+            channelId: null,
+            startTime,
+            endTime,
+            "UpdateRecordingTimes",
+            cancellationToken);
+
+    public Task<DispatcharrRecording> UpdateRecordingChannelAsync(
+        DispatcharrBackendConfig backend,
+        int recordingId,
+        int channelId,
+        DateTimeOffset startTime,
+        DateTimeOffset endTime,
         CancellationToken cancellationToken = default)
+    {
+        if (channelId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(channelId));
+        }
+
+        return PatchRecordingAsync(
+            backend,
+            recordingId,
+            channelId,
+            startTime,
+            endTime,
+            "UpdateRecordingChannel",
+            cancellationToken);
+    }
+
+    private async Task<DispatcharrRecording> PatchRecordingAsync(
+        DispatcharrBackendConfig backend,
+        int recordingId,
+        int? channelId,
+        DateTimeOffset startTime,
+        DateTimeOffset endTime,
+        string operation,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(backend);
         if (recordingId <= 0)
@@ -816,6 +1254,10 @@ public sealed class DispatcharrClient : IDispatcharrClient
             ["start_time"] = startTime.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
             ["end_time"] = endTime.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
         };
+        if (channelId.HasValue)
+        {
+            payload["channel"] = channelId.Value;
+        }
 
         using var content = CreateJsonContent(payload);
         using var response = await SendAuthenticatedAsync(
@@ -826,17 +1268,17 @@ public sealed class DispatcharrClient : IDispatcharrClient
             HttpCompletionOption.ResponseContentRead,
             cancellationToken);
 
-        await EnsureSuccessAsync(backend, "UpdateRecordingTimes", response, cancellationToken);
+        await EnsureSuccessAsync(backend, operation, response, cancellationToken);
         var raw = await ReadRequiredJsonAsync<RawDispatcharrRecording>(
             backend,
-            "UpdateRecordingTimes",
+            operation,
             response,
             cancellationToken);
 
         if (!TryMapRecording(raw, out var mapped))
         {
             throw new DispatcharrClientException(
-                $"Dispatcharr backend '{backend.Id}' returned an invalid recording payload for UpdateRecordingTimes.",
+                $"Dispatcharr backend '{backend.Id}' returned an invalid recording payload for {operation}.",
                 response.StatusCode);
         }
 
@@ -1012,11 +1454,22 @@ public sealed class DispatcharrClient : IDispatcharrClient
         DispatcharrBackendConfig backend,
         string operation,
         HttpResponseMessage response,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool redactJsonError = false)
     {
         try
         {
-            var value = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken);
+            T? value;
+            if (redactJsonError)
+            {
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                value = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, cancellationToken);
+            }
+            else
+            {
+                value = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken);
+            }
+
             if (value is null)
             {
                 throw new DispatcharrClientException(
@@ -1028,10 +1481,14 @@ public sealed class DispatcharrClient : IDispatcharrClient
         }
         catch (JsonException ex)
         {
-            throw new DispatcharrClientException(
-                $"Dispatcharr backend '{backend.Id}' returned malformed JSON for {operation}.",
-                response.StatusCode,
-                ex);
+            throw redactJsonError
+                ? new DispatcharrClientException(
+                    $"Dispatcharr backend '{backend.Id}' returned malformed JSON for {operation}.",
+                    response.StatusCode)
+                : new DispatcharrClientException(
+                    $"Dispatcharr backend '{backend.Id}' returned malformed JSON for {operation}.",
+                    response.StatusCode,
+                    ex);
         }
     }
 
@@ -1870,6 +2327,224 @@ public sealed class DispatcharrClient : IDispatcharrClient
         }
 
         return new DispatcharrChannelStreams(channelId, effectiveNumber, streams);
+    }
+
+    private static DispatcharrHiddenChannel MapRequiredHiddenChannel(
+        DispatcharrBackendConfig backend,
+        string operation,
+        RawDispatcharrHiddenChannel? raw,
+        HttpStatusCode? statusCode = null)
+    {
+        if (raw is null
+            || raw.Id is not > 0
+            || string.IsNullOrWhiteSpace(raw.Name)
+            || raw.ChannelGroupId is <= 0
+            || !raw.HiddenFromOutput.HasValue
+            || raw.Streams is null)
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned unreadable hidden channel data for {operation}.",
+                statusCode);
+        }
+
+        var streamIds = MapRequiredPositiveIds(backend, operation, raw.Streams, "channel stream", statusCode);
+        return new DispatcharrHiddenChannel(
+            raw.Id.Value,
+            raw.Name,
+            raw.ChannelGroupId,
+            raw.HiddenFromOutput.Value,
+            streamIds);
+    }
+
+    private static DispatcharrChannelDetails MapRequiredChannelDetails(
+        DispatcharrBackendConfig backend,
+        string operation,
+        RawDispatcharrChannelDetails? raw,
+        int expectedChannelId,
+        HttpStatusCode? statusCode = null)
+    {
+        if (raw is null || raw.Id is not > 0 || raw.Streams is null)
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned unreadable channel details for {operation}.",
+                statusCode);
+        }
+
+        if (raw.Id.Value != expectedChannelId)
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned mismatched channel id for {operation}.",
+                statusCode);
+        }
+
+        var effectiveName = !string.IsNullOrWhiteSpace(raw.EffectiveName) ? raw.EffectiveName : raw.Name;
+        if (string.IsNullOrWhiteSpace(effectiveName))
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned unreadable channel details for {operation}.",
+                statusCode);
+        }
+
+        var streamIds = MapRequiredPositiveIds(backend, operation, raw.Streams, "channel stream", statusCode);
+        var effectiveLogoId = raw.EffectiveLogoId ?? raw.LogoId;
+        var effectiveStreamProfileId = raw.EffectiveStreamProfileId ?? raw.StreamProfileId;
+
+        return new DispatcharrChannelDetails(
+            raw.Id.Value,
+            effectiveName,
+            effectiveLogoId,
+            effectiveStreamProfileId,
+            streamIds);
+    }
+
+    private static DispatcharrChannelProfile MapRequiredChannelProfile(
+        DispatcharrBackendConfig backend,
+        string operation,
+        RawDispatcharrChannelProfile? raw,
+        HttpStatusCode? statusCode = null)
+    {
+        if (raw is null
+            || raw.Id is not > 0
+            || string.IsNullOrWhiteSpace(raw.Name)
+            || raw.Channels is null)
+        {
+            throw new DispatcharrClientException(
+                $"Dispatcharr backend '{backend.Id}' returned unreadable channel profile data for {operation}.",
+                statusCode);
+        }
+
+        var channelIds = MapRequiredPositiveIds(backend, operation, raw.Channels, "channel profile", statusCode);
+        return new DispatcharrChannelProfile(raw.Id.Value, raw.Name, channelIds);
+    }
+
+    private static List<int> MapRequiredPositiveIds(
+        DispatcharrBackendConfig backend,
+        string operation,
+        List<int?> rawIds,
+        string kind,
+        HttpStatusCode? statusCode)
+    {
+        var ids = new List<int>(rawIds.Count);
+        for (var i = 0; i < rawIds.Count; i++)
+        {
+            var id = rawIds[i];
+            if (id is not > 0)
+            {
+                throw new DispatcharrClientException(
+                    $"Dispatcharr backend '{backend.Id}' returned unreadable {kind} data for {operation}.",
+                    statusCode);
+            }
+
+            ids.Add(id.Value);
+        }
+
+        return ids;
+    }
+
+    private static async Task<IReadOnlyList<int>?> TryReadInvalidChannelsAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("invalid_channels", out var invalidProp)
+                || invalidProp.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            var invalidIds = new List<int>(invalidProp.GetArrayLength());
+            foreach (var element in invalidProp.EnumerateArray())
+            {
+                int id;
+                if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out id))
+                {
+                    // Parsed integer id.
+                }
+                else if (element.ValueKind == JsonValueKind.String
+                         && int.TryParse(element.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
+                {
+                    // Parsed numeric string id.
+                }
+                else
+                {
+                    return null;
+                }
+
+                if (id <= 0)
+                {
+                    return null;
+                }
+
+                invalidIds.Add(id);
+            }
+
+            return invalidIds.Count > 0 ? invalidIds : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private sealed class RawDispatcharrHiddenChannel
+    {
+        [JsonPropertyName("id")]
+        public int? Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("channel_group_id")]
+        public int? ChannelGroupId { get; set; }
+
+        [JsonPropertyName("hidden_from_output")]
+        public bool? HiddenFromOutput { get; set; }
+
+        [JsonPropertyName("streams")]
+        public List<int?>? Streams { get; set; }
+    }
+
+    private sealed class RawDispatcharrChannelDetails
+    {
+        [JsonPropertyName("id")]
+        public int? Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("effective_name")]
+        public string? EffectiveName { get; set; }
+
+        [JsonPropertyName("logo_id")]
+        public int? LogoId { get; set; }
+
+        [JsonPropertyName("effective_logo_id")]
+        public int? EffectiveLogoId { get; set; }
+
+        [JsonPropertyName("stream_profile_id")]
+        public int? StreamProfileId { get; set; }
+
+        [JsonPropertyName("effective_stream_profile_id")]
+        public int? EffectiveStreamProfileId { get; set; }
+
+        [JsonPropertyName("streams")]
+        public List<int?>? Streams { get; set; }
+    }
+
+    private sealed class RawDispatcharrChannelProfile
+    {
+        [JsonPropertyName("id")]
+        public int? Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("channels")]
+        public List<int?>? Channels { get; set; }
     }
 
     private sealed class RawDispatcharrChannelStreams

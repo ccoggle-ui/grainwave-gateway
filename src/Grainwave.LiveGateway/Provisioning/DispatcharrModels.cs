@@ -64,6 +64,43 @@ public sealed record DispatcharrChannelStreams(
     double? EffectiveChannelNumber,
     IReadOnlyList<DispatcharrChannelStream> Streams);
 
+public sealed record DispatcharrHiddenChannel(
+    int Id,
+    string Name,
+    int? ChannelGroupId,
+    bool HiddenFromOutput,
+    IReadOnlyList<int> StreamIds);
+
+public sealed record DispatcharrChannelDetails(
+    int Id,
+    string EffectiveName,
+    int? EffectiveLogoId,
+    int? EffectiveStreamProfileId,
+    IReadOnlyList<int> StreamIds);
+
+public sealed record DispatcharrCreateHiddenChannelRequest(
+    string Name,
+    int? LogoId,
+    int? StreamProfileId,
+    int ChannelGroupId,
+    IReadOnlyList<int> StreamIds);
+
+public sealed record DispatcharrChannelProfile(
+    int Id,
+    string Name,
+    IReadOnlyList<int> ChannelIds);
+
+public sealed record DispatcharrProfileMembershipUpdateResult(
+    bool Applied,
+    IReadOnlyList<int> InvalidChannels)
+{
+    public static DispatcharrProfileMembershipUpdateResult Success { get; } =
+        new(Applied: true, InvalidChannels: []);
+
+    public static DispatcharrProfileMembershipUpdateResult WithInvalidChannels(IReadOnlyList<int> invalidChannels) =>
+        new(Applied: false, InvalidChannels: invalidChannels);
+}
+
 public sealed record DispatcharrCategory(
     [property: JsonPropertyName("id")] int Id,
     [property: JsonPropertyName("name")] string Name,

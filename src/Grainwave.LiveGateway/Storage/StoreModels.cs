@@ -642,9 +642,17 @@ public sealed record ProviderCopyRecord(
     string State,
     string UpdatedAt);
 
+public enum InsertRetiredProviderCopyResult
+{
+    Inserted,
+    KeyAlreadyRecorded,
+    CopyIdAlreadyRecorded,
+    KeyAndCopyIdAlreadyRecorded,
+}
+
 /// <summary>
-/// Reads active <c>provider_copies</c> rows and checks whether any enabled user on a backend
-/// has an effective provider list. Write operations are added in step 6.
+/// Reads and updates <c>provider_copies</c> rows and queries enabled users' effective
+/// provider lists per backend.
 /// </summary>
 public interface IProviderCopyStore
 {
@@ -655,4 +663,42 @@ public interface IProviderCopyStore
     Task<bool> HasEnabledUserWithProviderListAsync(
         string backendId,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ProviderCopyRecord>> ListProviderCopiesAsync(
+        string backendId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Provider copy listing is not implemented by this store.");
+
+    Task<ProviderCopyRecord> UpsertActiveProviderCopyAsync(
+        string backendId,
+        int sourceChannelId,
+        string streamKey,
+        int copyChannelId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Provider copy writes are not implemented by this store.");
+
+    Task<InsertRetiredProviderCopyResult> InsertRetiredProviderCopyAsync(
+        string backendId,
+        int sourceChannelId,
+        string streamKey,
+        int copyChannelId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Provider copy writes are not implemented by this store.");
+
+    Task<bool> RetireProviderCopyAsync(
+        string backendId,
+        int copyChannelId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Provider copy writes are not implemented by this store.");
+
+    Task<bool> DeleteProviderCopyAsync(
+        string backendId,
+        int copyChannelId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Provider copy writes are not implemented by this store.");
+
+    Task<IReadOnlyList<ProviderList>> ListEffectiveProviderListsAsync(
+        string backendId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Effective provider list queries are not implemented by this store.");
 }
