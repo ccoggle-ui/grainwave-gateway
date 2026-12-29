@@ -1678,7 +1678,7 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
     }
 
     [Fact]
-    public async Task RealLoopback_ClientAbortAfterCreateUserWhileGenerateKeyPending_TracksIntentAcrossRestartAndRevokesOnDisable()
+    public async Task RealLoopback_TimeoutAfterCreateUserWhileGenerateKeyPending_TracksIntentAcrossRestartAndRevokesOnDisable()
     {
         var generateStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseGenerate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1695,7 +1695,7 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
                 }
                 catch (OperationCanceledException)
                 {
-                    // Expected when the gateway cancels the outbound call on client abort.
+                    // Expected when the gateway cancels the outbound call at the provisioning time limit.
                 }
             },
         };
@@ -1710,7 +1710,8 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         int mainUserId;
         int secondaryUserId;
 
-        await using (var gateway1 = await StartLoopbackGatewayAsync(backendsFile, "abort-create.key", dataDir))
+        var clock = new ProvisioningClock();
+        await using (var gateway1 = await StartLoopbackGatewayAsync(backendsFile, "abort-create.key", dataDir, clock: clock))
         {
             using var http = new HttpClient();
             var store1 = gateway1.App.Services.GetRequiredService<IGatewayStore>();
@@ -1722,17 +1723,19 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
 
             mainUserId = mockA.GetUserIdByUsername("grainwave_42")!.Value;
 
-            using var abortCts = new CancellationTokenSource();
             var switchTask = SendAdminPutAsync(
                 http,
                 gateway1.AdminPort,
                 "42",
-                new { username = "alice", enabled = true, backendId = "secondary", streamLimit = 3 },
-                abortCts.Token);
+                new { username = "alice", enabled = true, backendId = "secondary", streamLimit = 3 });
 
             await generateStarted.Task;
-            abortCts.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => switchTask);
+            clock.ExpireProvisioning();
+            using (var timedOut = await switchTask.WaitAsync(TimeSpan.FromSeconds(10)))
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, timedOut.StatusCode);
+            }
+
             releaseGenerate.TrySetResult();
 
             secondaryUserId = mockB.GetUserIdByUsername("grainwave_42")!.Value;
@@ -1781,7 +1784,7 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
     }
 
     [Fact]
-    public async Task RealLoopback_InitialEnableCrashOrAbortAfterCreateUser_RecoversAcrossRestartAndRevokesOnDisable()
+    public async Task RealLoopback_InitialEnableCrashOrTimeoutAfterCreateUser_RecoversAcrossRestartAndRevokesOnDisable()
     {
         var generateStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseGenerate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1806,18 +1809,17 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         var dataDir = Path.Combine(_tempDir, $"data-initial-crash-{Guid.NewGuid():N}");
 
         int mainUserId;
-        await using (var gateway1 = await StartLoopbackGatewayAsync(backendsFile, "initial-crash.key", dataDir))
+        var clock = new ProvisioningClock();
+        await using (var gateway1 = await StartLoopbackGatewayAsync(backendsFile, "initial-crash.key", dataDir, clock: clock))
         {
             using var http = new HttpClient();
             var store1 = gateway1.App.Services.GetRequiredService<IGatewayStore>();
 
-            using var abortCts = new CancellationTokenSource();
             var enableTask = SendAdminPutAsync(
                 http,
                 gateway1.AdminPort,
                 "42",
-                new { username = "alice", enabled = true, backendId = "main", streamLimit = 2 },
-                abortCts.Token);
+                new { username = "alice", enabled = true, backendId = "main", streamLimit = 2 });
 
             await generateStarted.Task;
             mainUserId = mockA.GetUserIdByUsername("grainwave_42")!.Value;
@@ -1830,8 +1832,12 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
             Assert.Null(row.DispatcharrUserId);
             Assert.Equal("grainwave_42", row.DispatcharrUsername);
 
-            abortCts.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => enableTask);
+            clock.ExpireProvisioning();
+            using (var timedOut = await enableTask.WaitAsync(TimeSpan.FromSeconds(10)))
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, timedOut.StatusCode);
+            }
+
             releaseGenerate.TrySetResult();
         }
 
@@ -1887,7 +1893,8 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         var dataDir = Path.Combine(_tempDir, $"data-reenable-abort-{Guid.NewGuid():N}");
 
         int mainUserId;
-        await using (var gateway1 = await StartLoopbackGatewayAsync(backendsFile, "reenable-abort.key", dataDir))
+        var clock = new ProvisioningClock();
+        await using (var gateway1 = await StartLoopbackGatewayAsync(backendsFile, "reenable-abort.key", dataDir, clock: clock))
         {
             using var http = new HttpClient();
             var store1 = gateway1.App.Services.GetRequiredService<IGatewayStore>();
@@ -1907,21 +1914,23 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
             Assert.False(mockA.HasActiveXcPassword(mainUserId));
             Assert.Empty(await store1.ListPendingBackendRevocationsAsync("42"));
 
-            // Arm gate for re-enable: PATCH sets a new xc_password, then GenerateApiKey is aborted.
+            // Arm gate for re-enable: PATCH sets a new xc_password, then GenerateApiKey times out.
             gateReenableGenerate = true;
-            using var abortCts = new CancellationTokenSource();
             var reenableTask = SendAdminPutAsync(
                 http,
                 gateway1.AdminPort,
                 "42",
-                new { username = "alice", enabled = true, backendId = "main", streamLimit = 4 },
-                abortCts.Token);
+                new { username = "alice", enabled = true, backendId = "main", streamLimit = 4 });
 
             await generateStarted.Task;
             Assert.True(mockA.HasActiveXcPassword(mainUserId));
 
-            abortCts.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reenableTask);
+            clock.ExpireProvisioning();
+            using (var timedOut = await reenableTask.WaitAsync(TimeSpan.FromSeconds(10)))
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, timedOut.StatusCode);
+            }
+
             releaseGenerate.TrySetResult();
 
             Assert.True(mockA.HasActiveXcPassword(mainUserId));
@@ -2213,7 +2222,7 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
     }
 
     [Fact]
-    public async Task RealLoopback_SwitchCommitCancelledAfterOldRevoked_FailsClosedLocallyTracksTargetAndRecoversAcrossRestart()
+    public async Task RealLoopback_TimeLimitReachedAtSwitchCommit_StillCompletesSwitch()
     {
         await using var mockA = new LoopbackMockDispatcharrServer(SyntheticAdminApiKey);
         await using var mockB = new LoopbackMockDispatcharrServer(SyntheticAdminApiKey);
@@ -2225,10 +2234,9 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
             ("secondary", "Backend B", mockB.BaseUrl, 2));
         var dataDir = Path.Combine(_tempDir, $"data-cancel-commit-{Guid.NewGuid():N}");
 
-        using var abortCts = new CancellationTokenSource();
+        var clock = new ProvisioningClock();
         var cancelNextUpsert = false;
         int mainUserId;
-        int secondaryUserId;
 
         await using (var gateway1 = await StartLoopbackGatewayAsync(
                          backendsFile,
@@ -2244,9 +2252,10 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
                                  }
 
                                  cancelNextUpsert = false;
-                                 abortCts.Cancel();
+                                 clock.ExpireProvisioning();
                                  return true;
-                             })))
+                             }),
+                         clock: clock))
         {
             using var http = new HttpClient();
             var store1 = gateway1.App.Services.GetRequiredService<IGatewayStore>();
@@ -2258,73 +2267,31 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
 
             mainUserId = mockA.GetUserIdByUsername("grainwave_42")!.Value;
 
-            // Cancel the HTTP request right when UpsertEnabledUserAsync is called after main is revoked,
-            // and fail secondary rollback so secondary stays live and must remain durably tracked.
+            // The old backend is already revoked here, so the commit must not be given up.
             cancelNextUpsert = true;
-            mockB.FailNextRevokeCalls = 1;
-            mockB.FailNextPatchCalls = 1;
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                SendAdminPutAsync(
-                    http,
-                    gateway1.AdminPort,
-                    "42",
-                    new { username = "alice", enabled = true, backendId = "secondary", streamLimit = 3 },
-                    abortCts.Token));
-
-            // Client-side HttpClient cancellation returns before Kestrel finishes propagating RequestAborted
-            // and persisting the fail-closed rollback state.
-            var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
-            while (DateTimeOffset.UtcNow < deadline)
+            using (var switched = await SendAdminPutAsync(
+                       http,
+                       gateway1.AdminPort,
+                       "42",
+                       new { username = "alice", enabled = true, backendId = "secondary", streamLimit = 3 }))
             {
-                var current = await store1.FindUserAsync("42");
-                if (current is { Enabled: false })
-                {
-                    break;
-                }
-
-                await Task.Delay(20);
+                Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
             }
 
-            secondaryUserId = mockB.GetUserIdByUsername("grainwave_42")!.Value;
+            Assert.False(cancelNextUpsert);
+            var secondaryUserId = mockB.GetUserIdByUsername("grainwave_42")!.Value;
             Assert.Null(mockA.GetApiKey(mainUserId));
             Assert.False(mockA.HasActiveXcPassword(mainUserId));
             Assert.NotNull(mockB.GetApiKey(secondaryUserId));
             Assert.True(mockB.HasActiveXcPassword(secondaryUserId));
 
-            using (var meAfterCancel = await SendPublicMeAsync(http, gateway1.PublicPort, AliceToken))
+            using (var me = await SendPublicMeAsync(http, gateway1.PublicPort, AliceToken))
             {
-                Assert.Equal(HttpStatusCode.Forbidden, meAfterCancel.StatusCode);
+                Assert.Equal(HttpStatusCode.OK, me.StatusCode);
             }
 
-            var persisted1 = await store1.FindUserAsync("42");
-            Assert.NotNull(persisted1);
-            Assert.False(persisted1.Enabled);
-            Assert.False(persisted1.HasCredentials);
-            Assert.Equal(1, persisted1.RevocationEpoch);
-
-            var pending1 = await store1.ListPendingBackendRevocationsAsync("42");
-            var tracked = Assert.Single(pending1);
-            Assert.Equal("secondary", tracked.BackendId);
-            Assert.Equal(secondaryUserId, tracked.DispatcharrUserId);
-        }
-
-        // Restart gateway and disable user -> revokes secondary cleanly without orphaning either backend.
-        await using (var gateway2 = await StartLoopbackGatewayAsync(backendsFile, "cancel-commit.key", dataDir))
-        {
-            using var http = new HttpClient();
-            var store2 = gateway2.App.Services.GetRequiredService<IGatewayStore>();
-
-            using (var disable = await SendAdminPutAsync(http, gateway2.AdminPort, "42", new { username = "alice", enabled = false }))
-            {
-                Assert.Equal(HttpStatusCode.OK, disable.StatusCode);
-            }
-
-            Assert.Null(mockA.GetApiKey(mainUserId));
-            Assert.False(mockA.HasActiveXcPassword(mainUserId));
-            Assert.Null(mockB.GetApiKey(secondaryUserId));
-            Assert.False(mockB.HasActiveXcPassword(secondaryUserId));
-            Assert.Empty(await store2.ListPendingBackendRevocationsAsync("42"));
+            Assert.Empty(await store1.ListPendingBackendRevocationsAsync("42"));
+            Assert.False(await store1.HasPendingAuthRevocationAsync("42"));
         }
     }
 
@@ -2449,7 +2416,8 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         int mainUserId;
         int secondaryUserId;
 
-        await using (var gateway1 = await StartLoopbackGatewayAsync(backendsFile, "cancel-revoke.key", dataDir))
+        var clock = new ProvisioningClock();
+        await using (var gateway1 = await StartLoopbackGatewayAsync(backendsFile, "cancel-revoke.key", dataDir, clock: clock))
         {
             using var http = new HttpClient();
             var store1 = gateway1.App.Services.GetRequiredService<IGatewayStore>();
@@ -2461,23 +2429,25 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
 
             mainUserId = mockA.GetUserIdByUsername("grainwave_42")!.Value;
 
-            // Abort during old-backend PATCH (after old API key was revoked and secondary was provisioned),
+            // Time out during old-backend PATCH (after old API key was revoked and secondary was provisioned),
             // and fail secondary rollback so both remain durably tracked.
             gatePatch = true;
             mockB.FailNextRevokeCalls = 1;
             mockB.FailNextPatchCalls = 1;
-            using var abortCts = new CancellationTokenSource();
 
             var switchTask = SendAdminPutAsync(
                 http,
                 gateway1.AdminPort,
                 "42",
-                new { username = "alice", enabled = true, backendId = "secondary", streamLimit = 3 },
-                abortCts.Token);
+                new { username = "alice", enabled = true, backendId = "secondary", streamLimit = 3 });
 
             await patchStarted.Task;
-            abortCts.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => switchTask);
+            clock.ExpireProvisioning();
+            using (var timedOut = await switchTask.WaitAsync(TimeSpan.FromSeconds(10)))
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, timedOut.StatusCode);
+            }
+
             releasePatch.TrySetResult();
 
             secondaryUserId = mockB.GetUserIdByUsername("grainwave_42")!.Value;
@@ -2491,8 +2461,7 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
 
             var persisted1 = await store1.FindUserAsync("42");
             Assert.NotNull(persisted1);
-            Assert.False(persisted1.Enabled);
-            Assert.Equal(1, persisted1.RevocationEpoch);
+            Assert.True(await store1.HasPendingAuthRevocationAsync("42"));
 
             var pending1 = await store1.ListPendingBackendRevocationsAsync("42");
             Assert.Equal(["main", "secondary"], pending1.Select(p => p.BackendId).OrderBy(x => x).ToArray());
@@ -2513,6 +2482,16 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
             Assert.Null(mockB.GetApiKey(secondaryUserId));
             Assert.False(mockB.HasActiveXcPassword(secondaryUserId));
             Assert.Empty(await store2.ListPendingBackendRevocationsAsync("42"));
+
+            using (var enable = await SendAdminPutAsync(http, gateway2.AdminPort, "42", new { username = "alice", enabled = true, backendId = "secondary", streamLimit = 3 }))
+            {
+                Assert.Equal(HttpStatusCode.OK, enable.StatusCode);
+            }
+
+            using (var me = await SendPublicMeAsync(http, gateway2.PublicPort, AliceToken))
+            {
+                Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+            }
         }
     }
 
@@ -3056,7 +3035,8 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         string keyFileName,
         string? dataDir = null,
         Action<HttpContext>? onAdminPutEntered = null,
-        Func<IGatewayStore, IGatewayStore>? wrapStore = null)
+        Func<IGatewayStore, IGatewayStore>? wrapStore = null,
+        TimeProvider? clock = null)
     {
         var publicPort = AllocateFreeLoopbackPort();
         var adminPort = AllocateFreeLoopbackPort();
@@ -3098,6 +3078,11 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
             builder.Services.AddSingleton<IUserStore>(sp => sp.GetRequiredService<IGatewayStore>());
         }
         builder.Services.AddDispatcharrProvisioning();
+        if (clock is not null)
+        {
+            builder.Services.Replace(ServiceDescriptor.Singleton(clock));
+        }
+
         builder.Services.RemoveAll<ISiloAccountApi>();
         builder.Services.AddSingleton<ISiloAccountApi>(new SyntheticSiloAccountApi());
 
@@ -3759,6 +3744,25 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         }
     }
 
+    // Real time, except that a test can expire the running provisioning time limit at once.
+    private sealed class ProvisioningClock : TimeProvider
+    {
+        private CancellationTokenSource? _provisioning;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (dueTime == AdminEndpoints.ProvisioningTimeout && state is CancellationTokenSource source)
+            {
+                _provisioning = source;
+            }
+
+            return base.CreateTimer(callback, state, dueTime, period);
+        }
+
+        public void ExpireProvisioning() =>
+            (_provisioning ?? throw new InvalidOperationException("No provisioning is running.")).Cancel();
+    }
+
     private sealed class CancelOnUpsertStoreDecorator(
         IGatewayStore inner,
         Func<bool> onBeforeUpsert) : IGatewayStore
@@ -3771,11 +3775,7 @@ public sealed partial class DispatcharrProvisionerTests : IDisposable
         public Task<StoredUserSecrets?> GetUserSecretsAsync(string siloUserId, CancellationToken cancellationToken = default) => inner.GetUserSecretsAsync(siloUserId, cancellationToken);
         public async Task<StoredUserSummary> UpsertEnabledUserAsync(UpsertEnabledUserCommand command, CancellationToken cancellationToken = default)
         {
-            if (onBeforeUpsert())
-            {
-                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
-            }
-
+            onBeforeUpsert();
             cancellationToken.ThrowIfCancellationRequested();
             return await inner.UpsertEnabledUserAsync(command, cancellationToken);
         }

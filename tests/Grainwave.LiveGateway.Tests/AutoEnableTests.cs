@@ -1513,6 +1513,8 @@ public sealed class AutoEnableTests : IDisposable
     {
         public event EventHandler<ProviderListProfileChangedEventArgs>? ListProfileChanged { add { } remove { } }
 
+        public event EventHandler<ProviderCopiesChangedEventArgs>? CopiesChanged { add { } remove { } }
+
         public ConcurrentQueue<string> RequestedBackends { get; } = new();
 
         public void RequestSync(string backendId) => RequestedBackends.Enqueue(backendId);

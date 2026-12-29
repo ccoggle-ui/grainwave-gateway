@@ -9,6 +9,7 @@ using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Provisioning;
 using Grainwave.LiveGateway.Storage;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -466,6 +467,7 @@ public sealed class ChannelStreamIndexAndClientTests : IDisposable
 
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         services.Configure<GatewayOptions>(opts =>
         {
             opts.DataDir = Path.Combine(_tempDir, "di-data");
