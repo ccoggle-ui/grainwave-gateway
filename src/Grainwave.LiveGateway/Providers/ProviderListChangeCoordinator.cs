@@ -67,7 +67,8 @@ public sealed class ProviderListChangeCoordinator(
     ActiveStreamRegistry activeStreams,
     IServiceProvider services)
 {
-    private static readonly TimeSpan SyncTimeout = TimeSpan.FromSeconds(10);
+    // Silo gives a plugin page 10 seconds for the whole request, recording check included.
+    private static readonly TimeSpan SyncTimeout = TimeSpan.FromSeconds(4);
 
     public async Task<ProviderListChangeResult<StoredUserSummary>> SetUserListAsync(
         SetUserProviderListCommand command,

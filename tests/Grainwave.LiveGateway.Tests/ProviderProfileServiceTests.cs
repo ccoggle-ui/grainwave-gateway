@@ -8,12 +8,15 @@ using System.Text;
 using System.Text.Json;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
+using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Configuration;
+using Grainwave.LiveGateway.Dvr;
 using Grainwave.LiveGateway.Endpoints;
 using Grainwave.LiveGateway.Hosting;
 using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Provisioning;
 using Grainwave.LiveGateway.Storage;
+using Grainwave.LiveGateway.Streams;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -650,7 +653,11 @@ public sealed class ProviderProfileServiceTests : IDisposable
         builder.Services.AddGatewayAuthentication();
         builder.Services.AddGatewayStorage();
         builder.Services.AddDispatcharrProvisioning();
+        builder.Services.AddGatewayCatalog();
         builder.Services.AddGatewayProviders();
+        builder.Services.AddGatewayStreams();
+        builder.Services.AddSingleton<IProviderListRecordingCheck>(new ProviderListHarness.FakeRecordingCheck());
+        builder.Services.AddGatewayDvr();
         builder.Services.RemoveAll<ISiloAccountApi>();
         builder.Services.AddSingleton<ISiloAccountApi>(new SyntheticSiloAccountApi());
 
