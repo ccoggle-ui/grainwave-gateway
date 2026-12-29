@@ -15,6 +15,7 @@ using Grainwave.LiveGateway.Provisioning;
 using Grainwave.LiveGateway.Storage;
 using Grainwave.LiveGateway.Streams;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Net.Http.Headers;
@@ -36,6 +37,8 @@ public static class AdminEndpoints
     private const int MaxGroupIdLength = 128;
     private const int MaxGroupNameLength = 100;
     private const int MaxActorHeaderLength = 128;
+
+    internal static readonly TimeSpan ProvisioningTimeout = AutoEnableService.ProvisioningTimeout;
 
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -476,6 +479,7 @@ public static class AdminEndpoints
                         StoredUserSummary metadataUpdated;
                         try
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
                             metadataUpdated = await store.UpsertEnabledUserAsync(
                                 new UpsertEnabledUserCommand(
                                     normalizedId,
@@ -492,7 +496,7 @@ public static class AdminEndpoints
                                     UpdateGroupId: request.HasGroupId,
                                     GroupId: normalizedGroupId,
                                     ReportedActor: reportedActor),
-                                cancellationToken);
+                                providerListChanged ? CancellationToken.None : cancellationToken);
                         }
                         catch (StorePreconditionFailedException)
                         {
@@ -501,30 +505,38 @@ public static class AdminEndpoints
                                 GatewayProblemCodes.PreconditionFailed);
                         }
 
+                        var streamLimitChanged = effectiveStreamLimit != existing.StreamLimit;
+                        var usernameChanged = !string.IsNullOrWhiteSpace(request.Username)
+                            && !string.Equals(request.Username.Trim(), existing.Username, StringComparison.Ordinal);
+
                         if (providerListChanged)
                         {
                             if (coordinator is not null)
                             {
+                                if (!metadataUpdated.SyncPending && (streamLimitChanged || usernameChanged))
+                                {
+                                    await syncStore.MarkUserProviderSyncUnknownAsync(normalizedId, CancellationToken.None);
+                                    metadataUpdated = metadataUpdated with { SyncedProviderList = ProviderList.DenyAll };
+                                }
+
                                 coordinator.ApplyUserUpdate(metadataUpdated, cancelStreams: true, listInvolved: true);
+                                if (metadataUpdated.SyncPending)
+                                {
+                                    pendingSync.User = metadataUpdated;
+                                    return null;
+                                }
                             }
                             else
                             {
                                 activeStreams?.CancelUser(normalizedId);
                             }
-                        }
 
-                        var streamLimitChanged = effectiveStreamLimit != existing.StreamLimit;
-                        var usernameChanged = !string.IsNullOrWhiteSpace(request.Username)
-                            && !string.Equals(request.Username.Trim(), existing.Username, StringComparison.Ordinal);
+                            httpContext.Response.Headers.ETag = FormatETag(metadataUpdated.UpdatedAt);
+                            return Results.Ok(ToResponse(metadataUpdated));
+                        }
 
                         if (!streamLimitChanged && !usernameChanged)
                         {
-                            if (providerListChanged && coordinator is not null && metadataUpdated.SyncPending)
-                            {
-                                pendingSync.User = metadataUpdated;
-                                return null;
-                            }
-
                             httpContext.Response.Headers.ETag = FormatETag(metadataUpdated.UpdatedAt);
                             return Results.Ok(ToResponse(metadataUpdated));
                         }
@@ -629,7 +641,24 @@ public static class AdminEndpoints
                         return Results.Ok(ToResponse(metadataUpdated, syncPending));
                     }
                 }
+            }
 
+            // Once committed to remote provisioning, decouple from RequestAborted with a
+            // bounded timeout linked only to host shutdown so client aborts cannot leave
+            // orphaned pending revocations or a half-applied update.
+            cancellationToken.ThrowIfCancellationRequested();
+            var applicationStopping = httpContext.RequestServices
+                .GetService<IHostApplicationLifetime>()?.ApplicationStopping
+                ?? CancellationToken.None;
+            var clock = httpContext.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System;
+            using var timeoutCts = new CancellationTokenSource(ProvisioningTimeout, clock);
+            using var provisioningCts = CancellationTokenSource.CreateLinkedTokenSource(
+                applicationStopping,
+                timeoutCts.Token);
+            var provisioningToken = provisioningCts.Token;
+
+            if (!isBackendSwitch)
+            {
                 // Drain any pending revocations left on other backends before touching the current backend.
                 var preRevokeFailure = await RevokePendingBackendsAsync(
                     normalizedId,
@@ -638,7 +667,8 @@ public static class AdminEndpoints
                     backendRegistry,
                     provisioner,
                     logger,
-                    cancellationToken);
+                    provisioningToken,
+                    treatCancellationAsUnavailable: true);
                 if (preRevokeFailure is not null)
                 {
                     return preRevokeFailure;
@@ -648,7 +678,7 @@ public static class AdminEndpoints
             var hadPriorPendingForTarget = false;
             if (canRecordPreCallIntent)
             {
-                var priorPending = await store.ListPendingBackendRevocationsAsync(normalizedId, cancellationToken);
+                var priorPending = await store.ListPendingBackendRevocationsAsync(normalizedId, CancellationToken.None);
                 hadPriorPendingForTarget = priorPending.Any(p => string.Equals(p.BackendId, backend.Id, StringComparison.Ordinal));
 
                 // Persist durable pre-call intent before any remote provisioning side effect
@@ -658,21 +688,21 @@ public static class AdminEndpoints
                     backend.Id,
                     existingDispatcharrUserId,
                     deterministicUsername,
-                    cancellationToken);
+                    CancellationToken.None);
             }
 
             var shouldRecordPendingAuth = existing is not null && (existing.Enabled || existing.HasCredentials);
             var hadPriorPendingAuth = false;
             if (shouldRecordPendingAuth)
             {
-                hadPriorPendingAuth = await store.HasPendingAuthRevocationAsync(normalizedId, cancellationToken);
+                hadPriorPendingAuth = await store.HasPendingAuthRevocationAsync(normalizedId, CancellationToken.None);
                 // Persist durable fail-closed authorization intent before any remote mutation
                 // so a subsequent users-table write failure or switch rollback failure cannot
                 // leave a locally authorized user across requests or restarts.
                 await store.RecordPendingAuthRevocationAsync(
                     normalizedId,
                     isBackendSwitch ? "backend_switch" : "user_update",
-                    cancellationToken);
+                    CancellationToken.None);
             }
 
             if (canRecordPreCallIntent || shouldRecordPendingAuth)
@@ -682,7 +712,7 @@ public static class AdminEndpoints
 
             if (pushesOtherList)
             {
-                await syncStore.MarkUserProviderSyncUnknownAsync(normalizedId, cancellationToken);
+                await syncStore.MarkUserProviderSyncUnknownAsync(normalizedId, CancellationToken.None);
             }
 
             DispatcharrProvisionedAccount provisioned;
@@ -698,7 +728,7 @@ public static class AdminEndpoints
                         hasExistingCredentials,
                         EffectiveProviderList: effectiveProviderList),
                     backend,
-                    cancellationToken);
+                    provisioningToken);
             }
             catch (ProvisionerNotConfiguredException)
             {
@@ -755,6 +785,19 @@ public static class AdminEndpoints
                     StatusCodes.Status503ServiceUnavailable,
                     GatewayProblemCodes.ProvisionerUnavailable);
             }
+            catch (OperationCanceledException)
+            {
+                // Keep pre-call pending revocations because remote writes may have started
+                // before timeout or host shutdown; saving again drains them and recovers.
+                activeStreams?.CancelUser(normalizedId);
+                logger.LogWarning(
+                    "Provisioning timed out or was canceled for user {SiloUserId} on backend {BackendId}; returning 503 with pending revocation records retained",
+                    normalizedId,
+                    backend.Id);
+                return GatewayProblem.Result(
+                    StatusCodes.Status503ServiceUnavailable,
+                    GatewayProblemCodes.ProvisionerUnavailable);
+            }
 
             var newlyProvisionedOrRotated = isBackendSwitch
                 || !hasExistingCredentials
@@ -796,7 +839,8 @@ public static class AdminEndpoints
                         backendRegistry,
                         provisioner,
                         logger,
-                        cancellationToken);
+                        provisioningToken,
+                        treatCancellationAsUnavailable: true);
 
                     if (switchRevokeFailure is not null)
                     {
@@ -910,7 +954,7 @@ public static class AdminEndpoints
             StoredUserSummary updated;
             try
             {
-                updated = await store.UpsertEnabledUserAsync(upsertCommand, cancellationToken);
+                updated = await store.UpsertEnabledUserAsync(upsertCommand, CancellationToken.None);
             }
             catch (StorePreconditionFailedException)
             {
@@ -1126,16 +1170,30 @@ public static class AdminEndpoints
         IBackendRegistry backendRegistry,
         IDispatcharrProvisioner provisioner,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool treatCancellationAsUnavailable = false)
     {
-        var firstFailure = await AutoEnableService.RevokePendingBackendsAsync(
-            siloUserId,
-            excludeBackendId,
-            store,
-            backendRegistry,
-            provisioner,
-            logger,
-            cancellationToken);
+        Exception? firstFailure;
+        try
+        {
+            firstFailure = await AutoEnableService.RevokePendingBackendsAsync(
+                siloUserId,
+                excludeBackendId,
+                store,
+                backendRegistry,
+                provisioner,
+                logger,
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (treatCancellationAsUnavailable)
+        {
+            logger.LogWarning(
+                "Pending backend revocation timed out or was canceled for user {SiloUserId}",
+                siloUserId);
+            return GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.ProvisionerUnavailable);
+        }
 
         return firstFailure switch
         {
@@ -1554,6 +1612,7 @@ public static class AdminEndpoints
         IGatewayStore store,
         IBackendRegistry backendRegistry,
         IAutoEnableService autoEnable,
+        UserAdminLockProvider userLocks,
         CancellationToken cancellationToken)
     {
         if (request.DefaultStreamLimit is < 1 or > GatewayOptionsValidator.MaxAllowedStreams
@@ -1591,15 +1650,22 @@ public static class AdminEndpoints
             ? null
             : request.DefaultGroupId.Trim();
 
+        if (normalizedGroupId is not null && !IsValidGroupId(normalizedGroupId))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        var actor = ResolveActor(httpContext);
+        var reportedActor = ReadReportedActor(httpContext.Request);
+
+        await using var groupLock = normalizedGroupId is not null
+            ? await userLocks.AcquireAsync([normalizedGroupId], [], cancellationToken)
+            : null;
+
         if (normalizedGroupId is not null)
         {
-            if (!IsValidGroupId(normalizedGroupId))
-            {
-                return GatewayProblem.Result(
-                    StatusCodes.Status400BadRequest,
-                    GatewayProblemCodes.InvalidRequest);
-            }
-
             var defaultGroup = await store.FindGroupAsync(normalizedGroupId, cancellationToken);
             if (defaultGroup is null)
             {
@@ -1617,9 +1683,6 @@ public static class AdminEndpoints
                     GatewayProblemCodes.InvalidProviders);
             }
         }
-
-        var actor = ResolveActor(httpContext);
-        var reportedActor = ReadReportedActor(httpContext.Request);
 
         var saved = await store.UpdateSettingsAsync(
             new UpdateGatewaySettingsCommand(

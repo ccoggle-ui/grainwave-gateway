@@ -961,6 +961,187 @@ public sealed class AdminApiProviderListTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task PutUser_MetadataOnlyWithProviderListAndLimitChange_DefersSyncToBackgroundAndWaitsUpTo4Seconds()
+    {
+        var clock = new MutableTimeProvider(ProviderListHarness.StartUtc);
+        var provisioner = new FakeProvisioner();
+        var recordings = new FakeRecordingCheck();
+        using var factory = CreateFactory(provisioner, recordings, clock);
+        using var admin = CreateAdminClient(factory);
+
+        string bluefireGroupId;
+        using (var create = await admin.PostAsJsonAsync("/admin/api/groups", new { name = "BlueFire", streamLimit = 4 }))
+        {
+            using var doc = JsonDocument.Parse(await create.Content.ReadAsStringAsync());
+            bluefireGroupId = doc.RootElement.GetProperty("id").GetString()!;
+            using var set = await SendPutWithIfMatchAsync(
+                admin,
+                $"/admin/api/groups/{bluefireGroupId}/providers",
+                new { providers = new[] { "bluefire" } },
+                create.Headers.ETag!.ToString());
+            Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        }
+
+        using (var enable = await admin.PutAsJsonAsync(
+                   "/admin/api/users/42",
+                   new { username = "alice", enabled = true, backendId = "main", streamLimit = 2 }))
+        {
+            Assert.Equal(HttpStatusCode.OK, enable.StatusCode);
+        }
+
+        var streams = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        await using var activeStream = streams.TryRegister("42", 2).Registration!;
+
+        var syncEntered = new TaskCompletionSource<DispatcharrEnsureUserRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSync = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        provisioner.OnEnsureWithTokenAsync = async (req, ct) =>
+        {
+            syncEntered.TrySetResult(req);
+            await releaseSync.Task.WaitAsync(ct);
+        };
+
+        // Change BOTH group (provider list) AND streamLimit in one metadata-only PUT.
+        // The request must not push the list synchronously under the user lock; it must commit,
+        // cancel streams, and wait up to 4 s for the background user sync after releasing the lock.
+        var syncDeadline = clock.GetUtcNow() + TimeSpan.FromSeconds(4);
+        var putTask = admin.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 4, groupId = bluefireGroupId });
+
+        var backgroundReq = await syncEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(backgroundReq.KeepCredentials);
+        Assert.Equal(4, backgroundReq.StreamLimit);
+        Assert.Equal(ProviderList.Create(["bluefire"]), backgroundReq.EffectiveProviderList);
+
+        // Wait for WaitForUserSyncAsync to arm its 4-second deadline timer, then advance past it.
+        var waitUntil = DateTimeOffset.UtcNow.AddSeconds(5);
+        while (!clock.HasTimerAt(syncDeadline) && DateTimeOffset.UtcNow < waitUntil)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.True(clock.HasTimerAt(syncDeadline));
+        clock.Advance(TimeSpan.FromSeconds(4));
+
+        using var response = await putTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(4, doc.RootElement.GetProperty("streamLimit").GetInt32());
+            Assert.Equal(1, doc.RootElement.GetProperty("revocationEpoch").GetInt32());
+            Assert.Equal(["bluefire"], ReadStringArray(doc.RootElement.GetProperty("effectiveProviders")));
+            Assert.True(doc.RootElement.GetProperty("syncPending").GetBoolean());
+        }
+
+        Assert.True(activeStream.IsCancellationRequested);
+
+        // Once the background sync finishes, syncPending clears.
+        releaseSync.TrySetResult();
+        var userSync = factory.Services.GetRequiredService<ProviderUserSyncService>();
+        await userSync.WaitUntilIdleAsync("main", CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var syncedUser = (await store.FindUserAsync("42"))!;
+        Assert.False(syncedUser.SyncPending);
+        Assert.Equal(ProviderList.Create(["bluefire"]), syncedUser.SyncedProviderList);
+    }
+
+    [Fact]
+    public async Task PutUser_EnableAndBackendSwitch_DecoupledFromRequestAborted_TimesOutCleanlyAndRecoversOnRetry()
+    {
+        var clock = new MutableTimeProvider(ProviderListHarness.StartUtc);
+        var provisioner = new FakeProvisioner();
+        var recordings = new FakeRecordingCheck();
+        using var factory = CreateFactory(provisioner, recordings, clock);
+        using var admin = CreateAdminClient(factory);
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+
+        // Part 1: Client abort during enable does NOT cancel EnsureUserAsync or leave pending revocations.
+        using var abortCts = new CancellationTokenSource();
+        var ensureEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseEnsure = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken observedToken = default;
+
+        provisioner.OnEnsureWithTokenAsync = async (_, ct) =>
+        {
+            observedToken = ct;
+            ensureEntered.TrySetResult();
+            await releaseEnsure.Task.WaitAsync(ct);
+        };
+
+        var enableTask = admin.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "main", streamLimit = 2 },
+            abortCts.Token);
+
+        await ensureEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        abortCts.Cancel();
+        // Give RequestAborted cancellation a chance to propagate, verify EnsureUserAsync's
+        // token stayed uncancelled, then let the decoupled provisioning finish and commit.
+        await Task.Delay(50);
+        Assert.False(observedToken.IsCancellationRequested);
+        releaseEnsure.TrySetResult();
+
+        try
+        {
+            using var _ = await enableTask.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected when TestServer observes the aborted client token.
+        }
+
+        var aliceAfterAbort = await store.FindUserAsync("42");
+        Assert.NotNull(aliceAfterAbort);
+        Assert.True(aliceAfterAbort!.Enabled);
+        Assert.Equal("main", aliceAfterAbort.BackendId);
+        Assert.False(await store.HasPendingAuthRevocationAsync("42"));
+        Assert.Empty(await store.ListPendingBackendRevocationsAsync("42"));
+
+        // Part 2: Bounded provisioning timeout on backend switch returns 503 provisioner_unavailable,
+        // cancels active streams, and leaves the user recoverable by saving again.
+        var streams = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        await using var activeStream = streams.TryRegister("42", 2).Registration!;
+
+        var switchEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        provisioner.OnEnsureWithTokenAsync = async (_, ct) =>
+        {
+            switchEntered.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        };
+
+        var switchTask = admin.PutAsJsonAsync(
+            "/admin/api/users/42",
+            new { username = "alice", enabled = true, backendId = "other", streamLimit = 2 });
+
+        await switchEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(activeStream.IsCancellationRequested);
+
+        clock.Advance(AdminEndpoints.ProvisioningTimeout);
+
+        using (var timedOut = await switchTask.WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, timedOut.StatusCode);
+            Assert.Equal(GatewayProblemCodes.ProvisionerUnavailable, await ReadProblemCodeAsync(timedOut));
+        }
+
+        // Saving again once Dispatcharr recovers completes the backend switch and clears pending revocations.
+        provisioner.OnEnsureWithTokenAsync = null;
+        using (var retry = await admin.PutAsJsonAsync(
+                   "/admin/api/users/42",
+                   new { username = "alice", enabled = true, backendId = "other", streamLimit = 2 })
+                   .WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+            using var doc = JsonDocument.Parse(await retry.Content.ReadAsStringAsync());
+            Assert.Equal("other", doc.RootElement.GetProperty("backendId").GetString());
+            Assert.True(doc.RootElement.GetProperty("enabled").GetBoolean());
+        }
+
+        Assert.False(await store.HasPendingAuthRevocationAsync("42"));
+        Assert.Empty(await store.ListPendingBackendRevocationsAsync("42"));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
@@ -979,7 +1160,8 @@ public sealed class AdminApiProviderListTests : IDisposable
 
     private WebApplicationFactory<Program> CreateFactory(
         IDispatcharrProvisioner provisioner,
-        IProviderListRecordingCheck recordingCheck)
+        IProviderListRecordingCheck recordingCheck,
+        TimeProvider? clock = null)
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -996,6 +1178,16 @@ public sealed class AdminApiProviderListTests : IDisposable
 
             builder.ConfigureTestServices(services =>
             {
+                if (clock is not null)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(clock);
+                    services.Configure<ChannelStreamIndexOptions>(opts =>
+                    {
+                        opts.RefreshInterval = TimeSpan.Zero;
+                        opts.StartupWaitTimeout = TimeSpan.Zero;
+                    });
+                }
                 services.RemoveAll<ISiloAccountApi>();
                 services.AddSingleton<ISiloAccountApi>(new SyntheticSiloAccountApi());
                 services.RemoveAll<IDispatcharrProvisioner>();
@@ -1092,24 +1284,31 @@ public sealed class AdminApiProviderListTests : IDisposable
 
         public int DisableCalls => Volatile.Read(ref _disableCalls);
 
-        public Task<DispatcharrProvisionedAccount> EnsureUserAsync(
+        public Func<DispatcharrEnsureUserRequest, CancellationToken, Task>? OnEnsureWithTokenAsync { get; set; }
+
+        public async Task<DispatcharrProvisionedAccount> EnsureUserAsync(
             DispatcharrEnsureUserRequest user,
             DispatcharrBackendConfig backend,
             CancellationToken cancellationToken = default)
         {
             var call = Interlocked.Increment(ref _ensureCalls);
+            if (OnEnsureWithTokenAsync is { } hook)
+            {
+                await hook(user, cancellationToken);
+            }
+
             var daUserId = user.ExistingDispatcharrUserId ?? (2000 + call);
             var daUsername = user.ExistingDispatcharrUsername ?? $"grainwave_{user.SiloUserId}";
             if (user.HasExistingCredentials)
             {
-                return Task.FromResult(new DispatcharrProvisionedAccount(daUserId, daUsername, null, null));
+                return new DispatcharrProvisionedAccount(daUserId, daUsername, null, null);
             }
 
-            return Task.FromResult(new DispatcharrProvisionedAccount(
+            return new DispatcharrProvisionedAccount(
                 daUserId,
                 daUsername,
                 $"synthetic-api-key-{call}",
-                $"synthetic-xc-pass-{call}"));
+                $"synthetic-xc-pass-{call}");
         }
 
         public Task DisableUserAsync(
@@ -1135,6 +1334,107 @@ public sealed class AdminApiProviderListTests : IDisposable
         {
             Calls.Enqueue((siloUserId, backendId, proposedEffectiveList));
             return Task.FromResult(Results.GetValueOrDefault(siloUserId, ProviderListRecordingCheckResult.Ok([])));
+        }
+    }
+
+    private sealed class MutableTimeProvider(DateTimeOffset startUtc) : TimeProvider
+    {
+        private readonly object _gate = new();
+        private DateTimeOffset _now = startUtc;
+        private readonly List<FakeTimer> _timers = [];
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            lock (_gate)
+            {
+                return _now;
+            }
+        }
+
+        public bool HasTimerAt(DateTimeOffset when)
+        {
+            lock (_gate)
+            {
+                return _timers.Any(t => !t.Disposed && t.NextDue == when);
+            }
+        }
+
+        public void Advance(TimeSpan delta)
+        {
+            List<(TimerCallback Callback, object? State)> due = [];
+            lock (_gate)
+            {
+                _now += delta;
+                foreach (var timer in _timers.ToArray())
+                {
+                    if (timer.Disposed || timer.NextDue is null || timer.NextDue > _now)
+                    {
+                        continue;
+                    }
+
+                    due.Add((timer.Callback, timer.State));
+                    timer.NextDue = timer.Period == Timeout.InfiniteTimeSpan || timer.Period <= TimeSpan.Zero
+                        ? null
+                        : _now + timer.Period;
+                }
+            }
+
+            foreach (var (callback, state) in due)
+            {
+                callback(state);
+            }
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new FakeTimer(this, callback, state);
+            timer.Change(dueTime, period);
+            lock (_gate)
+            {
+                _timers.Add(timer);
+            }
+
+            return timer;
+        }
+
+        private sealed class FakeTimer(MutableTimeProvider owner, TimerCallback callback, object? state) : ITimer
+        {
+            public TimerCallback Callback { get; } = callback;
+            public object? State { get; } = state;
+            public DateTimeOffset? NextDue;
+            public TimeSpan Period;
+            public bool Disposed;
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                lock (owner._gate)
+                {
+                    if (Disposed)
+                    {
+                        return false;
+                    }
+
+                    Period = period;
+                    NextDue = dueTime == Timeout.InfiniteTimeSpan ? null : owner._now + dueTime;
+                    return true;
+                }
+            }
+
+            public void Dispose()
+            {
+                lock (owner._gate)
+                {
+                    Disposed = true;
+                    NextDue = null;
+                    owner._timers.Remove(this);
+                }
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
         }
     }
 }

@@ -164,7 +164,7 @@ public sealed partial class TokenRedactionEnricher
         redacted = UnquotedHeaderPattern().Replace(redacted, RedactUnquotedHeader);
         redacted = QueryPattern().Replace(redacted, "${lead}" + Redacted);
         redacted = BearerPattern().Replace(redacted, "Bearer " + Redacted);
-        redacted = LiveUpstreamPattern().Replace(redacted, "${lead}" + Redacted + "${sep}" + Redacted + "${tail}");
+        redacted = LiveUpstreamPattern().Replace(redacted, "${lead}" + Redacted + "${sep}" + Redacted + "${sep2}" + Redacted);
         redacted = RecPattern().Replace(redacted, "${lead}" + Redacted);
         return StreamPattern().Replace(redacted, "${lead}" + Redacted);
     }
@@ -1776,7 +1776,7 @@ public sealed partial class TokenRedactionEnricher
         RegexOptions.Compiled)]
     private static partial Regex QueryPatternNoAmpOrSpace();
 
-    [GeneratedRegex("(?i)(?<lead>(?:\\\\/|/|\\\\|\\\\u002f|%2f|%5c)live(?:\\\\/|/|\\\\|\\\\u002f|%2f|%5c))[^\\s\"'?#\\\\/]+(?<sep>\\\\/|/|\\\\|\\\\u002f|%2f|%5c)[^\\s\"'?#\\\\/]+(?<tail>(?:\\\\/|/|\\\\|\\\\u002f|%2f|%5c)[^\\s\"'?#\\\\/]+)", RegexOptions.Compiled)]
+    [GeneratedRegex("(?i)(?<lead>(?:\\\\/|/|\\\\|\\\\u002f|%2f|%5c)live(?:\\\\/|/|\\\\|\\\\u002f|%2f|%5c))[^\\s\"'?#\\\\/]+(?<sep>\\\\/|/|\\\\|\\\\u002f|%2f|%5c)[^\\s\"'?#\\\\/]+(?<sep2>\\\\/|/|\\\\|\\\\u002f|%2f|%5c)[^\\s\"'?#\\\\/]+", RegexOptions.Compiled)]
     private static partial Regex LiveUpstreamPattern();
 
     [GeneratedRegex("(?i)(?<lead>(?:\\\\/|/|\\\\|\\\\u002f|%2f|%5c)stream(?:\\\\/|/|\\\\|\\\\u002f|%2f|%5c))[^\\s\"'?#\\\\]+", RegexOptions.Compiled)]

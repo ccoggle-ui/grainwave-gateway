@@ -1181,8 +1181,9 @@ public sealed class AdminApiTests : IDisposable
         Assert.False((await PutAsync(1)).SyncPending);
 
         await store.SetUserProviderListAsync(new SetUserProviderListCommand("42", bluefire, "admin"));
-        provisioner.NextEnsureException = new ProvisionerUnavailableException("synthetic");
+        provisioner.PersistentEnsureException = new ProvisionerUnavailableException("synthetic");
         Assert.True((await PutAsync(2)).SyncPending);
+        provisioner.PersistentEnsureException = null;
 
         var synced = await PutAsync(3);
         Assert.Equal(bluefire, provisioner.LastEnsureRequest?.EffectiveProviderList);
@@ -1335,6 +1336,8 @@ public sealed class AdminApiTests : IDisposable
 
         public Exception? NextEnsureException { get; set; }
 
+        public Exception? PersistentEnsureException { get; set; }
+
         public bool RotateOnExistingCredentials { get; set; }
 
         public Action<DispatcharrEnsureUserRequest>? OnEnsure { get; set; }
@@ -1347,6 +1350,11 @@ public sealed class AdminApiTests : IDisposable
             var call = Interlocked.Increment(ref _ensureCalls);
             LastEnsureRequest = user;
             OnEnsure?.Invoke(user);
+            if (PersistentEnsureException is { } persistentEx)
+            {
+                return Task.FromException<DispatcharrProvisionedAccount>(persistentEx);
+            }
+
             if (NextEnsureException is { } ex)
             {
                 NextEnsureException = null;

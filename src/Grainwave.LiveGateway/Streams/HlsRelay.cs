@@ -51,6 +51,9 @@ public sealed class HlsRelay : IDisposable
     /// <summary>Extra time beyond <c>GRAINWAVE_LIVE_PAUSE_SECONDS</c> before a continuous pause is ended.</summary>
     public const int PauseMaxGraceSeconds = 300;
 
+    /// <summary>Maximum time allowed for Dispatcharr to answer an upstream HLS open.</summary>
+    public const int UpstreamOpenTimeoutSeconds = 20;
+
     private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(10);
 
     private const int MaxRegistrationAttempts = 3;
@@ -67,7 +70,7 @@ public sealed class HlsRelay : IDisposable
     private readonly ConcurrentDictionary<string, EndedSession> _ended = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, PendingHandover> _pendingHandovers = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, StreamRegistration> _opening = new(StringComparer.Ordinal);
-    private readonly SemaphoreSlim _createGate = new(1, 1);
+    private readonly Dictionary<string, CreateGateEntry> _createGates = new(StringComparer.Ordinal);
     private readonly ITimer _sweeper;
 
     public HlsRelay(
@@ -92,6 +95,17 @@ public sealed class HlsRelay : IDisposable
     }
 
     internal int SessionCount => _sessions.Count;
+
+    internal int CreateGateCount
+    {
+        get
+        {
+            lock (_createGates)
+            {
+                return _createGates.Count;
+            }
+        }
+    }
 
     /// <summary>
     /// Remembers a single-use <c>.ts</c> → HLS hand-over against <paramref name="hlsSessionToken"/>
@@ -286,8 +300,7 @@ public sealed class HlsRelay : IDisposable
             return null;
         }
 
-        await _createGate.WaitAsync(context.RequestAborted);
-        try
+        using (await AcquireCreateGateAsync(sessionToken, context.RequestAborted))
         {
             if (_ended.ContainsKey(sessionToken))
             {
@@ -485,7 +498,11 @@ public sealed class HlsRelay : IDisposable
                         || resolution.UpstreamChannelId is not int resolvedId
                         || registration.IsCancellationRequested)
                     {
-                        ReturnSlotUnlessDeleted(sessionToken, registration);
+                        if (resolution.IsTemporarilyUnavailable && !registration.IsCancellationRequested)
+                        {
+                            ReturnSlotUnlessDeleted(sessionToken, registration);
+                        }
+
                         await registration.DisposeAsync();
                         pendingRegistration = null;
                         await StreamRelay.WriteJsonAsync(
@@ -562,10 +579,6 @@ public sealed class HlsRelay : IDisposable
                     await pendingRegistration.DisposeAsync();
                 }
             }
-        }
-        finally
-        {
-            _createGate.Release();
         }
     }
 
@@ -810,9 +823,13 @@ public sealed class HlsRelay : IDisposable
             path += string.Create(CultureInfo.InvariantCulture, $"?output_profile={profileId}");
         }
 
+        using var timeoutCts = new CancellationTokenSource(
+            TimeSpan.FromSeconds(UpstreamOpenTimeoutSeconds),
+            _clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
             context.RequestAborted,
-            registration.CancellationToken);
+            registration.CancellationToken,
+            timeoutCts.Token);
         try
         {
             var client = _httpClientFactory.CreateClient(HttpClientName);
@@ -999,8 +1016,54 @@ public sealed class HlsRelay : IDisposable
                 _ = DisposeSessionAsync(session);
             }
         }
+    }
 
-        _createGate.Dispose();
+    private async ValueTask<CreateGateLease> AcquireCreateGateAsync(
+        string sessionToken,
+        CancellationToken cancellationToken)
+    {
+        CreateGateEntry entry;
+        lock (_createGates)
+        {
+            if (!_createGates.TryGetValue(sessionToken, out entry!))
+            {
+                entry = new CreateGateEntry();
+                _createGates[sessionToken] = entry;
+            }
+
+            entry.RefCount++;
+        }
+
+        try
+        {
+            await entry.Semaphore.WaitAsync(cancellationToken);
+            return new CreateGateLease(this, sessionToken, entry);
+        }
+        catch
+        {
+            ReleaseCreateGate(sessionToken, entry, releaseSemaphore: false);
+            throw;
+        }
+    }
+
+    private void ReleaseCreateGate(string sessionToken, CreateGateEntry entry, bool releaseSemaphore)
+    {
+        if (releaseSemaphore)
+        {
+            entry.Semaphore.Release();
+        }
+
+        lock (_createGates)
+        {
+            entry.RefCount--;
+            if (entry.RefCount == 0
+                && _createGates.TryGetValue(sessionToken, out var current)
+                && ReferenceEquals(current, entry))
+            {
+                _createGates.Remove(sessionToken);
+                entry.Semaphore.Dispose();
+            }
+        }
     }
 
     /// <summary>
@@ -1061,6 +1124,25 @@ public sealed class HlsRelay : IDisposable
     private readonly record struct EndedSession(DateTimeOffset At, bool ReturnSlot);
 
     private sealed record PendingHandover(string ReplacedTokenKey, DateTimeOffset CreatedAt);
+
+    private sealed class CreateGateEntry
+    {
+        public SemaphoreSlim Semaphore { get; } = new(1, 1);
+        public int RefCount { get; set; }
+    }
+
+    private sealed class CreateGateLease(HlsRelay owner, string sessionToken, CreateGateEntry entry) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                owner.ReleaseCreateGate(sessionToken, entry, releaseSemaphore: true);
+            }
+        }
+    }
 
     private sealed class HlsSession(
         string upstreamToken,

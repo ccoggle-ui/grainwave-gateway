@@ -68,6 +68,7 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
     public const string SystemActor = "system";
     public const string AuditAction = "user.auto_enable";
     public const int MaxNegativeCacheEntries = 4096;
+    private const int MaxDefaultGroupLockAttempts = 3;
 
     public static readonly TimeSpan SettingsCacheDuration = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan NegativeCacheDuration = TimeSpan.FromMinutes(5);
@@ -80,6 +81,8 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
     private readonly TimeProvider _clock;
     private readonly ILogger<AutoEnableService> _logger;
     private readonly CancellationToken _applicationStopping;
+    private readonly IProviderCopySync? _copySync;
+    private readonly IProviderUserSync? _userSync;
     private readonly MemoryCache _negativeCache = new(new MemoryCacheOptions
     {
         SizeLimit = MaxNegativeCacheEntries,
@@ -95,7 +98,9 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
         UserAdminLockProvider userLocks,
         TimeProvider clock,
         ILogger<AutoEnableService> logger,
-        IHostApplicationLifetime? applicationLifetime = null)
+        IHostApplicationLifetime? applicationLifetime = null,
+        IProviderCopySync? copySync = null,
+        IProviderUserSync? userSync = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _backendRegistry = backendRegistry ?? throw new ArgumentNullException(nameof(backendRegistry));
@@ -104,6 +109,8 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _applicationStopping = applicationLifetime?.ApplicationStopping ?? CancellationToken.None;
+        _copySync = copySync;
+        _userSync = userSync;
     }
 
     public void InvalidateSettingsCache()
@@ -145,44 +152,23 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
             return AutoEnableResult.NotEnabled();
         }
 
-        await using var userLock = await _userLocks.AcquireAsync(siloUserId, cancellationToken);
-
-        // Re-check settings and user existence inside the per-user lock so concurrent
-        // first requests and concurrent admin mutations serialize cleanly.
-        settings = await GetSettingsCachedAsync(cancellationToken);
-        if (!settings.AutoEnable)
+        // Lock [defaultGroupId], [siloUserId] (groups before users) so a concurrent provider-list
+        // change on the default group cannot race provisioning and commit a stale synced list.
+        // Re-read settings inside the lock and retry briefly if the default group changed.
+        IAsyncDisposable? lockScope = null;
+        try
         {
-            return AutoEnableResult.NotEnabled();
-        }
+            DispatcharrBackendConfig backend;
+            StreamGroupSummary? defaultGroup;
+            var lockedGroupId = settings.DefaultGroupId;
 
-        if (numericId <= settings.AutoEnableAfterSiloUserId)
-        {
-            StoreNegative(NegativeCacheKey(settings.AutoEnableAfterSiloUserId, siloUserId));
-            return AutoEnableResult.NotEnabled();
-        }
-
-        var backend = TryResolveDefaultBackend(settings, siloUserId);
-        if (backend is null)
-        {
-            return AutoEnableResult.NotEnabled();
-        }
-
-        var existing = await _store.FindAsync(siloUserId, cancellationToken);
-        if (existing is not null)
-        {
-            return existing.Enabled
-                ? AutoEnableResult.Enabled(existing)
-                : AutoEnableResult.NotEnabled();
-        }
-
-        StreamGroupSummary? defaultGroup = null;
-        if (settings.DefaultGroupId is not null)
-        {
-            defaultGroup = await _store.FindGroupAsync(settings.DefaultGroupId, cancellationToken);
-            if (defaultGroup is null)
+            for (var attempt = 0; ; attempt++)
             {
-                InvalidateSettingsCache();
-                settings = await _store.GetSettingsAsync(cancellationToken);
+                lockScope = lockedGroupId is not null
+                    ? await _userLocks.AcquireAsync([lockedGroupId], [siloUserId], cancellationToken)
+                    : await _userLocks.AcquireAsync(siloUserId, cancellationToken);
+
+                settings = await GetSettingsCachedAsync(cancellationToken);
                 if (!settings.AutoEnable)
                 {
                     return AutoEnableResult.NotEnabled();
@@ -194,128 +180,178 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                     return AutoEnableResult.NotEnabled();
                 }
 
-                backend = TryResolveDefaultBackend(settings, siloUserId);
-                if (backend is null)
+                var resolvedBackend = TryResolveDefaultBackend(settings, siloUserId);
+                if (resolvedBackend is null)
                 {
                     return AutoEnableResult.NotEnabled();
                 }
 
+                if (!string.Equals(lockedGroupId, settings.DefaultGroupId, StringComparison.Ordinal))
+                {
+                    if (attempt + 1 >= MaxDefaultGroupLockAttempts)
+                    {
+                        _logger.LogWarning(
+                            "Auto-enable for Silo user {SiloUserId} could not stabilize default group lock after {Attempts} attempts",
+                            siloUserId,
+                            MaxDefaultGroupLockAttempts);
+                        return AutoEnableResult.BackendUnavailable();
+                    }
+
+                    await lockScope.DisposeAsync();
+                    lockScope = null;
+                    lockedGroupId = settings.DefaultGroupId;
+                    continue;
+                }
+
+                var existing = await _store.FindAsync(siloUserId, cancellationToken);
+                if (existing is not null)
+                {
+                    return existing.Enabled
+                        ? AutoEnableResult.Enabled(existing)
+                        : AutoEnableResult.NotEnabled();
+                }
+
+                defaultGroup = null;
                 if (settings.DefaultGroupId is not null)
                 {
                     defaultGroup = await _store.FindGroupAsync(settings.DefaultGroupId, cancellationToken);
                     if (defaultGroup is null)
                     {
-                        return AutoEnableResult.BackendUnavailable();
+                        InvalidateSettingsCache();
+                        settings = await _store.GetSettingsAsync(cancellationToken);
+                        if (!settings.AutoEnable)
+                        {
+                            return AutoEnableResult.NotEnabled();
+                        }
+
+                        if (numericId <= settings.AutoEnableAfterSiloUserId)
+                        {
+                            StoreNegative(NegativeCacheKey(settings.AutoEnableAfterSiloUserId, siloUserId));
+                            return AutoEnableResult.NotEnabled();
+                        }
+
+                        resolvedBackend = TryResolveDefaultBackend(settings, siloUserId);
+                        if (resolvedBackend is null)
+                        {
+                            return AutoEnableResult.NotEnabled();
+                        }
+
+                        if (!string.Equals(lockedGroupId, settings.DefaultGroupId, StringComparison.Ordinal))
+                        {
+                            if (attempt + 1 >= MaxDefaultGroupLockAttempts)
+                            {
+                                return AutoEnableResult.BackendUnavailable();
+                            }
+
+                            await lockScope.DisposeAsync();
+                            lockScope = null;
+                            lockedGroupId = settings.DefaultGroupId;
+                            continue;
+                        }
+
+                        if (settings.DefaultGroupId is not null)
+                        {
+                            defaultGroup = await _store.FindGroupAsync(settings.DefaultGroupId, cancellationToken);
+                            if (defaultGroup is null)
+                            {
+                                return AutoEnableResult.BackendUnavailable();
+                            }
+                        }
                     }
                 }
+
+                backend = resolvedBackend;
+                break;
             }
-        }
 
-        var effectiveProviderList = ProviderList.ResolveEffective(
-            userList: null,
-            defaultGroup?.ProviderList);
-        if (effectiveProviderList is not null && !ProviderListChangeCoordinator.HasProviders(backend, effectiveProviderList))
-        {
-            _logger.LogWarning(
-                "Auto-enable failed for Silo user {SiloUserId}: default group {GroupId} sets a provider list that backend {BackendId} does not know",
-                siloUserId,
-                settings.DefaultGroupId ?? "(none)",
-                backend.Id);
-            return AutoEnableResult.BackendUnavailable();
-        }
-
-        // Once inside the lock and committed to provisioning, decouple remote work from
-        // RequestAborted with a bounded timeout linked to host shutdown so client aborts
-        // cannot interrupt CreateUser/GenerateApiKey or roll back a successful provision.
-        cancellationToken.ThrowIfCancellationRequested();
-        using var provisioningCts = CancellationTokenSource.CreateLinkedTokenSource(_applicationStopping);
-        provisioningCts.CancelAfter(ProvisioningTimeout);
-        var provisioningToken = provisioningCts.Token;
-
-        // Drain any leftover pending revocations on other backends before provisioning
-        // on the current backend so FindAsync won't permanently fail closed afterwards.
-        Exception? preRevokeFailure;
-        try
-        {
-            preRevokeFailure = await RevokePendingBackendsAsync(
-                siloUserId,
-                excludeBackendId: backend.Id,
-                _store,
-                _backendRegistry,
-                _provisioner,
-                _logger,
-                provisioningToken);
-        }
-        catch (OperationCanceledException) when (provisioningCts.IsCancellationRequested)
-        {
-            _logger.LogWarning(
-                "Auto-enable for Silo user {SiloUserId} canceled or timed out while draining pending revocations on other backends",
-                siloUserId);
-            return AutoEnableResult.BackendUnavailable();
-        }
-
-        if (preRevokeFailure is not null)
-        {
-            _logger.LogWarning(
-                "Auto-enable failed for Silo user {SiloUserId}: draining pending revocation on another backend failed ({ErrorType})",
-                siloUserId,
-                preRevokeFailure.GetType().Name);
-            return AutoEnableResult.BackendUnavailable();
-        }
-
-        var canRecordPreCallIntent = DispatcharrProvisioner.TryBuildGrainwaveUsername(
-            siloUserId,
-            out var deterministicUsername);
-        var hadPriorPendingForTarget = false;
-        if (canRecordPreCallIntent)
-        {
-            var priorPending = await _store.ListPendingBackendRevocationsAsync(siloUserId, CancellationToken.None);
-            hadPriorPendingForTarget = priorPending.Any(p =>
-                string.Equals(p.BackendId, backend.Id, StringComparison.Ordinal));
-
-            // Persist durable pre-call intent before any remote provisioning side effect
-            // so client cancellation or process crash can still discover and revoke credentials.
-            await _store.RecordPendingBackendRevocationAsync(
-                siloUserId,
-                backend.Id,
-                dispatcharrUserId: null,
-                deterministicUsername,
-                CancellationToken.None);
-        }
-
-        DispatcharrProvisionedAccount provisioned;
-        try
-        {
-            provisioned = await _provisioner.EnsureUserAsync(
-                new DispatcharrEnsureUserRequest(
-                    siloUserId,
-                    string.IsNullOrWhiteSpace(username) ? string.Empty : username.Trim(),
-                    settings.DefaultStreamLimit,
-                    ExistingDispatcharrUserId: null,
-                    ExistingDispatcharrUsername: null,
-                    HasExistingCredentials: false,
-                    EffectiveProviderList: effectiveProviderList),
-                backend,
-                provisioningToken);
-        }
-        catch (ProvisionerNotConfiguredException)
-        {
-            if (canRecordPreCallIntent && !hadPriorPendingForTarget)
+            var effectiveProviderList = ProviderList.ResolveEffective(
+                userList: null,
+                defaultGroup?.ProviderList);
+            if (effectiveProviderList is not null && !ProviderListChangeCoordinator.HasProviders(backend, effectiveProviderList))
             {
-                await _store.ClearPendingBackendRevocationAsync(
+                _logger.LogWarning(
+                    "Auto-enable failed for Silo user {SiloUserId}: default group {GroupId} sets a provider list that backend {BackendId} does not know",
+                    siloUserId,
+                    settings.DefaultGroupId ?? "(none)",
+                    backend.Id);
+                return AutoEnableResult.BackendUnavailable();
+            }
+
+            // Once inside the lock and committed to provisioning, decouple remote work from
+            // RequestAborted with a bounded timeout linked to host shutdown so client aborts
+            // cannot interrupt CreateUser/GenerateApiKey or roll back a successful provision.
+            cancellationToken.ThrowIfCancellationRequested();
+            using var provisioningCts = CancellationTokenSource.CreateLinkedTokenSource(_applicationStopping);
+            provisioningCts.CancelAfter(ProvisioningTimeout);
+            var provisioningToken = provisioningCts.Token;
+
+            // Drain any leftover pending revocations on other backends before provisioning
+            // on the current backend so FindAsync won't permanently fail closed afterwards.
+            Exception? preRevokeFailure;
+            try
+            {
+                preRevokeFailure = await RevokePendingBackendsAsync(
+                    siloUserId,
+                    excludeBackendId: backend.Id,
+                    _store,
+                    _backendRegistry,
+                    _provisioner,
+                    _logger,
+                    provisioningToken);
+            }
+            catch (OperationCanceledException) when (provisioningCts.IsCancellationRequested)
+            {
+                _logger.LogWarning(
+                    "Auto-enable for Silo user {SiloUserId} canceled or timed out while draining pending revocations on other backends",
+                    siloUserId);
+                return AutoEnableResult.BackendUnavailable();
+            }
+
+            if (preRevokeFailure is not null)
+            {
+                _logger.LogWarning(
+                    "Auto-enable failed for Silo user {SiloUserId}: draining pending revocation on another backend failed ({ErrorType})",
+                    siloUserId,
+                    preRevokeFailure.GetType().Name);
+                return AutoEnableResult.BackendUnavailable();
+            }
+
+            var canRecordPreCallIntent = DispatcharrProvisioner.TryBuildGrainwaveUsername(
+                siloUserId,
+                out var deterministicUsername);
+            var hadPriorPendingForTarget = false;
+            if (canRecordPreCallIntent)
+            {
+                var priorPending = await _store.ListPendingBackendRevocationsAsync(siloUserId, CancellationToken.None);
+                hadPriorPendingForTarget = priorPending.Any(p =>
+                    string.Equals(p.BackendId, backend.Id, StringComparison.Ordinal));
+
+                // Persist durable pre-call intent before any remote provisioning side effect
+                // so client cancellation or process crash can still discover and revoke credentials.
+                await _store.RecordPendingBackendRevocationAsync(
                     siloUserId,
                     backend.Id,
+                    dispatcharrUserId: null,
+                    deterministicUsername,
                     CancellationToken.None);
             }
 
-            _logger.LogWarning(
-                "Auto-enable failed for Silo user {SiloUserId}: Dispatcharr provisioner is not configured",
-                siloUserId);
-            return AutoEnableResult.BackendUnavailable();
-        }
-        catch (ProvisionerUnavailableException ex)
-        {
-            if (!ex.RemoteWriteAttempted)
+            DispatcharrProvisionedAccount provisioned;
+            try
+            {
+                provisioned = await _provisioner.EnsureUserAsync(
+                    new DispatcharrEnsureUserRequest(
+                        siloUserId,
+                        string.IsNullOrWhiteSpace(username) ? string.Empty : username.Trim(),
+                        settings.DefaultStreamLimit,
+                        ExistingDispatcharrUserId: null,
+                        ExistingDispatcharrUsername: null,
+                        HasExistingCredentials: false,
+                        EffectiveProviderList: effectiveProviderList),
+                    backend,
+                    provisioningToken);
+            }
+            catch (ProvisionerNotConfiguredException)
             {
                 if (canRecordPreCallIntent && !hadPriorPendingForTarget)
                 {
@@ -324,199 +360,230 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                         backend.Id,
                         CancellationToken.None);
                 }
+
+                _logger.LogWarning(
+                    "Auto-enable failed for Silo user {SiloUserId}: Dispatcharr provisioner is not configured",
+                    siloUserId);
+                return AutoEnableResult.BackendUnavailable();
             }
-            else if (ex.PartialDispatcharrUserId is int partialDispatcharrUserId)
+            catch (ProvisionerUnavailableException ex)
             {
-                await _store.RecordPendingBackendRevocationAsync(
-                    siloUserId,
-                    backend.Id,
-                    partialDispatcharrUserId,
-                    ex.PartialDispatcharrUsername ?? deterministicUsername,
-                    CancellationToken.None);
-            }
-
-            _logger.LogWarning(
-                "Auto-enable failed for Silo user {SiloUserId} on backend {BackendId}: {ErrorType}",
-                siloUserId,
-                backend.Id,
-                ex.GetType().Name);
-            return AutoEnableResult.BackendUnavailable();
-        }
-        catch (OperationCanceledException) when (provisioningCts.IsCancellationRequested)
-        {
-            // Keep the durable pre-call pending revocation record because remote writes
-            // may have started before timeout or host shutdown.
-            _logger.LogWarning(
-                "Auto-enable timed out or was canceled by host shutdown for Silo user {SiloUserId} on backend {BackendId}; keeping pending revocation record",
-                siloUserId,
-                backend.Id);
-            return AutoEnableResult.BackendUnavailable();
-        }
-
-        UpsertEnabledUserCommand BuildUpsertCommand(string? groupId) =>
-            new(
-                siloUserId,
-                username,
-                backend.Id,
-                settings.DefaultStreamLimit,
-                provisioned.DispatcharrUserId,
-                provisioned.DispatcharrUsername,
-                provisioned.ApiKey,
-                provisioned.XcPassword,
-                Actor: SystemActor,
-                UpdateGroupId: groupId is not null,
-                GroupId: groupId,
-                AuditAction: AuditAction,
-                InsertOnly: true,
-                SyncedProviderList: effectiveProviderList);
-
-        StoredUserSummary created;
-        try
-        {
-            // Record target credentials write-ahead so a crash or commit failure cannot orphan them.
-            await _store.RecordPendingBackendRevocationAsync(
-                siloUserId,
-                backend.Id,
-                provisioned.DispatcharrUserId,
-                provisioned.DispatcharrUsername,
-                CancellationToken.None);
-
-            try
-            {
-                created = await _store.UpsertEnabledUserAsync(
-                    BuildUpsertCommand(settings.DefaultGroupId),
-                    CancellationToken.None);
-            }
-            catch (StoreGroupNotFoundException)
-            {
-                InvalidateSettingsCache();
-                var refreshedSettings = await _store.GetSettingsAsync(CancellationToken.None);
-                if (!refreshedSettings.AutoEnable)
+                if (!ex.RemoteWriteAttempted)
                 {
-                    _logger.LogWarning(
-                        "Auto-enable for Silo user {SiloUserId} aborted after default group {GroupId} disappeared because auto_enable was disabled; rolling back Dispatcharr user {DispatcharrUserId}",
-                        siloUserId,
-                        settings.DefaultGroupId ?? "(none)",
-                        provisioned.DispatcharrUserId);
-                    await TryRollbackProvisionedUserAsync(
-                        _store,
-                        _provisioner,
-                        _logger,
-                        siloUserId,
-                        provisioned,
-                        backend);
-                    return AutoEnableResult.NotEnabled();
+                    if (canRecordPreCallIntent && !hadPriorPendingForTarget)
+                    {
+                        await _store.ClearPendingBackendRevocationAsync(
+                            siloUserId,
+                            backend.Id,
+                            CancellationToken.None);
+                    }
                 }
-
-                var refreshedGroup = refreshedSettings.DefaultGroupId is not null
-                    ? await _store.FindGroupAsync(refreshedSettings.DefaultGroupId, CancellationToken.None)
-                    : null;
-                if (refreshedSettings.DefaultGroupId is not null && refreshedGroup is null)
+                else if (ex.PartialDispatcharrUserId is int partialDispatcharrUserId)
                 {
-                    _logger.LogWarning(
-                        "Auto-enable commit retry for Silo user {SiloUserId} failed because refreshed default group {GroupId} does not exist; rolling back Dispatcharr user {DispatcharrUserId}",
+                    await _store.RecordPendingBackendRevocationAsync(
                         siloUserId,
-                        refreshedSettings.DefaultGroupId,
-                        provisioned.DispatcharrUserId);
-                    await TryRollbackProvisionedUserAsync(
-                        _store,
-                        _provisioner,
-                        _logger,
-                        siloUserId,
-                        provisioned,
-                        backend);
-                    return AutoEnableResult.BackendUnavailable();
-                }
-
-                var refreshedProviderList = ProviderList.ResolveEffective(
-                    userList: null,
-                    refreshedGroup?.ProviderList);
-                if (!Equals(refreshedProviderList, effectiveProviderList))
-                {
-                    _logger.LogWarning(
-                        "Default group changed provider list while auto-enabling Silo user {SiloUserId}; rolling back Dispatcharr user {DispatcharrUserId}",
-                        siloUserId,
-                        provisioned.DispatcharrUserId);
-                    await TryRollbackProvisionedUserAsync(
-                        _store,
-                        _provisioner,
-                        _logger,
-                        siloUserId,
-                        provisioned,
-                        backend);
-                    return AutoEnableResult.BackendUnavailable();
+                        backend.Id,
+                        partialDispatcharrUserId,
+                        ex.PartialDispatcharrUsername ?? deterministicUsername,
+                        CancellationToken.None);
                 }
 
                 _logger.LogWarning(
-                    "Default group {OldGroupId} disappeared while auto-enabling Silo user {SiloUserId}; retrying commit once with refreshed group {NewGroupId}",
-                    settings.DefaultGroupId ?? "(none)",
+                    "Auto-enable failed for Silo user {SiloUserId} on backend {BackendId}: {ErrorType}",
                     siloUserId,
-                    refreshedSettings.DefaultGroupId ?? "(none)");
+                    backend.Id,
+                    ex.GetType().Name);
+                return AutoEnableResult.BackendUnavailable();
+            }
+            catch (OperationCanceledException) when (provisioningCts.IsCancellationRequested)
+            {
+                // Keep the durable pre-call pending revocation record because remote writes
+                // may have started before timeout or host shutdown.
+                _logger.LogWarning(
+                    "Auto-enable timed out or was canceled by host shutdown for Silo user {SiloUserId} on backend {BackendId}; keeping pending revocation record",
+                    siloUserId,
+                    backend.Id);
+                return AutoEnableResult.BackendUnavailable();
+            }
+
+            UpsertEnabledUserCommand BuildUpsertCommand(string? groupId) =>
+                new(
+                    siloUserId,
+                    username,
+                    backend.Id,
+                    settings.DefaultStreamLimit,
+                    provisioned.DispatcharrUserId,
+                    provisioned.DispatcharrUsername,
+                    provisioned.ApiKey,
+                    provisioned.XcPassword,
+                    Actor: SystemActor,
+                    UpdateGroupId: groupId is not null,
+                    GroupId: groupId,
+                    AuditAction: AuditAction,
+                    InsertOnly: true,
+                    SyncedProviderList: effectiveProviderList);
+
+            StoredUserSummary created;
+            try
+            {
+                // Record target credentials write-ahead so a crash or commit failure cannot orphan them.
+                await _store.RecordPendingBackendRevocationAsync(
+                    siloUserId,
+                    backend.Id,
+                    provisioned.DispatcharrUserId,
+                    provisioned.DispatcharrUsername,
+                    CancellationToken.None);
 
                 try
                 {
                     created = await _store.UpsertEnabledUserAsync(
-                        BuildUpsertCommand(refreshedSettings.DefaultGroupId),
+                        BuildUpsertCommand(settings.DefaultGroupId),
                         CancellationToken.None);
                 }
                 catch (StoreGroupNotFoundException)
                 {
+                    InvalidateSettingsCache();
+                    var refreshedSettings = await _store.GetSettingsAsync(CancellationToken.None);
+                    if (!refreshedSettings.AutoEnable)
+                    {
+                        _logger.LogWarning(
+                            "Auto-enable for Silo user {SiloUserId} aborted after default group {GroupId} disappeared because auto_enable was disabled; rolling back Dispatcharr user {DispatcharrUserId}",
+                            siloUserId,
+                            settings.DefaultGroupId ?? "(none)",
+                            provisioned.DispatcharrUserId);
+                        await TryRollbackProvisionedUserAsync(
+                            _store,
+                            _provisioner,
+                            _logger,
+                            siloUserId,
+                            provisioned,
+                            backend);
+                        return AutoEnableResult.NotEnabled();
+                    }
+
+                    var refreshedGroup = refreshedSettings.DefaultGroupId is not null
+                        ? await _store.FindGroupAsync(refreshedSettings.DefaultGroupId, CancellationToken.None)
+                        : null;
+                    if (refreshedSettings.DefaultGroupId is not null && refreshedGroup is null)
+                    {
+                        _logger.LogWarning(
+                            "Auto-enable commit retry for Silo user {SiloUserId} failed because refreshed default group {GroupId} does not exist; rolling back Dispatcharr user {DispatcharrUserId}",
+                            siloUserId,
+                            refreshedSettings.DefaultGroupId,
+                            provisioned.DispatcharrUserId);
+                        await TryRollbackProvisionedUserAsync(
+                            _store,
+                            _provisioner,
+                            _logger,
+                            siloUserId,
+                            provisioned,
+                            backend);
+                        return AutoEnableResult.BackendUnavailable();
+                    }
+
+                    var refreshedProviderList = ProviderList.ResolveEffective(
+                        userList: null,
+                        refreshedGroup?.ProviderList);
+                    if (!Equals(refreshedProviderList, effectiveProviderList))
+                    {
+                        _logger.LogWarning(
+                            "Default group changed provider list while auto-enabling Silo user {SiloUserId}; rolling back Dispatcharr user {DispatcharrUserId}",
+                            siloUserId,
+                            provisioned.DispatcharrUserId);
+                        await TryRollbackProvisionedUserAsync(
+                            _store,
+                            _provisioner,
+                            _logger,
+                            siloUserId,
+                            provisioned,
+                            backend);
+                        return AutoEnableResult.BackendUnavailable();
+                    }
+
                     _logger.LogWarning(
-                        "Auto-enable commit retry for Silo user {SiloUserId} failed because refreshed default group {GroupId} does not exist; rolling back Dispatcharr user {DispatcharrUserId}",
+                        "Default group {OldGroupId} disappeared while auto-enabling Silo user {SiloUserId}; retrying commit once with refreshed group {NewGroupId}",
+                        settings.DefaultGroupId ?? "(none)",
                         siloUserId,
-                        refreshedSettings.DefaultGroupId ?? "(none)",
-                        provisioned.DispatcharrUserId);
-                    await TryRollbackProvisionedUserAsync(
-                        _store,
-                        _provisioner,
-                        _logger,
-                        siloUserId,
-                        provisioned,
-                        backend);
-                    return AutoEnableResult.BackendUnavailable();
+                        refreshedSettings.DefaultGroupId ?? "(none)");
+
+                    try
+                    {
+                        created = await _store.UpsertEnabledUserAsync(
+                            BuildUpsertCommand(refreshedSettings.DefaultGroupId),
+                            CancellationToken.None);
+                    }
+                    catch (StoreGroupNotFoundException)
+                    {
+                        _logger.LogWarning(
+                            "Auto-enable commit retry for Silo user {SiloUserId} failed because refreshed default group {GroupId} does not exist; rolling back Dispatcharr user {DispatcharrUserId}",
+                            siloUserId,
+                            refreshedSettings.DefaultGroupId ?? "(none)",
+                            provisioned.DispatcharrUserId);
+                        await TryRollbackProvisionedUserAsync(
+                            _store,
+                            _provisioner,
+                            _logger,
+                            siloUserId,
+                            provisioned,
+                            backend);
+                        return AutoEnableResult.BackendUnavailable();
+                    }
                 }
             }
-        }
-        catch (StoreUserAlreadyExistsException)
-        {
-            await TryRollbackProvisionedUserAsync(
-                _store,
-                _provisioner,
-                _logger,
-                siloUserId,
-                provisioned,
-                backend);
+            catch (StoreUserAlreadyExistsException)
+            {
+                await TryRollbackProvisionedUserAsync(
+                    _store,
+                    _provisioner,
+                    _logger,
+                    siloUserId,
+                    provisioned,
+                    backend);
 
-            var current = await _store.FindAsync(siloUserId, CancellationToken.None);
-            return current is { Enabled: true }
-                ? AutoEnableResult.Enabled(current)
+                var current = await _store.FindAsync(siloUserId, CancellationToken.None);
+                return current is { Enabled: true }
+                    ? AutoEnableResult.Enabled(current)
+                    : AutoEnableResult.NotEnabled();
+            }
+            catch
+            {
+                await TryRollbackProvisionedUserAsync(
+                    _store,
+                    _provisioner,
+                    _logger,
+                    siloUserId,
+                    provisioned,
+                    backend);
+                throw;
+            }
+
+            if (created.EffectiveProviderList is not null)
+            {
+                _copySync?.RequestSync(created.BackendId);
+                _userSync?.RequestSync(created.BackendId);
+            }
+
+            _logger.LogInformation(
+                "Auto-enabled Silo user {SiloUserId} on backend {BackendId} with streamLimit={StreamLimit} groupId={GroupId}",
+                created.SiloUserId,
+                created.BackendId,
+                created.StreamLimit,
+                created.GroupId ?? "(none)");
+
+            // Read through the auth query (which checks pending_auth_revocations and
+            // pending_backend_revocations) so the first request cannot disagree with later ones.
+            var enabledUser = await _store.FindAsync(siloUserId, CancellationToken.None);
+            return enabledUser is { Enabled: true }
+                ? AutoEnableResult.Enabled(enabledUser)
                 : AutoEnableResult.NotEnabled();
         }
-        catch
+        finally
         {
-            await TryRollbackProvisionedUserAsync(
-                _store,
-                _provisioner,
-                _logger,
-                siloUserId,
-                provisioned,
-                backend);
-            throw;
+            if (lockScope is not null)
+            {
+                await lockScope.DisposeAsync();
+            }
         }
-
-        _logger.LogInformation(
-            "Auto-enabled Silo user {SiloUserId} on backend {BackendId} with streamLimit={StreamLimit} groupId={GroupId}",
-            created.SiloUserId,
-            created.BackendId,
-            created.StreamLimit,
-            created.GroupId ?? "(none)");
-
-        // Read through the auth query (which checks pending_auth_revocations and
-        // pending_backend_revocations) so the first request cannot disagree with later ones.
-        var enabledUser = await _store.FindAsync(siloUserId, CancellationToken.None);
-        return enabledUser is { Enabled: true }
-            ? AutoEnableResult.Enabled(enabledUser)
-            : AutoEnableResult.NotEnabled();
     }
 
     internal static async Task<Exception?> RevokePendingBackendsAsync(

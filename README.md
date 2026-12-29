@@ -302,6 +302,7 @@ Cutoff and row rules:
 - Background recordings captured by Dispatcharr do not count toward stream or group limits; only client playback (live channels and recording playback) consumes slots.
 - Two family members watching the same channel use two stream slots (and two group slots if they share a group).
 - All stream, group, and DVR segment limits are tracked in memory per gateway process. One gateway instance is deployed; limits are not shared across multiple processes.
+- Only one gateway may manage a Dispatcharr server, because two would remove each other's copies.
 - `groupStreamLimit` on `/api/v1/me` (and `GET /admin/api/users`) is a fixed cap, not live remaining availability.
 
 ## Recordings

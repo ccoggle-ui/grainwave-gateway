@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -6,6 +7,7 @@ using Dapper;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Endpoints;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Provisioning;
 using Grainwave.LiveGateway.Storage;
 using Microsoft.AspNetCore.Builder;
@@ -1051,6 +1053,219 @@ public sealed class AutoEnableTests : IDisposable
         Assert.Null(await store.FindUserAsync("101"));
     }
 
+    [Fact]
+    public async Task AutoEnable_LocksDefaultGroup_SerializesWithGroupListChange_AndRequestsProviderSyncs()
+    {
+        var providersBackendsFile = Path.Combine(_tempDir, "backends-lock-providers.json");
+        File.WriteAllText(
+            providersBackendsFile,
+            """
+            [
+              {
+                "id": "main",
+                "name": "Primary Dispatcharr",
+                "baseUrl": "http://127.0.0.1:19191",
+                "adminApiKeyFile": "/secrets/synthetic-admin-key",
+                "channelProfileId": 1,
+                "providers": [
+                  {"id": "bluefire", "name": "BlueFire", "m3uAccountIds": [4]},
+                  {"id": "xtream", "name": "Xtream Live", "m3uAccountIds": [2]}
+                ]
+              }
+            ]
+            """);
+
+        var provisioner = new FakeProvisioner();
+        var copySync = new RecordingCopySync();
+        var userSync = new RecordingUserSync();
+        using var factory = CreateFactory(
+            provisioner,
+            backendsFile: providersBackendsFile,
+            copySync: copySync,
+            userSync: userSync);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+
+        string groupId;
+        using (var createGroup = await adminClient.PostAsJsonAsync(
+                   "/admin/api/groups",
+                   new { name = "Lock Group", streamLimit = 3 }))
+        {
+            Assert.Equal(HttpStatusCode.Created, createGroup.StatusCode);
+            using var doc = JsonDocument.Parse(await createGroup.Content.ReadAsStringAsync());
+            groupId = doc.RootElement.GetProperty("id").GetString()!;
+        }
+
+        using (var settings = await adminClient.PutAsJsonAsync(
+                   "/admin/api/settings",
+                   new
+                   {
+                       autoEnable = true,
+                       defaultStreamLimit = 2,
+                       defaultBackendId = "main",
+                       defaultGroupId = groupId,
+                       autoEnableAfterSiloUserId = 100,
+                   }))
+        {
+            Assert.Equal(HttpStatusCode.OK, settings.StatusCode);
+        }
+
+        var locks = factory.Services.GetRequiredService<UserAdminLockProvider>();
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var autoEnable = factory.Services.GetRequiredService<IAutoEnableService>();
+        var bluefire = ProviderList.Create(["bluefire"]);
+
+        // Hold the default group's lock (as SetGroupListAsync does) while auto-enable starts.
+        Task<AutoEnableResult> autoEnableTask;
+        await using (await locks.AcquireAsync([groupId], [], CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            autoEnableTask = autoEnable.TryAutoEnableAsync("101", "newbie");
+            await Task.Delay(100);
+            Assert.False(autoEnableTask.IsCompleted);
+            Assert.Equal(0, provisioner.EnsureCalls);
+
+            // Commit the group's new provider list before releasing the group lock.
+            await store.SetGroupProviderListAsync(new SetGroupProviderListCommand(groupId, bluefire, "admin"));
+        }
+
+        var result = await autoEnableTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(AutoEnableStatus.Enabled, result.Status);
+        Assert.Equal(bluefire, provisioner.LastEnsureRequest?.EffectiveProviderList);
+
+        var row = (await store.FindUserAsync("101"))!;
+        Assert.Equal(groupId, row.GroupId);
+        Assert.Equal(bluefire, row.EffectiveProviderList);
+        Assert.Equal(bluefire, row.SyncedProviderList);
+        Assert.False(row.SyncPending);
+        Assert.Contains("main", copySync.RequestedBackends);
+        Assert.Contains("main", userSync.RequestedBackends);
+    }
+
+    [Fact]
+    public async Task AutoEnable_DefaultGroupChangedWhileWaitingForLock_RetriesAndUsesNewGroup()
+    {
+        var providersBackendsFile = Path.Combine(_tempDir, "backends-retry-group.json");
+        File.WriteAllText(
+            providersBackendsFile,
+            """
+            [
+              {
+                "id": "main",
+                "name": "Primary Dispatcharr",
+                "baseUrl": "http://127.0.0.1:19191",
+                "adminApiKeyFile": "/secrets/synthetic-admin-key",
+                "channelProfileId": 1,
+                "providers": [
+                  {"id": "bluefire", "name": "BlueFire", "m3uAccountIds": [4]},
+                  {"id": "xtream", "name": "Xtream Live", "m3uAccountIds": [2]}
+                ]
+              }
+            ]
+            """);
+
+        var provisioner = new FakeProvisioner();
+        var copySync = new RecordingCopySync();
+        var userSync = new RecordingUserSync();
+        using var factory = CreateFactory(
+            provisioner,
+            backendsFile: providersBackendsFile,
+            copySync: copySync,
+            userSync: userSync);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var locks = factory.Services.GetRequiredService<UserAdminLockProvider>();
+        var autoEnable = factory.Services.GetRequiredService<IAutoEnableService>();
+
+        var g1 = await store.CreateGroupAsync(new CreateStreamGroupCommand("Group 1", 2, "admin"));
+        var g2 = await store.CreateGroupAsync(new CreateStreamGroupCommand("Group 2", 3, "admin"));
+        var xtream = ProviderList.Create(["xtream"]);
+        await store.SetGroupProviderListAsync(new SetGroupProviderListCommand(g2.Id, xtream, "admin"));
+
+        using (var initial = await adminClient.PutAsJsonAsync(
+                   "/admin/api/settings",
+                   new
+                   {
+                       autoEnable = true,
+                       defaultStreamLimit = 2,
+                       defaultBackendId = "main",
+                       defaultGroupId = g1.Id,
+                       autoEnableAfterSiloUserId = 100,
+                   }))
+        {
+            Assert.Equal(HttpStatusCode.OK, initial.StatusCode);
+        }
+
+        Task<AutoEnableResult> autoEnableTask;
+        await using (await locks.AcquireAsync([g1.Id], [], CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            autoEnableTask = autoEnable.TryAutoEnableAsync("101", "newbie");
+            await Task.Delay(100);
+            Assert.False(autoEnableTask.IsCompleted);
+
+            // Switch default group from g1 to g2 while auto-enable is waiting on g1's lock.
+            using var updated = await adminClient.PutAsJsonAsync(
+                "/admin/api/settings",
+                new
+                {
+                    autoEnable = true,
+                    defaultStreamLimit = 2,
+                    defaultBackendId = "main",
+                    defaultGroupId = g2.Id,
+                    autoEnableAfterSiloUserId = 100,
+                }).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        }
+
+        var result = await autoEnableTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(AutoEnableStatus.Enabled, result.Status);
+        Assert.Equal(xtream, provisioner.LastEnsureRequest?.EffectiveProviderList);
+
+        var row = (await store.FindUserAsync("101"))!;
+        Assert.Equal(g2.Id, row.GroupId);
+        Assert.Equal(xtream, row.EffectiveProviderList);
+        Assert.Equal(xtream, row.SyncedProviderList);
+        Assert.Contains("main", copySync.RequestedBackends);
+        Assert.Contains("main", userSync.RequestedBackends);
+    }
+
+    [Fact]
+    public async Task PutSettings_HoldsTargetGroupLockWhileCheckingAndSaving()
+    {
+        var provisioner = new FakeProvisioner();
+        using var factory = CreateFactory(provisioner);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        var locks = factory.Services.GetRequiredService<UserAdminLockProvider>();
+
+        var group = await store.CreateGroupAsync(new CreateStreamGroupCommand("Target Pool", 2, "admin"));
+
+        Task<HttpResponseMessage> putTask;
+        await using (await locks.AcquireAsync([group.Id], [], CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            putTask = adminClient.PutAsJsonAsync(
+                "/admin/api/settings",
+                new
+                {
+                    autoEnable = true,
+                    defaultStreamLimit = 2,
+                    defaultBackendId = "main",
+                    defaultGroupId = group.Id,
+                    autoEnableAfterSiloUserId = 100,
+                });
+
+            await Task.Delay(100);
+            Assert.False(putTask.IsCompleted);
+
+            // Set an incompatible provider list on the group before releasing the group lock.
+            await store.SetGroupProviderListAsync(
+                new SetGroupProviderListCommand(group.Id, ProviderList.Create(["bluefire"]), "admin"));
+        }
+
+        using var response = await putTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(GatewayProblemCodes.InvalidProviders, await ReadProblemCodeAsync(response));
+        Assert.Null((await store.GetSettingsAsync()).DefaultGroupId);
+    }
+
     public void Dispose()
     {
         try
@@ -1069,7 +1284,9 @@ public sealed class AutoEnableTests : IDisposable
     private WebApplicationFactory<Program> CreateFactory(
         IDispatcharrProvisioner provisioner,
         Func<IGatewayStore, IGatewayStore>? wrapStore = null,
-        string? backendsFile = null)
+        string? backendsFile = null,
+        IProviderCopySync? copySync = null,
+        IProviderUserSync? userSync = null)
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -1090,6 +1307,16 @@ public sealed class AutoEnableTests : IDisposable
                 services.AddSingleton<ISiloAccountApi>(new SyntheticSiloAccountApi());
                 services.RemoveAll<IDispatcharrProvisioner>();
                 services.AddSingleton(provisioner);
+                if (copySync is not null)
+                {
+                    services.RemoveAll<IProviderCopySync>();
+                    services.AddSingleton(copySync);
+                }
+                if (userSync is not null)
+                {
+                    services.RemoveAll<IProviderUserSync>();
+                    services.AddSingleton(userSync);
+                }
                 if (wrapStore is not null)
                 {
                     services.RemoveAll<IGatewayStore>();
@@ -1280,6 +1507,30 @@ public sealed class AutoEnableTests : IDisposable
         public Task<bool> DeleteGroupAsync(string groupId, string actor, string? reportedActor = null, CancellationToken cancellationToken = default) => inner.DeleteGroupAsync(groupId, actor, reportedActor, cancellationToken);
         public Task<GatewaySettings> GetSettingsAsync(CancellationToken cancellationToken = default) => inner.GetSettingsAsync(cancellationToken);
         public Task<GatewaySettings> UpdateSettingsAsync(UpdateGatewaySettingsCommand command, CancellationToken cancellationToken = default) => inner.UpdateSettingsAsync(command, cancellationToken);
+    }
+
+    private sealed class RecordingCopySync : IProviderCopySync
+    {
+        public event EventHandler<ProviderListProfileChangedEventArgs>? ListProfileChanged { add { } remove { } }
+
+        public ConcurrentQueue<string> RequestedBackends { get; } = new();
+
+        public void RequestSync(string backendId) => RequestedBackends.Enqueue(backendId);
+
+        public ProviderCopySyncStatus? GetStatus(string backendId) => null;
+    }
+
+    private sealed class RecordingUserSync : IProviderUserSync
+    {
+        public ConcurrentQueue<string> RequestedBackends { get; } = new();
+
+        public void RequestSync(string backendId) => RequestedBackends.Enqueue(backendId);
+
+        public Task<bool> SyncUsersAsync(
+            IReadOnlyCollection<string> siloUserIds,
+            TimeSpan timeout,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
     }
 
     private sealed class SettingsSpyStore(
