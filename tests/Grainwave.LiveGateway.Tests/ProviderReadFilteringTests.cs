@@ -1301,6 +1301,12 @@ public sealed class ProviderReadFilteringTests : IDisposable
 
         public event EventHandler<ChannelStreamIndexChangedEventArgs>? SnapshotChanged;
 
+        public event EventHandler<ChannelStreamIndexRefreshCompletedEventArgs>? RefreshCompleted
+        {
+            add { }
+            remove { }
+        }
+
         public void SetSnapshot(ChannelStreamIndexSnapshot snapshot)
         {
             _snapshots[snapshot.BackendId] = snapshot;
