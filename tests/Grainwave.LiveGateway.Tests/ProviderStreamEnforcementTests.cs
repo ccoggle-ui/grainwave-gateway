@@ -668,7 +668,7 @@ public sealed class ProviderStreamEnforcementTests : IDisposable
         {
             ["alice"] = new LiveTvUser("alice", "alice", true, "alpha", 10, EffectiveProviderList: BluefireThenXtream),
             ["bob"] = new LiveTvUser("bob", "bob", true, "alpha", 10, EffectiveProviderList: null),
-            ["charlie"] = new LiveTvUser("charlie", "charlie", true, "alpha", 10, EffectiveProviderList: null),
+            ["charlie"] = new LiveTvUser("charlie", "charlie", true, "alpha", 10, EffectiveProviderList: BluefireThenXtream),
         };
         var registry = new ActiveStreamRegistry(maxStreams: 20);
         var logger = new CapturingLogger<ProviderStreamSweepService>();
@@ -706,7 +706,7 @@ public sealed class ProviderStreamEnforcementTests : IDisposable
         var bobUnlimited = registry.TryRegister("bob", 10).Registration!;
         registry.SetResolvedChannel(bobUnlimited, "alpha", 102, 102);
 
-        // 7. Charlie (list removed) on source 102 -> MUST STAY ALIVE.
+        // 7. Charlie starts limited on clean source 102; after an initial sweep, his list is removed -> MUST STAY ALIVE.
         var charlieCleared = registry.TryRegister("charlie", 10).Registration!;
         registry.SetResolvedChannel(charlieCleared, "alpha", 102, 102);
 
@@ -720,9 +720,28 @@ public sealed class ProviderStreamEnforcementTests : IDisposable
         Assert.Equal(102, aliceCopy.SourceChannelId);
         Assert.Equal(9002, aliceCopy.UpstreamChannelId);
 
+        // First sweep with clean channels while Charlie still has a list -> nothing cancelled.
         streamIndex.Snapshot = ChannelStreamIndexSnapshot.Create(
             "alpha",
             version: 1,
+            clock.GetUtcNow(),
+            new Dictionary<int, ChannelStreamsEntry>
+            {
+                [101] = new(101, 101, [new(11, 4)]),
+                [102] = new(102, 102, [new(12, 4)]),
+                [103] = new(103, 103, [new(14, 4)]),
+                [104] = new(104, 104, [new(18, 4)]),
+                [105] = new(105, 105, [new(16, 4)]),
+            });
+        Assert.Equal(0, await sweep.SweepBackendAsync("alpha"));
+        Assert.Equal(1, userStore.CallCount("charlie"));
+
+        // Remove Charlie's list before channel 102 gains disallowed acct 3.
+        userStore["charlie"] = userStore["charlie"] with { EffectiveProviderList = null };
+
+        streamIndex.Snapshot = ChannelStreamIndexSnapshot.Create(
+            "alpha",
+            version: 2,
             clock.GetUtcNow(),
             new Dictionary<int, ChannelStreamsEntry>
             {
@@ -733,6 +752,10 @@ public sealed class ProviderStreamEnforcementTests : IDisposable
 
         dispatcharr.SetSingleChannelException(104, new DispatcharrClientException("Dispatcharr timeout", HttpStatusCode.BadGateway));
         dispatcharr.SetSingleChannel(105, ChannelDto(105, 105, (16, 4), (17, 3)));
+
+        var aliceCallsBefore = userStore.CallCount("alice");
+        var bobCallsBefore = userStore.CallCount("bob");
+        var charlieCallsBefore = userStore.CallCount("charlie");
 
         var cancelled = await sweep.SweepBackendAsync("alpha");
         Assert.Equal(2, cancelled);
@@ -748,9 +771,9 @@ public sealed class ProviderStreamEnforcementTests : IDisposable
         Assert.False(dvrReg.IsCancellationRequested);
 
         // Each user's list was read exactly ONCE per sweep despite Alice having 4 source candidates.
-        Assert.Equal(1, userStore.CallCount("alice"));
-        Assert.Equal(1, userStore.CallCount("bob"));
-        Assert.Equal(1, userStore.CallCount("charlie"));
+        Assert.Equal(aliceCallsBefore + 1, userStore.CallCount("alice"));
+        Assert.Equal(bobCallsBefore + 1, userStore.CallCount("bob"));
+        Assert.Equal(charlieCallsBefore + 1, userStore.CallCount("charlie"));
 
         // Unavailable fresh read was logged at Warning level.
         Assert.Contains(logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("104", StringComparison.Ordinal));
@@ -894,6 +917,308 @@ public sealed class ProviderStreamEnforcementTests : IDisposable
 
         Assert.Empty(resolver.FreshCalls);
         Assert.Empty(resolver.SnapshotCalls);
+    }
+
+    [Fact]
+    public async Task HlsRelay_StalledUpstreamOpen_DoesNotBlockOtherSessions_DeduplicatesSameToken_AndTimesOutAfter20Seconds()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        var catalog = CreateCatalog("alpha", 101, 102);
+
+        var aliceOpenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var charlieOpenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCharlieOpen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var charlieOpenCount = 0;
+
+        var upstream = new StubUpstreamHandler(async (req, ct) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.Contains("/gw-42/", StringComparison.Ordinal) && path.EndsWith("/101.m3u8", StringComparison.Ordinal))
+            {
+                aliceOpenStarted.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }
+
+            if (path.Contains("/gw-43/", StringComparison.Ordinal) && path.EndsWith("/102.m3u8", StringComparison.Ordinal))
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri("/proxy/hls/up-bob-fast/index.m3u8", UriKind.Relative);
+                return redirect;
+            }
+
+            if (path.Contains("/gw-44/", StringComparison.Ordinal) && path.EndsWith("/102.m3u8", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref charlieOpenCount);
+                charlieOpenStarted.TrySetResult();
+                await releaseCharlieOpen.Task.WaitAsync(ct);
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri("/proxy/hls/up-charlie-once/index.m3u8", UriKind.Relative);
+                return redirect;
+            }
+
+            if (path is "/proxy/hls/up-bob-fast/index.m3u8" or "/proxy/hls/up-charlie-once/index.m3u8")
+            {
+                return PlaylistResponse();
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var factory = CreateFactory(clock: clock, catalog: catalog, upstream: upstream);
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 2);
+        await EnableUserAsync(factory, "43", "bob", "alpha", streamLimit: 2);
+        await EnableUserAsync(factory, "44", "charlie", "alpha", streamLimit: 2);
+
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var bob = CreateClientForPort(factory, PublicPort, BobToken);
+        using var charlie = CreateClientForPort(factory, PublicPort, CharlieToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+        var hlsRelay = factory.Services.GetRequiredService<HlsRelay>();
+
+        var (aliceUrl, _) = await IssueStreamAsync(alice, 101, format: "hls");
+        var (bobUrl, _) = await IssueStreamAsync(bob, 102, format: "hls");
+        var (charlieUrl, _) = await IssueStreamAsync(charlie, 102, format: "hls");
+
+        // 1) Alice's upstream HLS open stalls.
+        var aliceTask = anon.GetAsync(new Uri(aliceUrl).PathAndQuery);
+        await aliceOpenStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // 2) While Alice is stalled, Bob starts his HLS session immediately without blocking.
+        using (var bobRes = await anon.GetAsync(new Uri(bobUrl).PathAndQuery).WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            Assert.Equal(HttpStatusCode.OK, bobRes.StatusCode);
+        }
+
+        // 3) Two concurrent requests for Charlie's SAME token still create only one session,
+        //    and a third aborted waiter cleans up cleanly without racing semaphore disposal.
+        var charliePath = new Uri(charlieUrl).PathAndQuery;
+        var charlieFirst = anon.GetAsync(charliePath);
+        await charlieOpenStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var charlieSecond = anon.GetAsync(charliePath);
+        using var waiterCts = new CancellationTokenSource();
+        var charlieAborted = anon.GetAsync(charliePath, waiterCts.Token);
+        await Task.Delay(50);
+        waiterCts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => charlieAborted.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        releaseCharlieOpen.TrySetResult();
+        using var charlieRes1 = await charlieFirst.WaitAsync(TimeSpan.FromSeconds(5));
+        using var charlieRes2 = await charlieSecond.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(HttpStatusCode.OK, charlieRes1.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, charlieRes2.StatusCode);
+        Assert.Equal(1, Volatile.Read(ref charlieOpenCount));
+
+        // 4) Advancing the clock to UpstreamOpenTimeoutSeconds (20 s) bounds Alice's stalled open,
+        //    returns 503 backend_unavailable, releases her slot, and leaves zero leaked gates.
+        clock.Advance(TimeSpan.FromSeconds(HlsRelay.UpstreamOpenTimeoutSeconds));
+        using var aliceRes = await aliceTask.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, aliceRes.StatusCode);
+        Assert.Equal(StreamRelayError.BackendUnavailable, await ReadRelayReasonAsync(aliceRes));
+        Assert.Equal(0, registry.ActiveCountForUser("42"));
+        Assert.Equal(0, hlsRelay.CreateGateCount);
+    }
+
+    [Fact]
+    public async Task Handover_TsToHls_ProviderDeniedEndsReplacedTsStream_WhileTemporarilyUnavailableAndAbortReturnSlot()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        var catalog = CreateCatalog("alpha", 101);
+
+        var resolveMode = "allow";
+        var resolverEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resolver = new AsyncStubProviderChannelResolver(async (_, _, channelId, ct) =>
+        {
+            if (channelId != 101)
+            {
+                return ProviderChannelResolution.Denied;
+            }
+
+            if (resolveMode == "abort")
+            {
+                resolverEntered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }
+
+            return resolveMode switch
+            {
+                "allow" => ProviderChannelResolution.Source(101),
+                "denied" => ProviderChannelResolution.Denied,
+                "unavailable" => ProviderChannelResolution.TemporarilyUnavailable,
+                _ => ProviderChannelResolution.Denied,
+            };
+        });
+
+        var tsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseTs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var upstream = new StubUpstreamHandler((req, ct) =>
+        {
+            if (req.RequestUri!.AbsolutePath.EndsWith("/101.ts", StringComparison.Ordinal))
+            {
+                tsStarted.TrySetResult();
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StreamContent(new WaitThenEndStream(releaseTs.Task, ct)),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        });
+
+        using var factory = CreateFactory(clock: clock, catalog: catalog, upstream: upstream, providerResolver: resolver);
+        await EnableUserAsync(factory, "42", "alice", "alpha", streamLimit: 1);
+        await SetUserProviderListAsync(factory, "42", BluefireOnly);
+
+        using var alice = CreateClientForPort(factory, PublicPort, AliceToken);
+        using var anon = CreateClientForPort(factory, PublicPort, token: null);
+        var registry = factory.Services.GetRequiredService<ActiveStreamRegistry>();
+
+        // --- Case 1: Denied ends the replaced .ts stream too ---
+        var (ts1Url, _) = await IssueStreamAsync(alice, 101);
+        using var ts1Res = await anon.GetAsync(new Uri(ts1Url).PathAndQuery, HttpCompletionOption.ResponseHeadersRead)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(HttpStatusCode.OK, ts1Res.StatusCode);
+        await tsStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var ts1Drain = DrainAsync(ts1Res);
+
+        var (hls1Url, _) = await IssueStreamAsync(alice, 101, format: "hls", replaces: ExtractTsToken(ts1Url));
+        resolveMode = "denied";
+
+        using (var deniedRes = await anon.GetAsync(new Uri(hls1Url).PathAndQuery).WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, deniedRes.StatusCode);
+            Assert.Equal(StreamRelayError.BackendUnavailable, await ReadRelayReasonAsync(deniedRes));
+        }
+
+        await ts1Drain.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, registry.ActiveCount);
+
+        // --- Case 2: TemporarilyUnavailable returns the slot to the replaced .ts stream ---
+        resolveMode = "allow";
+        tsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        releaseTs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var (ts2Url, _) = await IssueStreamAsync(alice, 101);
+        using var ts2Res = await anon.GetAsync(new Uri(ts2Url).PathAndQuery, HttpCompletionOption.ResponseHeadersRead)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(HttpStatusCode.OK, ts2Res.StatusCode);
+        await tsStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var ts2Drain = DrainAsync(ts2Res);
+
+        var (hls2Url, _) = await IssueStreamAsync(alice, 101, format: "hls", replaces: ExtractTsToken(ts2Url));
+        resolveMode = "unavailable";
+
+        using (var unavailRes = await anon.GetAsync(new Uri(hls2Url).PathAndQuery).WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailRes.StatusCode);
+            Assert.Equal(StreamRelayError.BackendUnavailable, await ReadRelayReasonAsync(unavailRes));
+        }
+
+        Assert.Equal(1, registry.ActiveCount);
+        Assert.False(ts2Drain.IsCompleted);
+
+        // --- Case 3: RequestAborted during lookup returns the slot to the same replaced .ts stream ---
+        resolveMode = "allow";
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var (hls3Url, _) = await IssueStreamAsync(alice, 101, format: "hls", replaces: ExtractTsToken(ts2Url));
+        resolveMode = "abort";
+
+        using var abortCts = new CancellationTokenSource();
+        var abortedTask = anon.GetAsync(new Uri(hls3Url).PathAndQuery, abortCts.Token);
+        await resolverEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        abortCts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => abortedTask.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        // Wait briefly for server-side finally block to return the slot.
+        await Task.Delay(50);
+        Assert.Equal(1, registry.ActiveCount);
+        Assert.False(ts2Drain.IsCompleted);
+
+        releaseTs.TrySetResult();
+        await ts2Drain.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, registry.ActiveCount);
+    }
+
+    [Fact]
+    public async Task Sweep_CancelsLimitedSourceStreamsWhenSnapshotExpiredOrBackendRemovedAndFreshReadFails_LeavesCopiesAndUnlimitedAlone()
+    {
+        var backend = new DispatcharrBackendConfig(
+            "alpha",
+            "Alpha",
+            BackendBaseUrl,
+            _alphaKeyFile,
+            ChannelProfileId: 1,
+            Providers: AlphaProviders);
+        var backends = new StubBackendRegistry(backend);
+
+        var streamIndex = new ManualStreamIndex { Snapshot = null };
+        var dispatcharr = new FakeProviderDispatcharrClient();
+        dispatcharr.SetSingleChannelException(101, new DispatcharrClientException("Dispatcharr down", HttpStatusCode.BadGateway));
+        dispatcharr.SetSingleChannel(102, ChannelDto(102, 102, (20, 4)));
+
+        var userStore = new CountingUserStore
+        {
+            ["alice"] = new LiveTvUser("alice", "alice", true, "alpha", 10, EffectiveProviderList: BluefireOnly),
+            ["bob"] = new LiveTvUser("bob", "bob", true, "alpha", 10, EffectiveProviderList: null),
+        };
+        var registry = new ActiveStreamRegistry(maxStreams: 20);
+        var logger = new CapturingLogger<ProviderStreamSweepService>();
+
+        var sweep = new ProviderStreamSweepService(
+            streamIndex,
+            backends,
+            dispatcharr,
+            userStore,
+            logger,
+            registry);
+
+        // Expired snapshot on "alpha":
+        var aliceExpiredFail = registry.TryRegister("alice", 10).Registration!;
+        registry.SetResolvedChannel(aliceExpiredFail, "alpha", 101, 101);
+
+        var aliceExpiredFreshOk = registry.TryRegister("alice", 10).Registration!;
+        registry.SetResolvedChannel(aliceExpiredFreshOk, "alpha", 102, 102);
+
+        var aliceCopy = registry.TryRegister("alice", 10).Registration!;
+        registry.SetResolvedChannel(aliceCopy, "alpha", 101, 9001);
+
+        var bobUnlimited = registry.TryRegister("bob", 10).Registration!;
+        registry.SetResolvedChannel(bobUnlimited, "alpha", 101, 101);
+
+        var cancelledAlpha = await sweep.SweepBackendAsync("alpha").WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, cancelledAlpha);
+        Assert.True(aliceExpiredFail.IsCancellationRequested);
+        Assert.False(aliceExpiredFreshOk.IsCancellationRequested);
+        Assert.False(aliceCopy.IsCancellationRequested);
+        Assert.False(bobUnlimited.IsCancellationRequested);
+
+        // Backend removed from configuration ("gone"):
+        var aliceGoneSource = registry.TryRegister("alice", 10).Registration!;
+        registry.SetResolvedChannel(aliceGoneSource, "gone", 101, 101);
+
+        var aliceGoneCopy = registry.TryRegister("alice", 10).Registration!;
+        registry.SetResolvedChannel(aliceGoneCopy, "gone", 101, 9002);
+
+        var bobGoneUnlimited = registry.TryRegister("bob", 10).Registration!;
+        registry.SetResolvedChannel(bobGoneUnlimited, "gone", 101, 101);
+
+        var cancelledGone = await sweep.SweepBackendAsync("gone").WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, cancelledGone);
+        Assert.True(aliceGoneSource.IsCancellationRequested);
+        Assert.False(aliceGoneCopy.IsCancellationRequested);
+        Assert.False(bobGoneUnlimited.IsCancellationRequested);
+
+        await aliceExpiredFail.DisposeAsync();
+        await aliceExpiredFreshOk.DisposeAsync();
+        await aliceCopy.DisposeAsync();
+        await bobUnlimited.DisposeAsync();
+        await aliceGoneSource.DisposeAsync();
+        await aliceGoneCopy.DisposeAsync();
+        await bobGoneUnlimited.DisposeAsync();
     }
 
     public void Dispose()
@@ -1221,6 +1546,40 @@ public sealed class ProviderStreamEnforcementTests : IDisposable
             FreshCalls.Enqueue((backendId, effectiveList, sourceChannelId));
             return Task.FromResult(resolve(backendId, effectiveList, sourceChannelId));
         }
+
+        public Task<AllowedSourceChannels> GetAllowedSourceChannelsAsync(
+            string backendId,
+            ProviderList effectiveList,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<WantedProviderCopy>> GetWantedCopiesAsync(
+            string backendId,
+            ProviderList effectiveList,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class AsyncStubProviderChannelResolver(
+        Func<string, ProviderList, int, CancellationToken, Task<ProviderChannelResolution>> resolve) : IProviderChannelResolver
+    {
+        public Task<ProviderChannelResolution> ResolveFromSnapshotAsync(
+            string backendId,
+            ProviderList? effectiveList,
+            int sourceChannelId,
+            CancellationToken cancellationToken = default) =>
+            effectiveList is null
+                ? Task.FromResult(ProviderChannelResolution.Source(sourceChannelId))
+                : resolve(backendId, effectiveList, sourceChannelId, cancellationToken);
+
+        public Task<ProviderChannelResolution> ResolveFreshAsync(
+            string backendId,
+            ProviderList? effectiveList,
+            int sourceChannelId,
+            CancellationToken cancellationToken = default) =>
+            effectiveList is null
+                ? Task.FromResult(ProviderChannelResolution.Source(sourceChannelId))
+                : resolve(backendId, effectiveList, sourceChannelId, cancellationToken);
 
         public Task<AllowedSourceChannels> GetAllowedSourceChannelsAsync(
             string backendId,

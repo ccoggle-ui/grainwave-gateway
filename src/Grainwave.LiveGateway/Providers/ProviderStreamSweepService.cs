@@ -150,6 +150,7 @@ public sealed class ProviderStreamSweepService : BackgroundService
         var backend = _backendRegistry.Find(backendId);
         var snapshot = _streamIndex.GetSnapshot(backendId);
         var usableSnapshot = snapshot is { Stale: false } ? snapshot : null;
+        var failClosedOnUnavailable = backend is null || snapshot is null;
 
         Dictionary<int, FreshChannelLookup>? freshReads = null;
         var cancelledCount = 0;
@@ -159,6 +160,7 @@ public sealed class ProviderStreamSweepService : BackgroundService
             var (candidate, effectiveList) = limitedCandidates[i];
             ChannelStreamsEntry? entry = null;
             var channelDeleted = false;
+            var unavailableFailClosed = false;
 
             if (usableSnapshot is not null
                 && usableSnapshot.Channels.TryGetValue(candidate.SourceChannelId, out var snapshotEntry))
@@ -170,16 +172,25 @@ public sealed class ProviderStreamSweepService : BackgroundService
                 freshReads ??= new Dictionary<int, FreshChannelLookup>();
                 if (!freshReads.TryGetValue(candidate.SourceChannelId, out var lookup))
                 {
-                    lookup = await ReadFreshChannelAsync(backend, backendId, candidate.SourceChannelId, cancellationToken);
+                    lookup = await ReadFreshChannelAsync(
+                        backend,
+                        backendId,
+                        candidate.SourceChannelId,
+                        failClosedOnUnavailable,
+                        cancellationToken);
                     freshReads[candidate.SourceChannelId] = lookup;
                 }
 
                 if (lookup.Unavailable)
                 {
-                    continue;
-                }
+                    if (!failClosedOnUnavailable)
+                    {
+                        continue;
+                    }
 
-                if (lookup.Entry is null)
+                    unavailableFailClosed = true;
+                }
+                else if (lookup.Entry is null)
                 {
                     channelDeleted = true;
                 }
@@ -189,7 +200,8 @@ public sealed class ProviderStreamSweepService : BackgroundService
                 }
             }
 
-            var shouldCancel = channelDeleted
+            var shouldCancel = unavailableFailClosed
+                || channelDeleted
                 || ProviderChannelResolver.IsTeamarrChannelNumber(entry!.ChannelNumber)
                 || ProviderChannelResolver.HasDisallowedStream(effectiveList, backend?.Providers, entry);
 
@@ -298,12 +310,13 @@ public sealed class ProviderStreamSweepService : BackgroundService
         DispatcharrBackendConfig? backend,
         string backendId,
         int sourceChannelId,
+        bool failClosedOnUnavailable,
         CancellationToken cancellationToken)
     {
         if (backend is null)
         {
             _logger.LogWarning(
-                "Provider stream sweep could not read channel {ChannelId} because backend {BackendId} is not configured; leaving stream active",
+                "Provider stream sweep could not read channel {ChannelId} because backend {BackendId} is not configured; cancelling limited source streams",
                 sourceChannelId,
                 backendId);
             return FreshChannelLookup.NotAvailable;
@@ -338,7 +351,9 @@ public sealed class ProviderStreamSweepService : BackgroundService
         catch (Exception ex) when (ex is DispatcharrClientException or HttpRequestException or IOException or JsonException or NotSupportedException)
         {
             _logger.LogWarning(
-                "Provider stream sweep fresh read failed for backend {BackendId} channel {ChannelId}; leaving stream active: {ErrorType}",
+                failClosedOnUnavailable
+                    ? "Provider stream sweep fresh read failed for backend {BackendId} channel {ChannelId} with expired snapshot; cancelling limited source streams: {ErrorType}"
+                    : "Provider stream sweep fresh read failed for backend {BackendId} channel {ChannelId}; leaving stream active: {ErrorType}",
                 backendId,
                 sourceChannelId,
                 ex.GetType().Name);

@@ -310,9 +310,38 @@ public sealed class SiloAuthHandlerTests
         Assert.Equal("Bearer [redacted]", enricher.Enrich("Bearer abc.def-123"));
         Assert.Equal("GET /stream/[redacted] 200", enricher.Enrich("GET /stream/abc.def-123.ts 200"));
         Assert.Equal(
+            "GET http://dispatcharr.lan:9191/live/[redacted]/[redacted]/[redacted] 200",
+            enricher.Enrich("GET http://dispatcharr.lan:9191/live/grainwave_42/xc-secret/9001.ts 200"));
+        Assert.Equal(
+            "GET http://dispatcharr.lan:9191/live/[redacted]/[redacted]/[redacted]?output_profile=2 302",
+            enricher.Enrich("GET http://dispatcharr.lan:9191/live/grainwave_42/xc-secret/9001.m3u8?output_profile=2 302"));
+        Assert.Equal(
             "GET /livetv/api/v1/me?token=[redacted] 401",
             enricher.Enrich("GET /livetv/api/v1/me?token=abc.def-123 401"));
         Assert.Equal("plain message", enricher.Enrich("plain message"));
+    }
+
+    [Fact]
+    public void RedactionEnricher_RedactsLiveUpstreamChannelSegmentInEscapedAndEncodedForms()
+    {
+        var enricher = new TokenRedactionEnricher();
+        var inputs = new[]
+        {
+            "Sending HTTP request GET http://127.0.0.1:9191/live/grainwave_42/xc-pass-secret/9001.ts",
+            "Sending HTTP request GET http://127.0.0.1:9191/live/grainwave_42/xc-pass-secret/9001.m3u8?output_profile=3",
+            """{"url":"http://127.0.0.1:9191/live/grainwave_42/xc-pass-secret/9001.ts"}""",
+            "GET http://127.0.0.1:9191%2Flive%2Fgrainwave_42%2Fxc-pass-secret%2F9001.ts",
+        };
+
+        foreach (var input in inputs)
+        {
+            var redacted = enricher.Enrich(input);
+            Assert.DoesNotContain("grainwave_42", redacted, StringComparison.Ordinal);
+            Assert.DoesNotContain("xc-pass-secret", redacted, StringComparison.Ordinal);
+            Assert.DoesNotContain("9001", redacted, StringComparison.Ordinal);
+            Assert.Contains("[redacted]", redacted, StringComparison.Ordinal);
+            Assert.Equal(redacted, enricher.Enrich(redacted));
+        }
     }
 
     [Fact]

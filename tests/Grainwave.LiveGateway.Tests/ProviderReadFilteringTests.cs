@@ -962,14 +962,25 @@ public sealed class ProviderReadFilteringTests : IDisposable
         var r1Again = await filter1.FilterAsync(user, snapshot);
         Assert.Same(r1.Snapshot, r1Again.Snapshot);
 
-        // More than 256 distinct base ETags stays bounded without error.
+        // More than 256 distinct base ETags evicts older cached entries while keeping recent ones.
+        ChannelCatalogSnapshot? lastInput = null;
+        ProviderCatalogFilterResult? lastResult = null;
         for (var i = 0; i < 300; i++)
         {
-            var next = BuildTwoProviderCatalogSnapshot($"alpha-etag-{i}");
-            var res = await filter1.FilterAsync(user, next);
-            Assert.True(res.IsAvailable);
-            Assert.Single(res.Snapshot!.Channels);
+            lastInput = BuildTwoProviderCatalogSnapshot($"alpha-etag-{i}");
+            lastResult = await filter1.FilterAsync(user, lastInput);
+            Assert.True(lastResult.IsAvailable);
+            Assert.Single(lastResult.Snapshot!.Channels);
         }
+
+        // The most recent entry is still cached, whereas the original entry was evicted by the bound.
+        var lastAgain = await filter1.FilterAsync(user, lastInput!);
+        Assert.Same(lastResult!.Snapshot, lastAgain.Snapshot);
+
+        var r1AfterEviction = await filter1.FilterAsync(user, snapshot);
+        Assert.True(r1AfterEviction.IsAvailable);
+        Assert.NotSame(r1.Snapshot, r1AfterEviction.Snapshot);
+        Assert.Equal(r1.Snapshot.ETag, r1AfterEviction.Snapshot!.ETag);
     }
 
     private async Task<WebApplicationFactory<Program>> StartAsync()
