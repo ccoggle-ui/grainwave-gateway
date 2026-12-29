@@ -4,11 +4,13 @@ using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Catalog;
 using Grainwave.LiveGateway.Configuration;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Provisioning;
 using Grainwave.LiveGateway.Storage;
 using Grainwave.LiveGateway.Streams;
@@ -49,9 +51,11 @@ public static class AdminEndpoints
         adminApi.MapGet("/users", GetUsersAsync);
         adminApi.MapPut("/users/{siloUserId}", PutUserAsync);
         adminApi.MapPut("/users/{siloUserId}/group", PutUserGroupAsync);
+        adminApi.MapPut("/users/{siloUserId}/providers", PutUserProvidersAsync);
         adminApi.MapGet("/groups", GetGroupsAsync);
         adminApi.MapPost("/groups", PostGroupAsync);
         adminApi.MapPut("/groups/{groupId}", PutGroupAsync);
+        adminApi.MapPut("/groups/{groupId}/providers", PutGroupProvidersAsync);
         adminApi.MapDelete("/groups/{groupId}", DeleteGroupAsync);
         adminApi.MapGet("/settings", GetSettingsAsync);
         adminApi.MapPut("/settings", PutSettingsAsync);
@@ -289,9 +293,62 @@ public static class AdminEndpoints
 
         var ifMatch = ParseIfMatch(httpContext.Request.Headers[HeaderNames.IfMatch]);
         var reportedActor = ReadReportedActor(httpContext.Request);
+        var coordinator = httpContext.RequestServices.GetService<ProviderListChangeCoordinator>();
 
-        await using var userLock = await userLocks.AcquireAsync(normalizedId, cancellationToken);
+        var pendingSync = new PendingUserSyncBox();
+        IResult? result;
+        await using (normalizedGroupId is not null
+            ? await userLocks.AcquireAsync([normalizedGroupId], [normalizedId], cancellationToken)
+            : await userLocks.AcquireAsync(normalizedId, cancellationToken))
+        {
+            result = await PutUserLockedAsync(
+                normalizedId,
+                normalizedGroupId,
+                request,
+                ifMatch,
+                reportedActor,
+                pendingSync,
+                httpContext,
+                store,
+                syncStore,
+                backendRegistry,
+                provisioner,
+                coordinator,
+                cancellationToken);
+        }
 
+        if (result is not null)
+        {
+            return result;
+        }
+
+        var syncedUser = coordinator is not null
+            ? await coordinator.WaitForUserSyncAsync(pendingSync.User!, cancellationToken)
+            : pendingSync.User!;
+        httpContext.Response.Headers.ETag = FormatETag(syncedUser.UpdatedAt);
+        return Results.Ok(ToResponse(syncedUser));
+    }
+
+    private sealed class PendingUserSyncBox
+    {
+        public StoredUserSummary? User { get; set; }
+    }
+
+    private static async Task<IResult?> PutUserLockedAsync(
+        string normalizedId,
+        string? normalizedGroupId,
+        UpsertAdminUserRequest request,
+        IfMatchCondition ifMatch,
+        string? reportedActor,
+        PendingUserSyncBox pendingSync,
+        HttpContext httpContext,
+        IGatewayStore store,
+        IUserProviderSyncStore syncStore,
+        IBackendRegistry backendRegistry,
+        IDispatcharrProvisioner provisioner,
+        ProviderListChangeCoordinator? coordinator,
+        CancellationToken cancellationToken)
+    {
         var actor = httpContext.User.FindFirst(SiloClaims.Username)?.Value
             ?? httpContext.User.FindFirst(SiloClaims.UserId)?.Value
             ?? "admin";
@@ -342,19 +399,40 @@ public static class AdminEndpoints
                 existing?.ProviderList,
                 targetGroupProviderList);
 
-            if (effectiveProviderList is not null && backend.Providers is not { Count: > 0 })
-            {
-                return GatewayProblem.Result(
-                    StatusCodes.Status400BadRequest,
-                    GatewayProblemCodes.InvalidRequest);
-            }
-
             var providerListChanged = existing is not null
                 && !Equals(effectiveProviderList, existing.EffectiveProviderList);
 
             var isBackendSwitch = existing is not null
                 && !string.IsNullOrWhiteSpace(existing.BackendId)
                 && !string.Equals(existing.BackendId, backend.Id, StringComparison.Ordinal);
+            var isEnabling = existing is null or { Enabled: false };
+            var effectiveUsername = !string.IsNullOrWhiteSpace(request.Username)
+                ? request.Username.Trim()
+                : existing?.Username ?? string.Empty;
+
+            if (coordinator is not null)
+            {
+                var (checkStatus, conflicts) = await coordinator.CheckUserEnableAsync(
+                    existing,
+                    normalizedId,
+                    effectiveUsername,
+                    backend.Id,
+                    effectiveProviderList,
+                    cancellationToken);
+                if (checkStatus != ProviderListChangeStatus.Ok)
+                {
+                    return MapProviderListFailure(httpContext, checkStatus, conflicts, GatewayProblemCodes.NotFound);
+                }
+            }
+            else if (effectiveProviderList is not null
+                && (isEnabling || isBackendSwitch || providerListChanged)
+                && !ProviderListChangeCoordinator.HasProviders(backend, effectiveProviderList))
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status400BadRequest,
+                    GatewayProblemCodes.InvalidProviders);
+            }
+
             var pushesOtherList = existing is not null
                 && !isBackendSwitch
                 && !Equals(existing.SyncedProviderList, effectiveProviderList);
@@ -376,9 +454,6 @@ public static class AdminEndpoints
             }
 
             var effectiveStreamLimit = request.StreamLimit ?? existing?.StreamLimit ?? 1;
-            var effectiveUsername = !string.IsNullOrWhiteSpace(request.Username)
-                ? request.Username.Trim()
-                : existing?.Username ?? string.Empty;
 
             var canRecordPreCallIntent = DispatcharrProvisioner.TryBuildGrainwaveUsername(
                 normalizedId,
@@ -388,8 +463,7 @@ public static class AdminEndpoints
 
             if (!isBackendSwitch)
             {
-                if (!providerListChanged
-                    && existing is { Enabled: true }
+                if (existing is { Enabled: true }
                     && hasExistingCredentials
                     && existingDispatcharrUserId is int existingDaUserId
                     && !string.IsNullOrWhiteSpace(existingDispatcharrUsername)
@@ -427,12 +501,30 @@ public static class AdminEndpoints
                                 GatewayProblemCodes.PreconditionFailed);
                         }
 
+                        if (providerListChanged)
+                        {
+                            if (coordinator is not null)
+                            {
+                                coordinator.ApplyUserUpdate(metadataUpdated, cancelStreams: true, listInvolved: true);
+                            }
+                            else
+                            {
+                                activeStreams?.CancelUser(normalizedId);
+                            }
+                        }
+
                         var streamLimitChanged = effectiveStreamLimit != existing.StreamLimit;
                         var usernameChanged = !string.IsNullOrWhiteSpace(request.Username)
                             && !string.Equals(request.Username.Trim(), existing.Username, StringComparison.Ordinal);
 
                         if (!streamLimitChanged && !usernameChanged)
                         {
+                            if (providerListChanged && coordinator is not null && metadataUpdated.SyncPending)
+                            {
+                                pendingSync.User = metadataUpdated;
+                                return null;
+                            }
+
                             httpContext.Response.Headers.ETag = FormatETag(metadataUpdated.UpdatedAt);
                             return Results.Ok(ToResponse(metadataUpdated));
                         }
@@ -514,11 +606,18 @@ public static class AdminEndpoints
                                     backend.Id,
                                     effectiveProviderList,
                                     CancellationToken.None);
+                                metadataUpdated = metadataUpdated with { SyncedProviderList = effectiveProviderList };
                             }
                         }
                         catch (Exception ex) when (ex is ProvisionerNotConfiguredException or ProvisionerUnavailableException)
                         {
                             syncPending = true;
+                            if (pushesOtherList)
+                            {
+                                metadataUpdated = metadataUpdated with { SyncedProviderList = ProviderList.DenyAll };
+                                coordinator?.ApplyUserUpdate(metadataUpdated, cancelStreams: false, listInvolved: true);
+                            }
+
                             logger.LogWarning(
                                 "Updated metadata for user {SiloUserId} on backend {BackendId}, but Dispatcharr metadata sync failed ({ErrorType}); keeping row change with syncPending=true",
                                 normalizedId,
@@ -857,7 +956,18 @@ public static class AdminEndpoints
                             throw;
                         }
 
-                        if (isBackendSwitch)
+                        var driftListInvolved = existing.EffectiveProviderList is not null
+                            || updated.EffectiveProviderList is not null;
+                        var driftCancelStreams = isBackendSwitch || providerListChanged;
+                        if (coordinator is not null)
+                        {
+                            coordinator.ApplyUserUpdate(
+                                updated,
+                                cancelStreams: driftCancelStreams,
+                                previousBackendId: existing.BackendId,
+                                listInvolved: driftListInvolved);
+                        }
+                        else if (driftCancelStreams)
                         {
                             activeStreams?.CancelUser(normalizedId);
                         }
@@ -947,7 +1057,18 @@ public static class AdminEndpoints
                 throw;
             }
 
-            if (isBackendSwitch)
+            var listInvolved = existing?.EffectiveProviderList is not null
+                || updated.EffectiveProviderList is not null;
+            var shouldCancelStreams = isBackendSwitch || providerListChanged;
+            if (coordinator is not null)
+            {
+                coordinator.ApplyUserUpdate(
+                    updated,
+                    cancelStreams: shouldCancelStreams,
+                    previousBackendId: existing?.BackendId,
+                    listInvolved: listInvolved);
+            }
+            else if (shouldCancelStreams)
             {
                 activeStreams?.CancelUser(normalizedId);
             }
@@ -1049,6 +1170,7 @@ public static class AdminEndpoints
             && existing.HasCredentials == current.HasCredentials
             && existing.StreamLimit == current.StreamLimit
             && string.Equals(existing.GroupId, current.GroupId, StringComparison.Ordinal)
+            && Equals(existing.ProviderList, current.ProviderList)
             && existing.RevocationEpoch == current.RevocationEpoch;
     }
 
@@ -1106,7 +1228,9 @@ public static class AdminEndpoints
         IBackendStatusTracker tracker)
     {
         var backends = registry.GetAll()
-            .Select(backend => tracker.GetStatus(backend.Id, backend.Name, backend.ChannelProfileId))
+            .Select(backend => ToBackendResponse(
+                backend,
+                tracker.GetStatus(backend.Id, backend.Name, backend.ChannelProfileId)))
             .ToList();
 
         return Results.Ok(new AdminBackendsResponse(backends));
@@ -1144,7 +1268,9 @@ public static class AdminEndpoints
                 GatewayProblemCodes.BackendUnavailable);
         }
 
-        var status = tracker.GetStatus(backend.Id, backend.Name, backend.ChannelProfileId);
+        var status = ToBackendResponse(
+            backend,
+            tracker.GetStatus(backend.Id, backend.Name, backend.ChannelProfileId));
         return Results.Ok(new AdminBackendRefreshResponse(
             backend.Id,
             result.Snapshot.ETag,
@@ -1175,8 +1301,7 @@ public static class AdminEndpoints
         string siloUserId,
         SetUserGroupRequest request,
         HttpContext httpContext,
-        IGatewayStore store,
-        UserAdminLockProvider userLocks,
+        [FromServices] ProviderListChangeCoordinator coordinator,
         CancellationToken cancellationToken)
     {
         var normalizedId = siloUserId?.Trim() ?? string.Empty;
@@ -1203,9 +1328,7 @@ public static class AdminEndpoints
         var actor = ResolveActor(httpContext);
         var reportedActor = ReadReportedActor(httpContext.Request);
 
-        await using var userLock = await userLocks.AcquireAsync(normalizedId, cancellationToken);
-
-        var updated = await store.SetUserGroupAsync(
+        var result = await coordinator.SetUserGroupAsync(
             new SetUserGroupCommand(
                 normalizedId,
                 normalizedGroupId,
@@ -1214,15 +1337,60 @@ public static class AdminEndpoints
                 ReportedActor: reportedActor),
             cancellationToken);
 
-        if (updated is null)
+        if (result.Status != ProviderListChangeStatus.Ok || result.Value is null)
         {
-            return GatewayProblem.Result(
-                StatusCodes.Status404NotFound,
-                GatewayProblemCodes.NotFound);
+            return MapProviderListFailure(httpContext, result.Status, result.Conflicts, GatewayProblemCodes.NotFound);
         }
 
-        httpContext.Response.Headers.ETag = FormatETag(updated.UpdatedAt);
-        return Results.Ok(ToResponse(updated));
+        httpContext.Response.Headers.ETag = FormatETag(result.Value.UpdatedAt);
+        return Results.Ok(ToResponse(result.Value, result.SyncPending));
+    }
+
+    private static async Task<IResult> PutUserProvidersAsync(
+        string siloUserId,
+        HttpContext httpContext,
+        [FromServices] ProviderListChangeCoordinator coordinator,
+        CancellationToken cancellationToken)
+    {
+        var normalizedId = siloUserId?.Trim() ?? string.Empty;
+        if (!IsValidSiloUserId(normalizedId))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        var ifMatchError = AdminConcurrency.RequireIfMatch(httpContext, out var ifMatch);
+        if (ifMatchError is not null)
+        {
+            return ifMatchError;
+        }
+
+        var (bodyError, providerList) = await ReadProviderListBodyAsync(httpContext.Request, cancellationToken);
+        if (bodyError is not null)
+        {
+            return bodyError;
+        }
+
+        var actor = ResolveActor(httpContext);
+        var reportedActor = ReadReportedActor(httpContext.Request);
+
+        var result = await coordinator.SetUserListAsync(
+            new SetUserProviderListCommand(
+                normalizedId,
+                providerList,
+                actor,
+                IfMatch: ifMatch,
+                ReportedActor: reportedActor),
+            cancellationToken);
+
+        if (result.Status != ProviderListChangeStatus.Ok || result.Value is null)
+        {
+            return MapProviderListFailure(httpContext, result.Status, result.Conflicts, GatewayProblemCodes.NotFound);
+        }
+
+        httpContext.Response.Headers.ETag = FormatETag(result.Value.UpdatedAt);
+        return Results.Ok(ToResponse(result.Value, result.SyncPending));
     }
 
     private static async Task<IResult> GetGroupsAsync(
@@ -1230,7 +1398,7 @@ public static class AdminEndpoints
         CancellationToken cancellationToken)
     {
         var groups = await store.ListGroupsAsync(cancellationToken);
-        return Results.Ok(new AdminGroupsResponse(groups));
+        return Results.Ok(new AdminGroupsResponse(groups.Select(static group => ToResponse(group)).ToList()));
     }
 
     private static async Task<IResult> PostGroupAsync(
@@ -1254,7 +1422,8 @@ public static class AdminEndpoints
             new CreateStreamGroupCommand(normalizedName, request.StreamLimit, actor, reportedActor),
             cancellationToken);
 
-        return Results.Created($"{GatewayPaths.AdminPrefix}/api/groups/{created.Id}", created);
+        httpContext.Response.Headers.ETag = FormatETag(created.UpdatedAt);
+        return Results.Created($"{GatewayPaths.AdminPrefix}/api/groups/{created.Id}", ToResponse(created));
     }
 
     private static async Task<IResult> PutGroupAsync(
@@ -1262,6 +1431,7 @@ public static class AdminEndpoints
         UpsertStreamGroupRequest request,
         HttpContext httpContext,
         IGatewayStore store,
+        UserAdminLockProvider userLocks,
         CancellationToken cancellationToken)
     {
         var normalizedId = groupId?.Trim() ?? string.Empty;
@@ -1278,6 +1448,8 @@ public static class AdminEndpoints
         var actor = ResolveActor(httpContext);
         var reportedActor = ReadReportedActor(httpContext.Request);
 
+        await using var groupLock = await userLocks.AcquireAsync([normalizedId], [], cancellationToken);
+
         var updated = await store.UpdateGroupAsync(
             new UpdateStreamGroupCommand(normalizedId, normalizedName, request.StreamLimit, actor, reportedActor),
             cancellationToken);
@@ -1289,13 +1461,61 @@ public static class AdminEndpoints
                 GatewayProblemCodes.GroupNotFound);
         }
 
-        return Results.Ok(updated);
+        httpContext.Response.Headers.ETag = FormatETag(updated.UpdatedAt);
+        return Results.Ok(ToResponse(updated));
+    }
+
+    private static async Task<IResult> PutGroupProvidersAsync(
+        string groupId,
+        HttpContext httpContext,
+        [FromServices] ProviderListChangeCoordinator coordinator,
+        CancellationToken cancellationToken)
+    {
+        var normalizedId = groupId?.Trim() ?? string.Empty;
+        if (!IsValidGroupId(normalizedId))
+        {
+            return GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidRequest);
+        }
+
+        var ifMatchError = AdminConcurrency.RequireIfMatch(httpContext, out var ifMatch);
+        if (ifMatchError is not null)
+        {
+            return ifMatchError;
+        }
+
+        var (bodyError, providerList) = await ReadProviderListBodyAsync(httpContext.Request, cancellationToken);
+        if (bodyError is not null)
+        {
+            return bodyError;
+        }
+
+        var actor = ResolveActor(httpContext);
+        var reportedActor = ReadReportedActor(httpContext.Request);
+
+        var result = await coordinator.SetGroupListAsync(
+            new SetGroupProviderListCommand(
+                normalizedId,
+                providerList,
+                actor,
+                IfMatch: ifMatch,
+                ReportedActor: reportedActor),
+            cancellationToken);
+
+        if (result.Status != ProviderListChangeStatus.Ok || result.Value is null)
+        {
+            return MapProviderListFailure(httpContext, result.Status, result.Conflicts, GatewayProblemCodes.GroupNotFound);
+        }
+
+        httpContext.Response.Headers.ETag = FormatETag(result.Value.UpdatedAt);
+        return Results.Ok(ToResponse(result.Value));
     }
 
     private static async Task<IResult> DeleteGroupAsync(
         string groupId,
         HttpContext httpContext,
-        IGatewayStore store,
+        [FromServices] ProviderListChangeCoordinator coordinator,
         CancellationToken cancellationToken)
     {
         var normalizedId = groupId?.Trim() ?? string.Empty;
@@ -1309,7 +1529,7 @@ public static class AdminEndpoints
         var actor = ResolveActor(httpContext);
         var reportedActor = ReadReportedActor(httpContext.Request);
 
-        var deleted = await store.DeleteGroupAsync(normalizedId, actor, reportedActor, cancellationToken);
+        var deleted = await coordinator.DeleteGroupAsync(normalizedId, actor, reportedActor, cancellationToken);
         if (!deleted)
         {
             return GatewayProblem.Result(
@@ -1355,11 +1575,16 @@ public static class AdminEndpoints
                 GatewayProblemCodes.InvalidRequest);
         }
 
-        if (normalizedBackendId is not null && backendRegistry.Find(normalizedBackendId) is null)
+        DispatcharrBackendConfig? defaultBackend = null;
+        if (normalizedBackendId is not null)
         {
-            return GatewayProblem.Result(
-                StatusCodes.Status400BadRequest,
-                GatewayProblemCodes.UnknownBackend);
+            defaultBackend = backendRegistry.Find(normalizedBackendId);
+            if (defaultBackend is null)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status400BadRequest,
+                    GatewayProblemCodes.UnknownBackend);
+            }
         }
 
         var normalizedGroupId = string.IsNullOrWhiteSpace(request.DefaultGroupId)
@@ -1375,11 +1600,21 @@ public static class AdminEndpoints
                     GatewayProblemCodes.InvalidRequest);
             }
 
-            if (await store.FindGroupAsync(normalizedGroupId, cancellationToken) is null)
+            var defaultGroup = await store.FindGroupAsync(normalizedGroupId, cancellationToken);
+            if (defaultGroup is null)
             {
                 return GatewayProblem.Result(
                     StatusCodes.Status400BadRequest,
                     GatewayProblemCodes.GroupNotFound);
+            }
+
+            if (defaultGroup.ProviderList is { } groupProviderList
+                && (groupProviderList.AllowsNothing
+                    || (defaultBackend is not null && !ProviderListChangeCoordinator.HasProviders(defaultBackend, groupProviderList))))
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status400BadRequest,
+                    GatewayProblemCodes.InvalidProviders);
             }
         }
 
@@ -1478,20 +1713,194 @@ public static class AdminEndpoints
             user.RevocationEpoch,
             user.CreatedAt,
             user.UpdatedAt,
-            syncPending,
+            syncPending || user.SyncPending,
             user.GroupId,
             user.GroupName,
             user.GroupLimit,
             user.GroupLimit is int groupLimit
                 ? Math.Min(user.StreamLimit, groupLimit)
-                : user.StreamLimit);
+                : user.StreamLimit,
+            ToProviderIds(user.ProviderList),
+            ToProviderIds(user.EffectiveProviderList),
+            ResolveProviderSource(user));
+
+    private static AdminGroupResponse ToResponse(StreamGroupSummary group) =>
+        new(
+            group.Id,
+            group.Name,
+            group.StreamLimit,
+            ToProviderIds(group.ProviderList),
+            group.MemberCount,
+            group.EnabledMemberCount,
+            group.CreatedAt,
+            group.UpdatedAt);
+
+    private static AdminBackendResponse ToBackendResponse(
+        DispatcharrBackendConfig backend,
+        BackendHealthStatus status) =>
+        new(
+            status.Id,
+            status.Name,
+            status.ChannelProfileId,
+            backend.Providers is { Count: > 0 } providers
+                ? providers.Select(static provider => new AdminBackendProviderResponse(provider.Id, provider.Name)).ToList()
+                : [],
+            status.CatalogAgeSeconds,
+            status.GuideAgeSeconds,
+            status.CatalogStale,
+            status.GuideStale,
+            status.GuideParseErrors);
+
+    /// <summary>
+    /// Converts a stored list to the JSON field shape: null means unrestricted/inherit, while
+    /// an unreadable stored list (<see cref="ProviderList.DenyAll"/>) becomes an empty array so it
+    /// never appears unrestricted.
+    /// </summary>
+    private static IReadOnlyList<string>? ToProviderIds(ProviderList? list) =>
+        list is null
+            ? null
+            : list.AllowsNothing
+                ? []
+                : list.Ids;
+
+    private static string ResolveProviderSource(StoredUserSummary user) =>
+        user.ProviderList is not null
+            ? "user"
+            : user.GroupProviderList is not null
+                ? "group"
+                : "default";
+
+    private static async Task<(IResult? Error, ProviderList? List)> ReadProviderListBodyAsync(
+        HttpRequest request,
+        CancellationToken cancellationToken)
+    {
+        JsonDocument document;
+        try
+        {
+            document = await JsonDocument.ParseAsync(request.Body, cancellationToken: cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return (
+                GatewayProblem.Result(StatusCodes.Status400BadRequest, GatewayProblemCodes.InvalidRequest),
+                null);
+        }
+
+        using (document)
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("providers", out var providersElement))
+            {
+                return (
+                    GatewayProblem.Result(StatusCodes.Status400BadRequest, GatewayProblemCodes.InvalidProviders),
+                    null);
+            }
+
+            if (providersElement.ValueKind == JsonValueKind.Null)
+            {
+                return (null, null);
+            }
+
+            if (providersElement.ValueKind != JsonValueKind.Array)
+            {
+                return (
+                    GatewayProblem.Result(StatusCodes.Status400BadRequest, GatewayProblemCodes.InvalidProviders),
+                    null);
+            }
+
+            var count = providersElement.GetArrayLength();
+            if (count == 0)
+            {
+                return (
+                    GatewayProblem.Result(StatusCodes.Status400BadRequest, GatewayProblemCodes.InvalidProviders),
+                    null);
+            }
+
+            var ids = new string[count];
+            var index = 0;
+            foreach (var element in providersElement.EnumerateArray())
+            {
+                if (element.ValueKind != JsonValueKind.String)
+                {
+                    return (
+                        GatewayProblem.Result(StatusCodes.Status400BadRequest, GatewayProblemCodes.InvalidProviders),
+                        null);
+                }
+
+                ids[index++] = element.GetString()!;
+            }
+
+            if (!ProviderList.TryCreate(ids, out var list))
+            {
+                return (
+                    GatewayProblem.Result(StatusCodes.Status400BadRequest, GatewayProblemCodes.InvalidProviders),
+                    null);
+            }
+
+            return (null, list);
+        }
+    }
+
+    private static IResult MapProviderListFailure(
+        HttpContext httpContext,
+        ProviderListChangeStatus status,
+        IReadOnlyList<ProviderListConflict> conflicts,
+        string notFoundCode) =>
+        status switch
+        {
+            ProviderListChangeStatus.NotFound => GatewayProblem.Result(
+                StatusCodes.Status404NotFound,
+                notFoundCode),
+            ProviderListChangeStatus.Invalid => GatewayProblem.Result(
+                StatusCodes.Status400BadRequest,
+                GatewayProblemCodes.InvalidProviders),
+            ProviderListChangeStatus.PreconditionFailed => GatewayProblem.Result(
+                StatusCodes.Status412PreconditionFailed,
+                GatewayProblemCodes.PreconditionFailed),
+            ProviderListChangeStatus.Conflict => RecordingsConflictProblem(httpContext, conflicts),
+            ProviderListChangeStatus.Unavailable => GatewayProblem.Result(
+                StatusCodes.Status503ServiceUnavailable,
+                GatewayProblemCodes.BackendUnavailable),
+            _ => throw new InvalidOperationException($"Unexpected provider list change status: {status}."),
+        };
+
+    private static IResult RecordingsConflictProblem(
+        HttpContext httpContext,
+        IReadOnlyList<ProviderListConflict> conflicts)
+    {
+        var problem = GatewayProblem.Body(
+            StatusCodes.Status409Conflict,
+            GatewayProblemCodes.RecordingsConflict);
+        var recordings = conflicts
+            .Select(static conflict => new AdminRecordingConflictDto(
+                conflict.Recording.Id,
+                conflict.SiloUserId,
+                conflict.Username,
+                conflict.Recording.Title,
+                conflict.Recording.ChannelName ?? string.Empty,
+                conflict.Recording.StartTime,
+                conflict.Recording.State))
+            .ToList();
+
+        httpContext.Response.Headers.CacheControl = "no-store";
+        return Results.Json(
+            new RecordingsConflictProblemBody(
+                problem.Type,
+                problem.Title,
+                problem.Status,
+                problem.Detail,
+                problem.Code,
+                recordings),
+            contentType: GatewayProblem.ContentType,
+            statusCode: StatusCodes.Status409Conflict);
+    }
 
     internal static string FormatETag(string value) => $"\"{value}\"";
 
     private static string ComputeUsersETag(IReadOnlyList<StoredUserSummary> users)
     {
         using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        WriteHashString(hasher, "admin-users-v2");
+        WriteHashString(hasher, "admin-users-v3");
         WriteHashInt32(hasher, users.Count);
         for (var i = 0; i < users.Count; i++)
         {
@@ -1500,6 +1909,9 @@ public static class AdminEndpoints
             WriteHashString(hasher, users[i].GroupId ?? string.Empty);
             WriteHashString(hasher, users[i].GroupName ?? string.Empty);
             WriteHashInt32(hasher, users[i].GroupLimit ?? 0);
+            WriteHashInt32(hasher, users[i].SyncPending ? 1 : 0);
+            WriteHashString(hasher, users[i].ProviderList?.ToString() ?? string.Empty);
+            WriteHashString(hasher, users[i].GroupProviderList?.ToString() ?? string.Empty);
         }
 
         return Convert.ToHexStringLower(hasher.GetHashAndReset());
@@ -1638,13 +2050,41 @@ public sealed record AdminUserResponse(
     string? GroupId = null,
     string? GroupName = null,
     int? GroupStreamLimit = null,
-    int EffectiveStreamLimit = 1);
+    int EffectiveStreamLimit = 1,
+    IReadOnlyList<string>? Providers = null,
+    IReadOnlyList<string>? EffectiveProviders = null,
+    string ProviderSource = "default");
 
 public sealed record AdminUsersResponse(IReadOnlyList<AdminUserResponse> Users);
 
-public sealed record AdminGroupsResponse(IReadOnlyList<StreamGroupSummary> Groups);
+public sealed record AdminGroupResponse(
+    string Id,
+    string Name,
+    int StreamLimit,
+    IReadOnlyList<string>? Providers,
+    int MemberCount,
+    int EnabledMemberCount,
+    string CreatedAt,
+    string UpdatedAt);
 
-public sealed record AdminBackendsResponse(IReadOnlyList<BackendHealthStatus> Backends);
+public sealed record AdminGroupsResponse(IReadOnlyList<AdminGroupResponse> Groups);
+
+public sealed record AdminBackendProviderResponse(
+    string Id,
+    string Name);
+
+public sealed record AdminBackendResponse(
+    string Id,
+    string Name,
+    int ChannelProfileId,
+    IReadOnlyList<AdminBackendProviderResponse> Providers,
+    double? CatalogAgeSeconds,
+    double? GuideAgeSeconds,
+    bool CatalogStale,
+    bool GuideStale,
+    int GuideParseErrors);
+
+public sealed record AdminBackendsResponse(IReadOnlyList<AdminBackendResponse> Backends);
 
 public sealed record AdminBackendRefreshResponse(
     string BackendId,
@@ -1652,7 +2092,24 @@ public sealed record AdminBackendRefreshResponse(
     int GroupCount,
     int ChannelCount,
     bool Stale,
-    BackendHealthStatus Status);
+    AdminBackendResponse Status);
+
+public sealed record AdminRecordingConflictDto(
+    string Id,
+    string UserId,
+    string Username,
+    string? Title,
+    string ChannelName,
+    DateTimeOffset StartTime,
+    string State);
+
+public sealed record RecordingsConflictProblemBody(
+    string Type,
+    string Title,
+    int Status,
+    string Detail,
+    string Code,
+    IReadOnlyList<AdminRecordingConflictDto> Recordings);
 
 public sealed record AdminAuditResponse(IReadOnlyList<AuditEntry> Entries);
 

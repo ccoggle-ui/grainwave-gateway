@@ -154,11 +154,22 @@ public sealed class ProviderListChangeCoordinator(
             var changes = members
                 .Select(user => (User: user, NewList: ProviderList.ResolveEffective(user.ProviderList, command.ProviderList)))
                 .ToArray();
-            if (command.ProviderList is { } list
-                && !changes.Any(static change => IsAffected(change.User, change.NewList))
-                && !IsKnownSomewhere(list))
+            if (command.ProviderList is { } list)
             {
-                return ProviderListChangeResult<StreamGroupSummary>.Failed(ProviderListChangeStatus.Invalid);
+                var settings = await store.GetSettingsAsync(cancellationToken);
+                if (string.Equals(settings.DefaultGroupId, groupId, StringComparison.Ordinal)
+                    && settings.DefaultBackendId is { } defaultBackendId
+                    && backendRegistry.Find(defaultBackendId) is { } defaultBackend
+                    && !HasProviders(defaultBackend, list))
+                {
+                    return ProviderListChangeResult<StreamGroupSummary>.Failed(ProviderListChangeStatus.Invalid);
+                }
+
+                if (!changes.Any(static change => IsAffected(change.User, change.NewList))
+                    && !IsKnownSomewhere(list))
+                {
+                    return ProviderListChangeResult<StreamGroupSummary>.Failed(ProviderListChangeStatus.Invalid);
+                }
             }
 
             var (status, conflicts) = await CheckAsync(changes, cancellationToken);
@@ -282,7 +293,7 @@ public sealed class ProviderListChangeCoordinator(
     /// the user's backend, and no recording may stand in the way. Users who are disabled or keep
     /// their list are passed over. The caller holds the locks of all of them.
     /// </summary>
-    public async Task<(ProviderListChangeStatus Status, IReadOnlyList<ProviderListConflict> Conflicts)> CheckAsync(
+    public Task<(ProviderListChangeStatus Status, IReadOnlyList<ProviderListConflict> Conflicts)> CheckAsync(
         IReadOnlyCollection<(StoredUserSummary User, ProviderList? NewList)> changes,
         CancellationToken cancellationToken = default)
     {
@@ -290,7 +301,7 @@ public sealed class ProviderListChangeCoordinator(
 
         // Recordings on a copy go on working for a user who may watch everything, so only new
         // lists need a look.
-        var limited = new List<(StoredUserSummary User, ProviderList NewList)>();
+        var limited = new List<(string SiloUserId, string Username, string BackendId, ProviderList NewList)>();
         foreach (var (user, newList) in changes)
         {
             if (newList is null || !IsAffected(user, newList))
@@ -298,27 +309,134 @@ public sealed class ProviderListChangeCoordinator(
                 continue;
             }
 
-            if (backendRegistry.Find(user.BackendId) is not { } backend || !HasProviders(backend, newList))
-            {
-                return (ProviderListChangeStatus.Invalid, []);
-            }
-
-            limited.Add((user, newList));
+            limited.Add((user.SiloUserId, user.Username, user.BackendId, newList));
         }
 
+        return CheckLimitedUsersAsync(limited, cancellationToken);
+    }
+
+    /// <summary>
+    /// Checks an enable, group change, or backend switch for one user before any mutation.
+    /// The caller holds the user's lock (and target group's lock when setting a group).
+    /// </summary>
+    public Task<(ProviderListChangeStatus Status, IReadOnlyList<ProviderListConflict> Conflicts)> CheckUserEnableAsync(
+        StoredUserSummary? existing,
+        string siloUserId,
+        string username,
+        string targetBackendId,
+        ProviderList? newList,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetBackendId);
+
+        if (newList is null)
+        {
+            return Task.FromResult<(ProviderListChangeStatus, IReadOnlyList<ProviderListConflict>)>(
+                (ProviderListChangeStatus.Ok, []));
+        }
+
+        var isEnabling = existing is null or { Enabled: false };
+        var isBackendSwitch = existing is not null
+            && !string.IsNullOrWhiteSpace(existing.BackendId)
+            && !string.Equals(existing.BackendId, targetBackendId, StringComparison.Ordinal);
+        var listChanged = existing is not null
+            && !Equals(existing.EffectiveProviderList, newList);
+
+        if (!isEnabling && !isBackendSwitch && !listChanged)
+        {
+            return Task.FromResult<(ProviderListChangeStatus, IReadOnlyList<ProviderListConflict>)>(
+                (ProviderListChangeStatus.Ok, []));
+        }
+
+        return CheckLimitedUsersAsync([(siloUserId, username, targetBackendId, newList)], cancellationToken);
+    }
+
+    /// <summary>
+    /// Stops an affected user's streams and schedules provider sync work after a user update
+    /// commits. Call while still holding the user's lock.
+    /// </summary>
+    public void ApplyUserUpdate(
+        StoredUserSummary updated,
+        bool cancelStreams,
+        string? previousBackendId = null,
+        bool listInvolved = false)
+    {
+        ArgumentNullException.ThrowIfNull(updated);
+
+        if (cancelStreams)
+        {
+            activeStreams.CancelUser(updated.SiloUserId);
+        }
+
+        if (!listInvolved)
+        {
+            return;
+        }
+
+        if (updated.Enabled)
+        {
+            copySync.RequestSync(updated.BackendId);
+            userSync.RequestSync(updated.BackendId);
+            recordingReconciler.RequestReconcile(updated.BackendId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(previousBackendId)
+            && !string.Equals(previousBackendId, updated.BackendId, StringComparison.Ordinal))
+        {
+            copySync.RequestSync(previousBackendId);
+        }
+    }
+
+    /// <summary>
+    /// Waits briefly for Dispatcharr profile sync when a user update left the user pending.
+    /// Must be called after releasing the user's lock.
+    /// </summary>
+    public async Task<StoredUserSummary> WaitForUserSyncAsync(
+        StoredUserSummary user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        if (user.SyncPending
+            && await userSync.SyncUsersAsync([user.SiloUserId], SyncTimeout, cancellationToken))
+        {
+            return user with { SyncedProviderList = user.EffectiveProviderList };
+        }
+
+        return user;
+    }
+
+    public static bool HasProviders(DispatcharrBackendConfig backend, ProviderList list) =>
+        !list.AllowsNothing
+        && backend.Providers is { } providers
+        && list.Ids.All(id => providers.Any(provider => string.Equals(provider.Id, id, StringComparison.Ordinal)));
+
+    private async Task<(ProviderListChangeStatus Status, IReadOnlyList<ProviderListConflict> Conflicts)> CheckLimitedUsersAsync(
+        IReadOnlyList<(string SiloUserId, string Username, string BackendId, ProviderList NewList)> limited,
+        CancellationToken cancellationToken)
+    {
         if (limited.Count == 0)
         {
             return (ProviderListChangeStatus.Ok, []);
         }
 
+        foreach (var (_, _, backendId, newList) in limited)
+        {
+            if (backendRegistry.Find(backendId) is not { } backend || !HasProviders(backend, newList))
+            {
+                return (ProviderListChangeStatus.Invalid, []);
+            }
+        }
+
         // Resolved on first use: building DvrService loads the stream signing key.
         var recordingCheck = services.GetRequiredService<IProviderListRecordingCheck>();
         var conflicts = new List<ProviderListConflict>();
-        foreach (var (user, newList) in limited)
+        foreach (var (siloUserId, username, backendId, newList) in limited)
         {
             var result = await recordingCheck.FindConflictingRecordingsForProviderListAsync(
-                user.SiloUserId,
-                user.BackendId,
+                siloUserId,
+                backendId,
                 newList,
                 cancellationToken);
             if (result.IsUnavailable)
@@ -327,7 +445,7 @@ public sealed class ProviderListChangeCoordinator(
             }
 
             conflicts.AddRange(result.Recordings.Select(
-                recording => new ProviderListConflict(user.SiloUserId, user.Username, recording)));
+                recording => new ProviderListConflict(siloUserId, username, recording)));
         }
 
         return (conflicts.Count == 0 ? ProviderListChangeStatus.Ok : ProviderListChangeStatus.Conflict, conflicts);
@@ -415,9 +533,4 @@ public sealed class ProviderListChangeCoordinator(
     /// <summary>One backend must know all of the ids; a list spread over two could never be used.</summary>
     private bool IsKnownSomewhere(ProviderList list) =>
         backendRegistry.GetAll().Any(backend => HasProviders(backend, list));
-
-    private static bool HasProviders(DispatcharrBackendConfig backend, ProviderList list) =>
-        !list.AllowsNothing
-        && backend.Providers is { } providers
-        && list.Ids.All(id => providers.Any(provider => string.Equals(provider.Id, id, StringComparison.Ordinal)));
 }

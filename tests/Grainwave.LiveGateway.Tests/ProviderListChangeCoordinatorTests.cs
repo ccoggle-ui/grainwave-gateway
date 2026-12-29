@@ -304,6 +304,61 @@ public sealed class ProviderListChangeCoordinatorTests
             .AsTask().WaitAsync(TimeSpan.FromSeconds(5));
     }
 
+    [Fact]
+    public async Task CheckUserEnable_ValidatesBackendSwitchReenableAndGroupChange()
+    {
+        using var harness = await StartAsync();
+        await harness.AddUserAsync("u1", Bluefire);
+        var user = await harness.UserAsync("u1");
+
+        // Same backend, same list: no validation or recording check.
+        var unchanged = await harness.Coordinator.CheckUserEnableAsync(user, "u1", "name-u1", "main", Bluefire);
+        Assert.Equal(ProviderListChangeStatus.Ok, unchanged.Status);
+        Assert.Empty(harness.Recordings.Calls);
+
+        // Backend switch to a backend that does not know bluefire -> Invalid without calling recordings.
+        var badSwitch = await harness.Coordinator.CheckUserEnableAsync(user, "u1", "name-u1", "other", Bluefire);
+        Assert.Equal(ProviderListChangeStatus.Invalid, badSwitch.Status);
+        Assert.Empty(harness.Recordings.Calls);
+
+        // Backend switch with a list known on "other" checks recordings on "other".
+        harness.Recordings.Results["u1"] = ProviderListRecordingCheckResult.Ok([Match with { Id = "other:9" }]);
+        var conflictSwitch = await harness.Coordinator.CheckUserEnableAsync(user, "u1", "name-u1", "other", Xtream);
+        Assert.Equal(ProviderListChangeStatus.Conflict, conflictSwitch.Status);
+        Assert.Equal("other:9", Assert.Single(conflictSwitch.Conflicts).Recording.Id);
+        Assert.Equal(("u1", "other", Xtream), Assert.Single(harness.Recordings.Calls));
+
+        // Disabled user being re-enabled checks backend providers and recordings.
+        await harness.Store.DisableUserAsync(new DisableUserCommand("u1", null, null, null, "admin"));
+        var disabled = await harness.UserAsync("u1");
+        harness.Recordings.Results["u1"] = ProviderListRecordingCheckResult.Unavailable;
+        var reenableUnavailable = await harness.Coordinator.CheckUserEnableAsync(disabled, "u1", "name-u1", "main", Bluefire);
+        Assert.Equal(ProviderListChangeStatus.Unavailable, reenableUnavailable.Status);
+
+        // Clearing to null needs no check.
+        harness.Recordings.Calls.Clear();
+        var clear = await harness.Coordinator.CheckUserEnableAsync(user, "u1", "name-u1", "main", null);
+        Assert.Equal(ProviderListChangeStatus.Ok, clear.Status);
+        Assert.Empty(harness.Recordings.Calls);
+    }
+
+    [Fact]
+    public async Task SetGroupList_RejectsListUnknownToDefaultAutoEnableBackend()
+    {
+        using var harness = await StartAsync();
+        var groupId = await harness.AddGroupAsync("default-pool");
+        await harness.Store.UpdateSettingsAsync(
+            new UpdateGatewaySettingsCommand(true, 2, "other", groupId, 0, "admin"));
+
+        // Bluefire is known on "main", but not on default backend "other".
+        var refused = await harness.Coordinator.SetGroupListAsync(GroupList(groupId, Bluefire));
+        Assert.Equal(ProviderListChangeStatus.Invalid, refused.Status);
+
+        // Xtream is known on "other".
+        var accepted = await harness.Coordinator.SetGroupListAsync(GroupList(groupId, Xtream));
+        Assert.Equal(ProviderListChangeStatus.Ok, accepted.Status);
+    }
+
     private static async Task<ProviderListHarness> StartAsync()
     {
         var harness = await ProviderListHarness.CreateAsync();

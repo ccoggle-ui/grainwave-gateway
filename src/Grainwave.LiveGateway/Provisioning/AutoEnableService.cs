@@ -3,6 +3,7 @@ using System.Globalization;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Endpoints;
+using Grainwave.LiveGateway.Providers;
 using Grainwave.LiveGateway.Storage;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
@@ -213,10 +214,10 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
         var effectiveProviderList = ProviderList.ResolveEffective(
             userList: null,
             defaultGroup?.ProviderList);
-        if (effectiveProviderList is not null && backend.Providers is not { Count: > 0 })
+        if (effectiveProviderList is not null && !ProviderListChangeCoordinator.HasProviders(backend, effectiveProviderList))
         {
             _logger.LogWarning(
-                "Auto-enable failed for Silo user {SiloUserId}: default group {GroupId} sets a provider list, but backend {BackendId} does not configure providers",
+                "Auto-enable failed for Silo user {SiloUserId}: default group {GroupId} sets a provider list that backend {BackendId} does not know",
                 siloUserId,
                 settings.DefaultGroupId ?? "(none)",
                 backend.Id);

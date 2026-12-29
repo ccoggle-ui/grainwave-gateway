@@ -74,6 +74,8 @@ public static class GatewayProblem
         GatewayProblemCodes.GroupHasMembers => "Stream group is in use",
         GatewayProblemCodes.Conflict => "Resource conflict",
         GatewayProblemCodes.ReplacesInvalid => "Invalid replacement token",
+        GatewayProblemCodes.InvalidProviders => "Invalid providers",
+        GatewayProblemCodes.RecordingsConflict => "Recordings conflict",
         _ => "Permission denied",
     };
 
@@ -141,6 +143,10 @@ public static class GatewayProblem
             "The operation conflicts with an existing resource constraint.",
         GatewayProblemCodes.ReplacesInvalid =>
             "The replacement stream token is not valid for this user, channel, and backend.",
+        GatewayProblemCodes.InvalidProviders =>
+            "The provider list is invalid or references a provider not configured on the target backend.",
+        GatewayProblemCodes.RecordingsConflict =>
+            "Scheduled or active recordings conflict with the requested provider list change.",
         _ => "The request was not authorized.",
     };
 
@@ -177,6 +183,8 @@ public static class GatewayProblemCodes
     public const string GroupHasMembers = "group_has_members";
     public const string Conflict = "conflict";
     public const string ReplacesInvalid = "replaces_invalid";
+    public const string InvalidProviders = "invalid_providers";
+    public const string RecordingsConflict = "recordings_conflict";
 }
 
 public sealed record GatewayProblemBody(

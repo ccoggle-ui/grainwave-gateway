@@ -474,9 +474,12 @@ public sealed partial class SqliteStore : IGatewayStore, IUserSyncStore, IRecord
 
         var now = NowIso();
         var createdAt = existing?.CreatedAt ?? now;
+        var backendChanged = existing is { Enabled: 1 }
+            && !string.IsNullOrWhiteSpace(existing.BackendId)
+            && !string.Equals(existing.BackendId, command.BackendId, StringComparison.Ordinal);
         var epoch = existing is null
             ? 0
-            : existing.RevocationEpoch + (effectiveListChanged ? 1 : 0);
+            : existing.RevocationEpoch + (effectiveListChanged || backendChanged ? 1 : 0);
         var effectiveUsername = ResolveUsername(command.Username, existing?.Username);
         var action = command.AuditAction ?? (existing is { Enabled: 1 } ? "user.update" : "user.enable");
 
