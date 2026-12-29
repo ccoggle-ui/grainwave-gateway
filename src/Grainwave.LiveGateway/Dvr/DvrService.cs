@@ -66,8 +66,13 @@ public sealed class DvrService(
 {
     private const int MaxPaddingMinutes = 60;
     internal static readonly TimeSpan CancelLeadTime = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan MissingCopyCancelLeadTime = TimeSpan.FromMinutes(1);
     internal static readonly TimeSpan MinPatchLeadTime = TimeSpan.FromSeconds(30);
+
+    // A list change must leave the reconciler time for a failed move and another try.
+    internal static readonly TimeSpan ListChangeLeadTime = TimeSpan.FromMinutes(2);
     internal static readonly TimeSpan MissingCopyLeadTime = TimeSpan.FromMinutes(15);
+    internal static readonly TimeSpan RetryLeadTime = TimeSpan.FromMinutes(15);
     internal const string ProviderCancelAuditActor = "system";
     internal const string ProviderCancelAuditAction = "recording.provider_cancelled";
 
@@ -749,8 +754,7 @@ public sealed class DvrService(
                 return ProviderListRecordingCheckResult.Unavailable;
             }
 
-            // The reconciler no longer moves a recording this close to its start either.
-            var staysWhereItIs = status == RecordingStatuses.InProgress || rec.StartTime - now < MinPatchLeadTime;
+            var staysWhereItIs = status == RecordingStatuses.InProgress || rec.StartTime - now < ListChangeLeadTime;
             var canFollow = staysWhereItIs
                 ? resolution.IsAllowed && resolution.UpstreamChannelId == rec.ChannelId
                 : resolution.IsAllowed
@@ -789,9 +793,11 @@ public sealed class DvrService(
     /// <summary>
     /// Keeps scheduled recordings owned by limited users on <paramref name="backendId"/>
     /// pointed at an upstream channel allowed by each owner's effective provider list.
-    /// Moves mismatched recordings to their resolved channel (copy or source), cancels
-    /// recordings that remain denied within 5 minutes of their actual start, and logs
-    /// mismatched in-progress or imminent (&lt;30s) recordings once without modifying them.
+    /// Moves mismatched recordings to their resolved channel (copy or source). Cancels those
+    /// without an allowed stream within 5 minutes of their actual start, and those whose copy is
+    /// still missing, or that can no longer be moved (&lt;30s), only right before it and only when
+    /// their present channel has a stream the list leaves out. A recording that runs, or that is
+    /// left on a channel that still fits, is logged once.
     /// </summary>
     public async Task<LimitedRecordingReconcileResult> ReconcileLimitedRecordingsAsync(
         string backendId,
@@ -828,7 +834,11 @@ public sealed class DvrService(
                 "Failed to list Dispatcharr recordings during provider reconciliation on backend {BackendId}: {ErrorType}",
                 backend.Id,
                 ex.GetType().Name);
-            return LimitedRecordingReconcileResult.Empty;
+            var failedAt = clock.GetUtcNow();
+            return LimitedRecordingReconcileResult.Empty with
+            {
+                RetrySoon = ownedRows.Any(row => MayStartSoon(row.Owner, failedAt)),
+            };
         }
 
         var ownedById = new Dictionary<int, LimitedUserRecordingOwner>(ownedRows.Count);
@@ -844,8 +854,10 @@ public sealed class DvrService(
         var deferred = 0;
         var inProgressMismatched = 0;
         var failed = 0;
+        var retrySoon = false;
 
-        foreach (var rec in backendRecordings)
+        // The next to start goes first, because a user's lock can take a while.
+        foreach (var rec in backendRecordings.OrderBy(static rec => rec.StartTime))
         {
             if (!ownedById.TryGetValue(rec.Id, out var limitedOwner))
             {
@@ -860,47 +872,57 @@ public sealed class DvrService(
             }
 
             activeKeys.Add(limitedOwner.Owner.RecordingKey);
+            var timeUntilStart = rec.StartTime - now;
+            var hasStarted = HasStarted(status, timeUntilStart);
 
             try
             {
                 var sourceChannelId = ResolveSourceChannelId(limitedOwner.Owner, rec);
-                var snapshotResolution = await providerResolver.ResolveFromSnapshotAsync(
+                var resolution = await providerResolver.ResolveFromSnapshotAsync(
                     backend.Id,
                     limitedOwner.EffectiveProviderList,
                     sourceChannelId,
                     cancellationToken);
-
-                if (snapshotResolution.Status == ProviderResolutionStatus.TemporarilyUnavailable)
+                if (resolution.Status == ProviderResolutionStatus.TemporarilyUnavailable
+                    && !hasStarted
+                    && timeUntilStart <= CancelLeadTime)
                 {
+                    resolution = await providerResolver.ResolveFreshAsync(
+                        backend.Id,
+                        limitedOwner.EffectiveProviderList,
+                        sourceChannelId,
+                        cancellationToken);
+                }
+
+                if (resolution.Status == ProviderResolutionStatus.TemporarilyUnavailable)
+                {
+                    retrySoon |= StartsSoon(rec);
                     continue;
                 }
 
-                if (snapshotResolution.Status == ProviderResolutionStatus.Allowed
-                    && snapshotResolution.UpstreamChannelId == rec.ChannelId)
+                if (resolution.Status == ProviderResolutionStatus.Allowed
+                    && resolution.UpstreamChannelId == rec.ChannelId)
                 {
                     _loggedInProgressMismatches.TryRemove(limitedOwner.Owner.RecordingKey, out _);
                     continue;
                 }
 
-                var timeUntilStart = rec.StartTime - now;
-                var treatAsInProgress = status == RecordingStatuses.InProgress
-                    || timeUntilStart < MinPatchLeadTime;
-
-                if (treatAsInProgress && _loggedInProgressMismatches.ContainsKey(limitedOwner.Owner.RecordingKey))
+                if (hasStarted && _loggedInProgressMismatches.ContainsKey(limitedOwner.Owner.RecordingKey))
                 {
                     inProgressMismatched++;
                     continue;
                 }
 
-                if (!treatAsInProgress
-                    && snapshotResolution.Status == ProviderResolutionStatus.Denied
+                if (!hasStarted
+                    && resolution.Status == ProviderResolutionStatus.Denied
                     && timeUntilStart > CancelLeadTime)
                 {
                     deferred++;
+                    retrySoon |= resolution.CopyMissing && StartsSoon(rec);
                     continue;
                 }
 
-                candidates.Add(new ReconcileCandidate(limitedOwner, rec, sourceChannelId));
+                candidates.Add(new ReconcileCandidate(limitedOwner, rec));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -909,6 +931,7 @@ public sealed class DvrService(
             catch (Exception ex)
             {
                 failed++;
+                retrySoon |= StartsSoon(rec);
                 logger.LogWarning(
                     "Failed to evaluate recording {RecordingKey} on backend {BackendId} during provider reconciliation: {ErrorType}",
                     limitedOwner.Owner.RecordingKey,
@@ -921,7 +944,10 @@ public sealed class DvrService(
 
         if (candidates.Count == 0)
         {
-            return new LimitedRecordingReconcileResult(moved, cancelled, deferred, inProgressMismatched, failed);
+            return new LimitedRecordingReconcileResult(moved, cancelled, deferred, inProgressMismatched, failed)
+            {
+                RetrySoon = retrySoon,
+            };
         }
 
         var catalogSnapshot = catalog.GetSnapshot(backend.Id);
@@ -945,6 +971,13 @@ public sealed class DvrService(
                     case ReconcileItemOutcome.Deferred:
                         deferred++;
                         break;
+                    case ReconcileItemOutcome.WaitingForCopy:
+                        deferred++;
+                        retrySoon |= StartsSoon(candidate.InitialRecording);
+                        break;
+                    case ReconcileItemOutcome.Unavailable:
+                        retrySoon |= StartsSoon(candidate.InitialRecording);
+                        break;
                     case ReconcileItemOutcome.InProgressMismatched:
                         inProgressMismatched++;
                         break;
@@ -957,6 +990,7 @@ public sealed class DvrService(
             catch (Exception ex)
             {
                 failed++;
+                retrySoon |= StartsSoon(candidate.InitialRecording);
                 logger.LogWarning(
                     "Failed to reconcile recording {RecordingKey} for user {SiloUserId} on backend {BackendId}: {ErrorType}",
                     candidate.LimitedOwner.Owner.RecordingKey,
@@ -966,8 +1000,29 @@ public sealed class DvrService(
             }
         }
 
-        return new LimitedRecordingReconcileResult(moved, cancelled, deferred, inProgressMismatched, failed);
+        return new LimitedRecordingReconcileResult(moved, cancelled, deferred, inProgressMismatched, failed)
+        {
+            RetrySoon = retrySoon,
+        };
+
+        bool StartsSoon(DispatcharrRecording recording)
+        {
+            var timeUntilStart = recording.StartTime - clock.GetUtcNow();
+            return timeUntilStart > TimeSpan.Zero && timeUntilStart <= RetryLeadTime;
+        }
     }
+
+    private static bool HasStarted(string status, TimeSpan timeUntilStart) =>
+        status == RecordingStatuses.InProgress || timeUntilStart <= TimeSpan.Zero;
+
+    /// <summary>
+    /// What the owner row says while Dispatcharr's recordings cannot be read. Padding may have
+    /// been trimmed, so the start can be a little later. Rows without programme times are too old to matter.
+    /// </summary>
+    private static bool MayStartSoon(RecordingOwnerRecord owner, DateTimeOffset now) =>
+        owner.ProgrammeStart is { } programmeStart
+        && programmeStart > now
+        && programmeStart.AddMinutes(-(owner.PadStartMinutes ?? 0)) - now <= RetryLeadTime;
 
     private async Task<ReconcileItemOutcome> ReconcileCandidateUnderLockAsync(
         DispatcharrBackendConfig backend,
@@ -976,7 +1031,6 @@ public sealed class DvrService(
         CancellationToken cancellationToken)
     {
         var initialOwner = candidate.LimitedOwner.Owner;
-        var initialRec = candidate.InitialRecording;
 
         await using var userLock = await userLocks.AcquireAsync(initialOwner.SiloUserId, cancellationToken);
 
@@ -1011,15 +1065,8 @@ public sealed class DvrService(
             return ReconcileItemOutcome.Skipped;
         }
 
+        // It may have been rescheduled since the list was read; from here on only the present state counts.
         var currentSourceChannelId = ResolveSourceChannelId(currentOwner, currentRec);
-        if (currentRec.ChannelId != initialRec.ChannelId
-            || currentRec.StartTime != initialRec.StartTime
-            || currentRec.EndTime != initialRec.EndTime
-            || currentSourceChannelId != candidate.SourceChannelId)
-        {
-            return ReconcileItemOutcome.Skipped;
-        }
-
         var now = clock.GetUtcNow();
         var currentStatus = ClassifyStatus(currentRec, now);
         if (currentStatus is not (RecordingStatuses.Scheduled or RecordingStatuses.InProgress))
@@ -1036,7 +1083,7 @@ public sealed class DvrService(
 
         if (fresh.Status == ProviderResolutionStatus.TemporarilyUnavailable)
         {
-            return ReconcileItemOutcome.Skipped;
+            return ReconcileItemOutcome.Unavailable;
         }
 
         if (fresh.Status == ProviderResolutionStatus.Allowed
@@ -1055,10 +1102,7 @@ public sealed class DvrService(
         }
 
         var timeUntilStart = currentRec.StartTime - now;
-        var treatAsInProgress = currentStatus == RecordingStatuses.InProgress
-            || timeUntilStart < MinPatchLeadTime;
-
-        if (treatAsInProgress)
+        if (HasStarted(currentStatus, timeUntilStart))
         {
             LogInProgressMismatchOnce(backend.Id, currentOwner, currentRec, currentSourceChannelId, fresh);
             return ReconcileItemOutcome.InProgressMismatched;
@@ -1066,7 +1110,8 @@ public sealed class DvrService(
 
         if (fresh.Status == ProviderResolutionStatus.Allowed
             && fresh.UpstreamChannelId is { } targetChannelId
-            && targetChannelId > 0)
+            && targetChannelId > 0
+            && timeUntilStart >= MinPatchLeadTime)
         {
             // Legacy pre-010 rows have NULL source_channel_id; backfill it before moving off the
             // source channel so apps and later reconciliations never see a copy id as the source.
@@ -1108,17 +1153,35 @@ public sealed class DvrService(
             return ReconcileItemOutcome.Moved;
         }
 
-        if (timeUntilStart > CancelLeadTime)
+        if (fresh.CopyMissing && timeUntilStart > MissingCopyCancelLeadTime)
+        {
+            return ReconcileItemOutcome.WaitingForCopy;
+        }
+
+        if (!fresh.IsAllowed && !fresh.CopyMissing && timeUntilStart > CancelLeadTime)
         {
             return ReconcileItemOutcome.Deferred;
         }
 
-        var deleted = await dispatcharrClient.DeleteRecordingAsync(backend, currentRec.Id, cancellationToken);
+        // There is a better channel, but not in time. The present one, such as an older copy, will
+        // do if all of its streams are allowed.
+        if ((fresh.IsAllowed || fresh.CopyMissing)
+            && !await HasDisallowedStreamAsync(backend, currentList, currentRec.ChannelId, cancellationToken))
+        {
+            LogInProgressMismatchOnce(backend.Id, currentOwner, currentRec, currentSourceChannelId, fresh);
+            return ReconcileItemOutcome.InProgressMismatched;
+        }
+
+        // Deleting is safe up to the start: Dispatcharr's recording task ends at once when its row
+        // is gone. A move is not, because a task already on its way keeps the old channel.
+        // From here on a shutdown must not leave the recording gone but still owned, without an audit entry.
+        cancellationToken.ThrowIfCancellationRequested();
+        var deleted = await dispatcharrClient.DeleteRecordingAsync(backend, currentRec.Id, CancellationToken.None);
         await ownerStore.DeleteRecordingOwnerAsync(
             currentOwner.RecordingKey,
             currentOwner.SiloUserId,
             backend.Id,
-            cancellationToken);
+            CancellationToken.None);
         activeStreams?.CancelRecording(currentOwner.SiloUserId, currentOwner.DispatcharrRecordingId);
         _loggedInProgressMismatches.TryRemove(currentOwner.RecordingKey, out _);
 
@@ -1150,11 +1213,7 @@ public sealed class DvrService(
                     ProviderCancelAuditActor,
                     ProviderCancelAuditAction,
                     auditTarget,
-                    cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
+                    CancellationToken.None);
             }
             catch (Exception ex)
             {
@@ -1175,6 +1234,23 @@ public sealed class DvrService(
             currentSourceChannelId,
             currentRec.Title ?? "(untitled)");
         return ReconcileItemOutcome.Cancelled;
+    }
+
+    private async Task<bool> HasDisallowedStreamAsync(
+        DispatcharrBackendConfig backend,
+        ProviderList effectiveList,
+        int channelId,
+        CancellationToken cancellationToken)
+    {
+        var channel = await dispatcharrClient.GetChannelWithStreamsAsync(backend, channelId, cancellationToken);
+        return channel is null
+            || ProviderChannelResolver.HasDisallowedStream(
+                effectiveList,
+                backend.Providers,
+                new ChannelStreamsEntry(
+                    channel.Id,
+                    channel.EffectiveChannelNumber,
+                    [.. channel.Streams.Select(static stream => new ChannelStreamRef(stream.Id, stream.M3uAccountId))]));
     }
 
     private void LogInProgressMismatchOnce(
@@ -1456,8 +1532,7 @@ public sealed class DvrService(
 
     private sealed record ReconcileCandidate(
         LimitedUserRecordingOwner LimitedOwner,
-        DispatcharrRecording InitialRecording,
-        int SourceChannelId);
+        DispatcharrRecording InitialRecording);
 
     private enum ReconcileItemOutcome
     {
@@ -1465,6 +1540,8 @@ public sealed class DvrService(
         Moved,
         Cancelled,
         Deferred,
+        WaitingForCopy,
+        Unavailable,
         InProgressMismatched,
     }
 }

@@ -71,12 +71,14 @@ public sealed record DispatcharrHiddenChannel(
     bool HiddenFromOutput,
     IReadOnlyList<int> StreamIds);
 
+/// <param name="HiddenFromOutput">Null when Dispatcharr did not say.</param>
 public sealed record DispatcharrChannelDetails(
     int Id,
     string EffectiveName,
     int? EffectiveLogoId,
     int? EffectiveStreamProfileId,
-    IReadOnlyList<int> StreamIds);
+    IReadOnlyList<int> StreamIds,
+    bool? HiddenFromOutput);
 
 public sealed record DispatcharrCreateHiddenChannelRequest(
     string Name,

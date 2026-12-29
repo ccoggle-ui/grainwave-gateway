@@ -163,6 +163,7 @@ public sealed class DispatcharrCopyProfileClientTests : IDisposable
               "effective_logo_id": 20,
               "stream_profile_id": 3,
               "effective_stream_profile_id": 7,
+              "hidden_from_output": true,
               "streams": [5002, 5001]
             }
             """);
@@ -188,6 +189,7 @@ public sealed class DispatcharrCopyProfileClientTests : IDisposable
         Assert.Equal(20, effective.EffectiveLogoId);
         Assert.Equal(7, effective.EffectiveStreamProfileId);
         Assert.Equal([5002, 5001], effective.StreamIds);
+        Assert.True(effective.HiddenFromOutput);
 
         var fallback = await client.GetChannelDetailsAsync(_backend, 202);
         Assert.NotNull(fallback);
@@ -196,6 +198,7 @@ public sealed class DispatcharrCopyProfileClientTests : IDisposable
         Assert.Equal(11, fallback.EffectiveLogoId);
         Assert.Equal(4, fallback.EffectiveStreamProfileId);
         Assert.Equal([6001], fallback.StreamIds);
+        Assert.Null(fallback.HiddenFromOutput);
 
         var missing = await client.GetChannelDetailsAsync(_backend, 404);
         Assert.Null(missing);

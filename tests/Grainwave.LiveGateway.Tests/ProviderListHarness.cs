@@ -39,7 +39,7 @@ internal sealed class ProviderListHarness : IDisposable
         _services = new ServiceCollection().AddSingleton<IProviderListRecordingCheck>(Recordings).BuildServiceProvider();
         Service = CreateService();
         Reconciler = new ProviderRecordingReconcileService(
-            new IdleStreamIndex(), _services, NullLogger<ProviderRecordingReconcileService>.Instance);
+            new IdleStreamIndex(), CopySync, _services, Clock, NullLogger<ProviderRecordingReconcileService>.Instance);
         Coordinator = CreateCoordinator();
     }
 
@@ -227,6 +227,7 @@ internal sealed class ProviderListHarness : IDisposable
     internal sealed class FakeCopySync : IProviderCopySync
     {
         public event EventHandler<ProviderListProfileChangedEventArgs>? ListProfileChanged;
+        public event EventHandler<ProviderCopiesChangedEventArgs>? CopiesChanged { add { } remove { } }
 
         public ConcurrentQueue<string> Requested { get; } = new();
 

@@ -78,18 +78,7 @@ public sealed partial class ProviderCopySyncServiceTests
         }
 
         /// <summary>What a successful index refresh leaves behind.</summary>
-        public void Refresh(bool stale = false) =>
-            Index.Set(ChannelStreamIndexSnapshot.Create(
-                Backend.Id,
-                version: 1,
-                Clock.GetUtcNow(),
-                Dispatcharr.Sources.ToDictionary(
-                    source => source.Key,
-                    source => new ChannelStreamsEntry(
-                        source.Key,
-                        source.Value.Number,
-                        source.Value.Streams.Select(s => new ChannelStreamRef(s.StreamId, s.AccountId)).ToImmutableArray())),
-                stale));
+        public void Refresh(bool stale = false) => Index.Set(Dispatcharr.ToSnapshot(stale));
 
         public async Task RefreshAndRunAsync()
         {
@@ -297,11 +286,27 @@ public sealed partial class ProviderCopySyncServiceTests
         public Exception? RecordingsFailure { get; set; }
         public Exception? HiddenFailure { get; set; }
 
+        /// <summary>Hidden channels that the list of hidden channels leaves out.</summary>
+        public HashSet<int> MissingFromHiddenList { get; } = [];
+
         public IReadOnlyList<FakeChannel> CopyChannels =>
             Channels.Values.Where(c => c.Name.Contains(" [gw ", StringComparison.Ordinal)).ToArray();
 
         public FakeProfile Profile(ProviderList list) =>
             Profiles.Values.Single(p => p.Name == ProviderProfileService.FormatProfileName(list));
+
+        public ChannelStreamIndexSnapshot ToSnapshot(bool stale = false) =>
+            ChannelStreamIndexSnapshot.Create(
+                Backend.Id,
+                version: 1,
+                clock.GetUtcNow(),
+                Sources.ToDictionary(
+                    source => source.Key,
+                    source => new ChannelStreamsEntry(
+                        source.Key,
+                        source.Value.Number,
+                        source.Value.Streams.Select(s => new ChannelStreamRef(s.StreamId, s.AccountId)).ToImmutableArray())),
+                stale);
 
         public void AddSource(int id, double number, params (int StreamId, int AccountId)[] streams)
         {
@@ -327,14 +332,26 @@ public sealed partial class ProviderCopySyncServiceTests
             return HiddenFailure is { } failure
                 ? Task.FromException<IReadOnlyList<DispatcharrHiddenChannel>>(failure)
                 : Task.FromResult<IReadOnlyList<DispatcharrHiddenChannel>>(
-                    [.. Channels.Values.Where(c => c.Hidden).Select(ToHidden)]);
+                    [.. Channels.Values.Where(c => c.Hidden && !MissingFromHiddenList.Contains(c.Id)).Select(ToHidden)]);
         }
 
         public Task<DispatcharrChannelDetails?> GetChannelDetailsAsync(DispatcharrBackendConfig backend, int channelId, CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(Channels.TryGetValue(channelId, out var c)
-                ? new DispatcharrChannelDetails(c.Id, c.Name, c.LogoId, c.StreamProfileId, c.StreamIds)
+                ? new DispatcharrChannelDetails(c.Id, c.Name, c.LogoId, c.StreamProfileId, c.StreamIds, c.Hidden)
+                : null);
+        }
+
+        public Task<DispatcharrChannelStreams?> GetChannelWithStreamsAsync(DispatcharrBackendConfig backend, int channelId, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            var accounts = Sources.Values.SelectMany(source => source.Streams).ToDictionary(s => s.StreamId, s => s.AccountId);
+            return Task.FromResult(Channels.TryGetValue(channelId, out var c)
+                ? new DispatcharrChannelStreams(
+                    c.Id,
+                    Sources.GetValueOrDefault(c.Id)?.Number,
+                    [.. c.StreamIds.Select(id => new DispatcharrChannelStream(id, accounts[id]))])
                 : null);
         }
 
@@ -438,6 +455,16 @@ public sealed partial class ProviderCopySyncServiceTests
             return RecordingsFailure is { } failure
                 ? Task.FromException<IReadOnlyList<DispatcharrRecording>>(failure)
                 : Task.FromResult<IReadOnlyList<DispatcharrRecording>>([.. Recordings]);
+        }
+
+        public Task<DispatcharrRecording?> GetRecordingAsync(DispatcharrBackendConfig backend, int recordingId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Recordings.Find(r => r.Id == recordingId));
+
+        public Task<DispatcharrRecording> UpdateRecordingChannelAsync(DispatcharrBackendConfig backend, int recordingId, int channelId, DateTimeOffset startTime, DateTimeOffset endTime, CancellationToken cancellationToken = default)
+        {
+            Assert.Contains(channelId, Channels);
+            var index = Recordings.FindIndex(r => r.Id == recordingId);
+            return Task.FromResult(Recordings[index] = Recordings[index] with { ChannelId = channelId, StartTime = startTime, EndTime = endTime });
         }
 
         private static DispatcharrHiddenChannel ToHidden(FakeChannel c) =>

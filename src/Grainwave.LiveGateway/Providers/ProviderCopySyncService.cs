@@ -38,6 +38,8 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
 
     public event EventHandler<ProviderListProfileChangedEventArgs>? ListProfileChanged;
 
+    public event EventHandler<ProviderCopiesChangedEventArgs>? CopiesChanged;
+
     public ProviderCopySyncService(
         IBackendRegistry backendRegistry,
         IChannelStreamIndex streamIndex,
@@ -232,6 +234,7 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
                 run.ProfileRemoved);
         }
 
+        ReportCopyChanges(state, run);
         FinishRun(state, run);
     }
 
@@ -287,6 +290,14 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
             channels = new CopyChannels(hidden, FindCopyGroupId(groups));
 
             await RepairRecordedCopiesAsync(state, run, copies, channels, cancellationToken);
+
+            // Creating the replacements can take minutes; recordings must not wait for that.
+            ReportCopyChanges(state, run);
+            if (run.Stopped)
+            {
+                return;
+            }
+
             await RecordLeftoversAsync(state, run, copies, channels, cancellationToken);
         }
 
@@ -327,7 +338,9 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
 
     /// <summary>
     /// Checks every recorded copy against its channel. A copy that no longer has exactly the
-    /// streams of its key is retired before anything else, so it cannot be handed out.
+    /// streams of its key is retired before anything else, so it cannot be handed out. One that is
+    /// missing from the hidden list is looked up first: if it is there and hidden after all, the
+    /// list is incomplete and the run ends before it takes more copies for gone.
     /// </summary>
     private async Task RepairRecordedCopiesAsync(
         BackendState state,
@@ -337,24 +350,50 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
         CancellationToken cancellationToken)
     {
         var backendId = state.Backend.Id;
-        var changed = copies.Rows
-            .Where(row => !channels.TryGetHidden(row.CopyChannelId, out var channel)
-                || !(ProviderStreamKey.IsReplacedCopy(row.StreamKey) || HasExactStreams(channel, row.StreamKey)))
-            .ToArray();
-        foreach (var row in changed)
+        var changed = new List<ProviderCopyRecord>();
+        var missing = new List<ProviderCopyRecord>();
+        foreach (var row in copies.Rows)
         {
-            if (IsActive(row))
+            if (!channels.TryGetHidden(row.CopyChannelId, out var channel))
             {
-                await RetireAsync(state, run, copies, row, cancellationToken);
+                missing.Add(row);
+            }
+            else if (!ProviderStreamKey.IsReplacedCopy(row.StreamKey) && !HasExactStreams(channel, row.StreamKey))
+            {
+                changed.Add(row);
             }
         }
 
         foreach (var row in changed)
         {
-            // The hidden list also leaves out channels someone made visible, so ask for this one.
+            channels.TryGetHidden(row.CopyChannelId, out var channel);
+            await RetireUnusableAsync(state, run, copies, row, channel.StreamIds, cancellationToken);
+        }
+
+        // The hidden list also leaves out channels someone made visible, so ask for each one.
+        var gone = new HashSet<int>();
+        foreach (var row in missing)
+        {
+            var details = await _client.GetChannelDetailsAsync(state.Backend, row.CopyChannelId, cancellationToken);
+            if (details is { HiddenFromOutput: not false })
+            {
+                StopForIncompleteList(state, run, row.CopyChannelId);
+                return;
+            }
+
+            if (details is null)
+            {
+                gone.Add(row.CopyChannelId);
+            }
+
+            await RetireUnusableAsync(state, run, copies, row, details?.StreamIds ?? [], cancellationToken);
+        }
+
+        state.HiddenListIncomplete = false;
+        foreach (var row in changed.Concat(missing))
+        {
             var isHidden = channels.TryGetHidden(row.CopyChannelId, out var channel);
-            if (!isHidden
-                && await _client.GetChannelDetailsAsync(state.Backend, row.CopyChannelId, cancellationToken) is null)
+            if (gone.Contains(row.CopyChannelId))
             {
                 await _copyStore.DeleteProviderCopyAsync(backendId, row.CopyChannelId, cancellationToken);
                 copies.Remove(row.CopyChannelId);
@@ -383,6 +422,57 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
                 backendId,
                 isHidden ? "other streams" : "not hidden");
         }
+    }
+
+    /// <summary>
+    /// Retires a copy that is not what its key says. Whoever watches it is stopped if it got a
+    /// stream the key does not have, which may be from a provider their list leaves out.
+    /// </summary>
+    private async Task RetireUnusableAsync(
+        BackendState state,
+        SyncRun run,
+        CopyTable copies,
+        ProviderCopyRecord row,
+        IReadOnlyList<int> streamIds,
+        CancellationToken cancellationToken)
+    {
+        if (IsActive(row))
+        {
+            await RetireAsync(state, run, copies, row, cancellationToken);
+        }
+
+        if (ProviderStreamKey.IsReplacedCopy(row.StreamKey) || !HasOtherStreams(streamIds, row.StreamKey))
+        {
+            return;
+        }
+
+        var stopped = _activeStreams?.CancelUpstreamChannel(state.Backend.Id, row.CopyChannelId) ?? 0;
+        if (stopped > 0)
+        {
+            _logger.LogInformation(
+                "Stopped {StreamCount} streams on copy channel {CopyChannelId} on backend {BackendId} because it got other streams",
+                stopped,
+                row.CopyChannelId,
+                state.Backend.Id);
+        }
+    }
+
+    /// <summary>Ends the run and backs off. Logged once until a complete list was read again.</summary>
+    private void StopForIncompleteList(BackendState state, SyncRun run, int copyChannelId)
+    {
+        run.Error = "hidden channels: incomplete list";
+        run.Stopped = true;
+        run.StopLogged = true;
+        if (state.HiddenListIncomplete)
+        {
+            return;
+        }
+
+        state.HiddenListIncomplete = true;
+        _logger.LogWarning(
+            "Dispatcharr backend {BackendId} left copy channel {CopyChannelId} out of its hidden channels although it exists; copies stay as they are until the list is complete",
+            state.Backend.Id,
+            copyChannelId);
     }
 
     /// <summary>
@@ -1149,6 +1239,38 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
         }
     }
 
+    /// <summary>Tells the subscribers about copies activated or retired since the last report of this run.</summary>
+    private void ReportCopyChanges(BackendState state, SyncRun run)
+    {
+        var changes = run.Created + run.Reactivated + run.Retired;
+        if (changes == run.ReportedChanges)
+        {
+            return;
+        }
+
+        run.ReportedChanges = changes;
+        if (CopiesChanged is not { } handler)
+        {
+            return;
+        }
+
+        var args = new ProviderCopiesChangedEventArgs(state.Backend.Id);
+        foreach (var subscriber in handler.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler<ProviderCopiesChangedEventArgs>)subscriber)(this, args);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "ProviderCopySyncService.CopiesChanged subscriber threw for backend {BackendId}",
+                    state.Backend.Id);
+            }
+        }
+    }
+
     private static void SetListStatus(BackendState state, SyncPlan plan, CopyTable copies)
     {
         var lists = plan.Lists
@@ -1189,6 +1311,11 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
                 state: null,
                 delay,
                 Timeout.InfiniteTimeSpan);
+        }
+
+        if (run.StopLogged)
+        {
+            return;
         }
 
         _logger.LogWarning(
@@ -1276,6 +1403,12 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
     private static bool HasExactStreams(DispatcharrHiddenChannel channel, string streamKey) =>
         channel.StreamIds.Count > 0
         && string.Equals(ProviderStreamKey.Format(channel.StreamIds), streamKey, StringComparison.Ordinal);
+
+    private static bool HasOtherStreams(IReadOnlyList<int> streamIds, string streamKey)
+    {
+        var expected = streamKey.Split(',');
+        return streamIds.Any(id => !expected.Contains(id.ToString(CultureInfo.InvariantCulture), StringComparer.Ordinal));
+    }
 
     private static bool IsActive(ProviderCopyRecord row) =>
         string.Equals(row.State, ProviderCopyStates.Active, StringComparison.Ordinal);
@@ -1396,8 +1529,14 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
         public int ProfileFailures;
         public string? Error;
 
-        /// <summary>Too many failures in a row: end the run and back off.</summary>
+        /// <summary>Copy changes the subscribers already know about.</summary>
+        public int ReportedChanges;
+
+        /// <summary>Too many failures in a row, or an incomplete channel list: end the run and back off.</summary>
         public bool Stopped;
+
+        /// <summary>The reason for stopping has its own log entry.</summary>
+        public bool StopLogged;
 
         public bool HasChanges =>
             (Created | Reactivated | Recorded | Retired | Forgotten | Deleted | ProfileAdded | ProfileRemoved) != 0;
@@ -1425,6 +1564,7 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
 
         // Used only by the one run at a time. Lost on a restart, which only makes clean-up later.
         public bool CleanupPending;
+        public bool HiddenListIncomplete;
         public int? AcceptedChannelCount;
         public int SmallRefreshes;
         public DateTimeOffset LastSmallRefreshAt;

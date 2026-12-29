@@ -246,6 +246,31 @@ public sealed partial class ProviderCopySyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ViewersOfACopy_AreStoppedOnlyWhenItGetsOtherStreams()
+    {
+        using var h = await CreateAsync();
+        await h.SetListAsync("u1", "bluefire", "xtream");
+        await h.RefreshAndRunAsync();
+        var gained = Assert.Single(await h.ActiveRowsAsync(), r => r.StreamKey == "2002,2001");
+        var lost = Assert.Single(await h.ActiveRowsAsync(), r => r.StreamKey == "70051");
+        await using var ts = Register(h, gained.CopyChannelId, tokenKey: "ts");
+        Assert.True(h.Streams.TryTakeOverSlot("ts", "viewer", out var hls));
+        h.Streams.SetResolvedChannel(hls!, Backend.Id, 102, gained.CopyChannelId);
+        await using var onSource = Register(h, 102, tokenKey: null);
+        await using var onLost = Register(h, lost.CopyChannelId, tokenKey: null);
+        ChangeStreams(h, gained.CopyChannelId, 2002, 2001, 3001);
+        ChangeStreams(h, lost.CopyChannelId);
+
+        await h.RefreshAndRunAsync();
+
+        Assert.True(ts.IsCancellationRequested);
+        Assert.True(hls!.IsCancellationRequested);
+        Assert.False(onSource.IsCancellationRequested);
+        Assert.False(onLost.IsCancellationRequested);
+        await hls.DisposeAsync();
+    }
+
+    [Fact]
     public async Task ChangedCopy_WhoseNewStreamsAreAlreadyRecorded_GetsAKeyOfItsOwn()
     {
         using var h = await CreateAsync();
@@ -445,6 +470,7 @@ public sealed partial class ProviderCopySyncServiceTests : IDisposable
         Assert.Equal(3, (await h.ActiveRowsAsync()).Count(r => rows.Any(old => old.CopyChannelId == r.CopyChannelId)));
         await h.RunForAsync(TimeSpan.FromMinutes(2));
         Assert.DoesNotContain(await h.ActiveRowsAsync(), r => rows.Any(old => old.CopyChannelId == r.CopyChannelId));
+        Assert.False(stream.IsCancellationRequested || hls!.IsCancellationRequested);
 
         await h.RunForAsync(TimeSpan.FromMinutes(40));
         Assert.Empty(h.Dispatcharr.DeletedChannels);
@@ -685,6 +711,72 @@ public sealed partial class ProviderCopySyncServiceTests : IDisposable
         Assert.Equal(rows, await h.RowsAsync());
         Assert.Empty(h.Dispatcharr.ChangedProfiles);
         Assert.Equal("sync: HTTP 502", h.Service.GetStatus(Backend.Id)!.LastError);
+    }
+
+    [Fact]
+    public async Task IncompleteHiddenList_ChangesNothing_BacksOff_AndIsLoggedOnce()
+    {
+        using var h = await CreateAsync();
+        await h.SetListAsync("u1", "bluefire");
+        await h.RefreshAndRunAsync();
+        var rows = await h.RowsAsync();
+        var channels = h.Dispatcharr.Channels.Values.ToArray();
+        await using var viewer = Register(h, rows[0].CopyChannelId, tokenKey: null);
+        h.Dispatcharr.MissingFromHiddenList.UnionWith(rows.Select(r => r.CopyChannelId));
+
+        await h.Service.StartAsync(CancellationToken.None);
+        h.Service.RequestSync(Backend.Id);
+        await h.Service.WaitUntilIdleAsync(Backend.Id);
+        for (var run = 0; run < 3; run++)
+        {
+            var status = h.Service.GetStatus(Backend.Id)!;
+            Assert.Equal("hidden channels: incomplete list", status.LastError);
+            Assert.NotNull(status.BackoffUntilUtc);
+            h.Clock.Advance(status.BackoffUntilUtc.Value - h.Clock.GetUtcNow());
+            await h.Service.WaitUntilIdleAsync(Backend.Id);
+        }
+
+        Assert.Equal(rows, await h.RowsAsync());
+        Assert.Equal(channels, h.Dispatcharr.Channels.Values);
+        Assert.False(viewer.IsCancellationRequested);
+        Assert.Single(h.Logs.Entries, e => e.StartsWith("Warning", StringComparison.Ordinal));
+
+        h.Dispatcharr.MissingFromHiddenList.Clear();
+        h.Clock.Advance(TimeSpan.FromMinutes(10));
+        await h.Service.WaitUntilIdleAsync(Backend.Id);
+        await h.Service.StopAsync(CancellationToken.None);
+        Assert.Null(h.Service.GetStatus(Backend.Id)!.LastError);
+        Assert.Equal(rows, await h.RowsAsync());
+    }
+
+    [Fact]
+    public async Task CopiesChanged_IsRaisedAsSoonAsACopyIsRetired_AndAfterARunThatChangedCopies()
+    {
+        using var h = await CreateAsync();
+        await h.SetListAsync("u1", "bluefire");
+        var creations = new List<int>();
+        h.Service.CopiesChanged += (_, _) => throw new InvalidOperationException("synthetic subscriber failure");
+        h.Service.CopiesChanged += (_, args) =>
+        {
+            Assert.Equal(Backend.Id, args.BackendId);
+            creations.Add(h.Dispatcharr.CreateTimes.Count);
+        };
+
+        await h.RefreshAndRunAsync();
+        Assert.Equal([3], creations);
+        await h.RefreshAndRunAsync();
+        Assert.Equal([3], creations);
+
+        // Retired before the replacement is made.
+        ChangeStreams(h, (await h.ActiveRowsAsync())[0].CopyChannelId, 2001);
+        await h.RefreshAndRunAsync();
+        Assert.Equal([3, 3, 4], creations);
+
+        // The run fails after it retired one.
+        ChangeStreams(h, (await h.ActiveRowsAsync())[0].CopyChannelId, 2001);
+        h.Dispatcharr.OnCreate = _ => throw new DispatcharrClientException("down", HttpStatusCode.BadGateway);
+        await h.RefreshAndRunAsync();
+        Assert.Equal([3, 3, 4, 4], creations);
     }
 
     [Fact]

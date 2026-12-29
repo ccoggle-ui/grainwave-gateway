@@ -462,6 +462,8 @@ public sealed partial class DvrEndpointTests
     [InlineData("scheduled", 180, "same", false)]
     [InlineData("scheduled", 180, "other", false)]
     [InlineData("scheduled", 10, "other", false)]
+    [InlineData("scheduled", 2, "other", false)]
+    [InlineData("scheduled", 1.9, "other", true)]
     [InlineData("scheduled", 0.25, "other", true)]
     [InlineData("scheduled", 180, "denied", true)]
     [InlineData("scheduled", 180, "missing", false)]

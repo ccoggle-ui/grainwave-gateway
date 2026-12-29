@@ -28,9 +28,9 @@ namespace Grainwave.LiveGateway.Tests;
 /// <summary>
 /// Step 6c provider-list recording reconciliation: keeping limited users' scheduled
 /// recordings on allowed channels (moving to copies or back to source, preserving times
-/// without sending custom_properties, waiting when denied far from start, cancelling with
-/// audit close to start, leaving in-progress/imminent/unlimited/unowned/finished recordings
-/// untouched, locking against concurrent cancels/reschedules/list changes, isolating
+/// without sending custom_properties, waiting when denied far from start or while a copy is
+/// missing, cancelling with audit close to start, leaving in-progress/unlimited/unowned/finished
+/// recordings untouched, running again shortly while one that starts soon is unsettled, locking against concurrent cancels/reschedules/list changes, isolating
 /// per-recording failures, and hosted-service refresh signalling).
 /// </summary>
 public sealed class ProviderRecordingReconcilerTests : IDisposable
@@ -331,26 +331,28 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         var dvrService = factory.Services.GetRequiredService<DvrService>();
         var now = clock.GetUtcNow();
 
-        var recId = backend.SeedRecording(101, now.AddMinutes(3), now.AddMinutes(63), status: "scheduled", title: "Transient Show");
-        await ownerStore.AddRecordingOwnerAsync($"alpha:{recId}", "alpha", "42", now.AddMinutes(3), now.AddMinutes(63), 0, 0, sourceChannelId: 101);
+        var nothingYet = LimitedRecordingReconcileResult.Empty with { RetrySoon = true };
+        var recId = backend.SeedRecording(101, now.AddMinutes(6), now.AddMinutes(66), status: "scheduled", title: "Transient Show");
+        await ownerStore.AddRecordingOwnerAsync($"alpha:{recId}", "alpha", "42", now.AddMinutes(6), now.AddMinutes(66), 0, 0, sourceChannelId: 101);
 
-        // 1) Snapshot TemporarilyUnavailable -> untouched, no fresh call.
-        var run1 = await dvrService.ReconcileLimitedRecordingsAsync("alpha");
-        Assert.Equal(LimitedRecordingReconcileResult.Empty, run1);
+        // 1) Snapshot TemporarilyUnavailable -> untouched, and no fresh call until 5 minutes before the start.
+        Assert.Equal(nothingYet, await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
         Assert.Empty(resolver.FreshCalls);
+        clock.Advance(TimeSpan.FromMinutes(3));
+        Assert.Equal(nothingYet, await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
+        Assert.Single(resolver.FreshCalls);
         Assert.Equal(101, backend.TryGetStored(recId)?.ChannelId);
 
         // 2) Snapshot Denied, fresh TemporarilyUnavailable -> still untouched (never cancelled!).
         snapshotResult = ProviderChannelResolution.Denied;
         freshResult = ProviderChannelResolution.TemporarilyUnavailable;
-        var run2 = await dvrService.ReconcileLimitedRecordingsAsync("alpha");
-        Assert.Equal(LimitedRecordingReconcileResult.Empty, run2);
-        Assert.Single(resolver.FreshCalls);
+        Assert.Equal(nothingYet, await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
+        Assert.Equal(2, resolver.FreshCalls.Count);
         Assert.Equal(101, backend.TryGetStored(recId)?.ChannelId);
         Assert.NotNull(await ownerStore.FindUserRecordingAsync($"alpha:{recId}", "42", "alpha"));
 
-        // 3) Next run recovers -> moves to copy 9001.
-        snapshotResult = ProviderChannelResolution.Copy(9001, "20");
+        // 3) The snapshot is still missing, but the fresh read recovers -> moves to copy 9001.
+        snapshotResult = ProviderChannelResolution.TemporarilyUnavailable;
         freshResult = ProviderChannelResolution.Copy(9001, "20");
         var run3 = await dvrService.ReconcileLimitedRecordingsAsync("alpha");
         Assert.Equal(1, run3.Moved);
@@ -358,17 +360,20 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
     }
 
     [Fact]
-    public async Task Reconcile_InProgressAndImminentRecordings_AreUntouchedAndLoggedOnce()
+    public async Task Reconcile_InProgressRecordings_AreUntouchedAndLoggedOnce_AndImminentOnesAreCancelledIfTheirChannelDoesNotFit()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
         var backend = new FakeDispatcharrServer();
-        var catalog = CreateCatalog("alpha", 101, 102, 103);
+        backend.ChannelAccounts[102] = [4, 4];
+        backend.ChannelAccounts[104] = [4, 2];
+        var catalog = CreateCatalog("alpha", 101, 102, 103, 104);
         var logs = new CapturingLoggerProvider();
         var resolver = new StubProviderChannelResolver((_, _, ch) => ch switch
         {
             101 => ProviderChannelResolution.Copy(9001, "20"),
             102 => ProviderChannelResolution.Copy(9002, "21"),
             103 => ProviderChannelResolution.Denied,
+            104 => ProviderChannelResolution.Copy(9004, "23"),
             _ => ProviderChannelResolution.Denied,
         });
 
@@ -385,7 +390,8 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         var recInProgress = backend.SeedRecording(101, now.AddMinutes(-10), now.AddMinutes(50), status: "recording", title: "Live Match", isHls: true);
         await ownerStore.AddRecordingOwnerAsync($"alpha:{recInProgress}", "alpha", "42", now.AddMinutes(-10), now.AddMinutes(50), 0, 0, sourceChannelId: 101);
 
-        // 2) Scheduled recording starting in 20 seconds (< 30s) resolving to copy 9002 -> must not PATCH.
+        // 2) Scheduled recording starting in 20 seconds (< 30s) resolving to copy 9002 -> must not PATCH;
+        //    its present channel has only allowed streams, so it may stay.
         var recImminent = backend.SeedRecording(102, now.AddSeconds(20), now.AddHours(1), status: "scheduled", title: "Imminent Show");
         await ownerStore.AddRecordingOwnerAsync($"alpha:{recImminent}", "alpha", "42", now.AddSeconds(20), now.AddHours(1), 0, 0, sourceChannelId: 102);
 
@@ -393,9 +399,13 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         var recPastStart = backend.SeedRecording(103, now.AddSeconds(-10), now.AddHours(1), status: "scheduled", title: "Just Started");
         await ownerStore.AddRecordingOwnerAsync($"alpha:{recPastStart}", "alpha", "42", now.AddSeconds(-10), now.AddHours(1), 0, 0, sourceChannelId: 103);
 
+        // 4) Like 2), but its present channel has a stream of another provider.
+        var recWrong = backend.SeedRecording(104, now.AddSeconds(20), now.AddHours(1), status: "scheduled", title: "Imminent On Wrong Channel");
+        await ownerStore.AddRecordingOwnerAsync($"alpha:{recWrong}", "alpha", "42", now.AddSeconds(20), now.AddHours(1), 0, 0, sourceChannelId: 104);
+
         var run1 = await dvrService.ReconcileLimitedRecordingsAsync("alpha");
         Assert.Equal(0, run1.Moved);
-        Assert.Equal(0, run1.Cancelled);
+        Assert.Equal(1, run1.Cancelled);
         Assert.Equal(3, run1.InProgressMismatched);
 
         // Run a second time: still untouched and NO duplicate warning logs.
@@ -405,12 +415,14 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         Assert.Equal(3, run2.InProgressMismatched);
 
         Assert.Empty(backend.ObservedPatchBodies);
-        Assert.DoesNotContain(backend.ObservedRequests, r => r.Method == "DELETE");
+        Assert.Null(backend.TryGetStored(recWrong));
+        Assert.Single(backend.ObservedRequests, r => r.Method == "DELETE");
         Assert.DoesNotContain(backend.ObservedRequests, r => r.Path.EndsWith("/stop/", StringComparison.Ordinal));
         Assert.Equal(101, backend.TryGetStored(recInProgress)?.ChannelId);
         Assert.Equal(102, backend.TryGetStored(recImminent)?.ChannelId);
         Assert.Equal(103, backend.TryGetStored(recPastStart)?.ChannelId);
-        Assert.DoesNotContain(await gatewayStore.ListAuditAsync(), a => a.Action == DvrService.ProviderCancelAuditAction);
+        var audit = Assert.Single(await gatewayStore.ListAuditAsync(), a => a.Action == DvrService.ProviderCancelAuditAction);
+        Assert.Contains("Imminent On Wrong Channel", audit.Target, StringComparison.Ordinal);
 
         var warnings = logs.Snapshot()
             .Where(m => m.StartsWith("Warning:", StringComparison.Ordinal)
@@ -519,7 +531,7 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
     }
 
     [Fact]
-    public async Task Reconcile_RaceWithCancelAndReschedule_SkipsDisappearedOrChangedRecordings()
+    public async Task Reconcile_RaceWithCancelAndReschedule_SkipsDisappeared_AndMovesRescheduledWithItsNewTimes()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
         var listCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -531,7 +543,7 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         var resolver = new StubProviderChannelResolver((_, _, ch) => ch switch
         {
             101 => ProviderChannelResolution.Denied,          // would cancel if still present
-            102 => ProviderChannelResolution.Copy(9002, "21"), // would move if unchanged
+            102 => ProviderChannelResolution.Copy(9002, "21"),
             _ => ProviderChannelResolution.Denied,
         });
 
@@ -571,12 +583,13 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         }
 
         var result = await reconcileTask.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(LimitedRecordingReconcileResult.Empty, result);
+        Assert.Equal(LimitedRecordingReconcileResult.Empty with { Moved = 1 }, result);
 
-        // Neither recording was PATCHed or DELETEd by reconcile, and no system cancel audit entry was written.
-        Assert.Empty(backend.ObservedPatchBodies);
+        // The cancelled one was neither PATCHed nor DELETEd, and no system cancel audit entry was written.
+        Assert.Equal(rec2, Assert.Single(backend.ObservedPatchBodies).RecordingId);
         Assert.DoesNotContain(backend.ObservedRequests, r => r.Method == "DELETE");
         Assert.DoesNotContain(await gatewayStore.ListAuditAsync(), a => a.Action == DvrService.ProviderCancelAuditAction);
+        Assert.Equal(9002, backend.TryGetStored(rec2)?.ChannelId);
         Assert.Equal(rec2End.AddMinutes(-5), backend.TryGetStored(rec2)?.End);
 
         // Also verify DvrService.DeleteAsync serializes behind UserAdminLockProvider (cannot race reconcile).
@@ -711,7 +724,7 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
     }
 
     [Fact]
-    public async Task HostedService_ReconcilesOnSuccessfulRefreshOnly_CoalescesTriggers_AndContainsExceptions()
+    public async Task HostedService_ReconcilesAfterEveryRefresh_CoalescesTriggers_AndContainsExceptions()
     {
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
         var streamIndex = new ManualStreamIndex();
@@ -787,14 +800,9 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         // Ensure host is started before firing events.
         _ = factory.Services.GetRequiredService<DvrService>();
 
-        // 1) Failed refresh must NOT trigger reconciliation.
+        // 1) A failed refresh starts run 1 too: a recording that starts soon must not wait for the index.
+        //    While run 1 is blocked, 3 more refreshes coalesce into 1 follow-up run.
         streamIndex.RaiseRefreshCompleted("alpha", succeeded: false, version: null, now);
-        await hostedService.WaitUntilIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(0, Volatile.Read(ref runCount));
-        Assert.Equal(101, backend.TryGetStored(recId)?.ChannelId);
-
-        // 2) Successful refresh starts run 1; while run 1 is blocked, 3 more refreshes coalesce into 1 follow-up run.
-        streamIndex.RaiseRefreshCompleted("alpha", succeeded: true, version: 1, now);
         await firstRunEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         streamIndex.RaiseRefreshCompleted("alpha", succeeded: true, version: 2, now);
@@ -808,7 +816,7 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         Assert.Equal(2, Volatile.Read(ref runCount));
         Assert.Equal(9001, backend.TryGetStored(recId)?.ChannelId);
 
-        // 3) Unexpected exception inside reconciliation is contained; a later refresh still runs.
+        // 2) Unexpected exception inside reconciliation is contained; a later refresh still runs.
         throwOnNextList = true;
         streamIndex.RaiseRefreshCompleted("alpha", succeeded: true, version: 5, now);
         await hostedService.WaitUntilIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -822,10 +830,140 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         await hostedService.WaitUntilIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(4, Volatile.Read(ref runCount));
 
-        // 4) A changed list asks for a run without waiting for a refresh.
+        // 3) A changed list asks for a run without waiting for a refresh.
         hostedService.RequestReconcile("alpha");
         await hostedService.WaitUntilIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(5, Volatile.Read(ref runCount));
+    }
+
+    [Fact]
+    public async Task Reconcile_CopyMissing_WaitsUntilTheLastMinute_AndCancelsOnlyIfThePresentChannelDoesNotFit()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        var backend = new FakeDispatcharrServer();
+        backend.ChannelAccounts[101] = [2, 4];
+        backend.ChannelAccounts[9002] = [4];
+        var resolver = new StubProviderChannelResolver((_, _, _) => ProviderChannelResolution.DeniedUntilCopied);
+        using var factory = CreateFactory(backend.HandleAsync, clock, CreateCatalog("alpha", 101, 102), resolver);
+        await EnableUserAsync(factory, "42", "alice", "alpha");
+        await SetUserProviderListAsync(factory, "42", BluefireOnly);
+        var ownerStore = factory.Services.GetRequiredService<IRecordingOwnerStore>();
+        var dvrService = factory.Services.GetRequiredService<DvrService>();
+
+        var start = clock.GetUtcNow().AddMinutes(4);
+        var onSource = backend.SeedRecording(101, start, start.AddHours(1), title: "On Mixed Source");
+        await ownerStore.AddRecordingOwnerAsync($"alpha:{onSource}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 101);
+        var onOldCopy = backend.SeedRecording(9002, start, start.AddHours(1), title: "On Older Copy");
+        await ownerStore.AddRecordingOwnerAsync($"alpha:{onOldCopy}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 102);
+
+        var waiting = LimitedRecordingReconcileResult.Empty with { Deferred = 2, RetrySoon = true };
+        Assert.Equal(waiting, await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
+        clock.Advance(TimeSpan.FromSeconds(170));
+        Assert.Equal(waiting, await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
+
+        clock.Advance(TimeSpan.FromSeconds(20));
+        Assert.Equal(
+            LimitedRecordingReconcileResult.Empty with { Cancelled = 1, InProgressMismatched = 1 },
+            await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
+        Assert.Null(backend.TryGetStored(onSource));
+        Assert.Equal(9002, backend.TryGetStored(onOldCopy)?.ChannelId);
+    }
+
+    [Fact]
+    public async Task Reconcile_ShutdownDuringCancel_StillRemovesTheOwnerRowAndWritesTheAuditEntry()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        using var shutdown = new CancellationTokenSource();
+        var backend = new FakeDispatcharrServer { OnDeleted = shutdown.Cancel };
+        var resolver = new StubProviderChannelResolver((_, _, _) => ProviderChannelResolution.Denied);
+        using var factory = CreateFactory(backend.HandleAsync, clock, CreateCatalog("alpha", 101), resolver);
+        await EnableUserAsync(factory, "42", "alice", "alpha");
+        await SetUserProviderListAsync(factory, "42", BluefireOnly);
+        var ownerStore = factory.Services.GetRequiredService<IRecordingOwnerStore>();
+        var start = clock.GetUtcNow().AddMinutes(3);
+        var id = backend.SeedRecording(101, start, start.AddHours(1), title: "Denied Match");
+        await ownerStore.AddRecordingOwnerAsync($"alpha:{id}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 101);
+
+        await factory.Services.GetRequiredService<DvrService>().ReconcileLimitedRecordingsAsync("alpha", shutdown.Token);
+
+        Assert.True(shutdown.IsCancellationRequested);
+        Assert.Null(backend.TryGetStored(id));
+        Assert.Null(await ownerStore.FindUserRecordingAsync($"alpha:{id}", "42", "alpha"));
+        Assert.Single(
+            await factory.Services.GetRequiredService<IGatewayStore>().ListAuditAsync(),
+            a => a.Action == DvrService.ProviderCancelAuditAction);
+    }
+
+    [Theory]
+    [InlineData("copy missing", 10, true)]
+    [InlineData("unavailable", 10, true)]
+    [InlineData("move fails", 10, true)]
+    [InlineData("list fails", 10, true)]
+    [InlineData("copy missing", 20, false)]
+    [InlineData("no allowed stream", 10, false)]
+    public async Task HostedService_RunsAgainShortly_OnlyWhileARecordingThatStartsSoonIsUnsettled(
+        string problem,
+        int startsInMinutes,
+        bool expectRetry)
+    {
+        var clock = new ProviderListHarness.ManualClock(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        var broken = true;
+        var backend = new FakeDispatcharrServer
+        {
+            OnListRecordingsAsync = _ => broken && problem == "list fails"
+                ? throw new HttpRequestException("synthetic failure")
+                : Task.CompletedTask,
+        };
+        var copy = ProviderChannelResolution.Copy(9001, "20");
+        var resolver = new StubProviderChannelResolver((_, _, _) => (broken ? problem : "") switch
+        {
+            "copy missing" => ProviderChannelResolution.DeniedUntilCopied,
+            "unavailable" => ProviderChannelResolution.TemporarilyUnavailable,
+            "no allowed stream" => ProviderChannelResolution.Denied,
+            _ => copy,
+        });
+        using var factory = CreateFactory(backend.HandleAsync, clock, CreateCatalog("alpha", 101), resolver);
+        await EnableUserAsync(factory, "42", "alice", "alpha");
+        await SetUserProviderListAsync(factory, "42", BluefireOnly);
+        var hostedService = factory.Services.GetRequiredService<ProviderRecordingReconcileService>();
+
+        async Task<int> PassesAsync(TimeSpan advance)
+        {
+            clock.Advance(advance);
+            await hostedService.WaitUntilIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            return backend.ObservedRequests.Count(r => r is { Method: "GET", Path: "/api/channels/recordings/" });
+        }
+
+        // A limited user without recordings costs nothing.
+        var timers = clock.TimerCount;
+        hostedService.RequestReconcile("alpha");
+        Assert.Equal(0, await PassesAsync(TimeSpan.Zero));
+        Assert.Equal(timers, clock.TimerCount);
+
+        var start = clock.GetUtcNow().AddMinutes(startsInMinutes);
+        var id = backend.SeedRecording(101, start, start.AddHours(1), title: "Starts Soon");
+        await factory.Services.GetRequiredService<IRecordingOwnerStore>()
+            .AddRecordingOwnerAsync($"alpha:{id}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 101);
+        backend.FailPatchForRecordingId = problem == "move fails" ? id : null;
+
+        // However many passes were asked for, one timer is left.
+        hostedService.RequestReconcile("alpha");
+        await PassesAsync(TimeSpan.Zero);
+        hostedService.RequestReconcile("alpha");
+        var passes = await PassesAsync(TimeSpan.Zero);
+        Assert.Equal(timers + (expectRetry ? 1 : 0), clock.TimerCount);
+        Assert.Equal(passes, await PassesAsync(TimeSpan.FromSeconds(20)));
+        Assert.Equal(passes + (expectRetry ? 1 : 0), await PassesAsync(TimeSpan.FromSeconds(10)));
+        if (!expectRetry)
+        {
+            return;
+        }
+
+        broken = false;
+        backend.FailPatchForRecordingId = null;
+        Assert.Equal(passes + 2, await PassesAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal(9001, backend.TryGetStored(id)?.ChannelId);
+        Assert.Equal(timers, clock.TimerCount);
     }
 
     public void Dispose()
@@ -1040,6 +1178,10 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         public ConcurrentQueue<(int RecordingId, string RawBody)> ObservedPatchBodies { get; } = new();
         public int? FailPatchForRecordingId { get; set; }
         public Action? OnListRecordings { get; set; }
+        public Action? OnDeleted { get; set; }
+
+        /// <summary>The M3U accounts of each channel's streams; other channels do not exist.</summary>
+        public ConcurrentDictionary<int, int[]> ChannelAccounts { get; } = new();
         public Func<CancellationToken, Task>? OnListRecordingsAsync { get; set; }
 
         public int SeedRecording(
@@ -1108,6 +1250,18 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
                 return JsonResponse(HttpStatusCode.OK, list);
             }
 
+            if (path.StartsWith("/api/channels/channels/", StringComparison.Ordinal)
+                && int.TryParse(path.Split('/')[4], NumberStyles.None, CultureInfo.InvariantCulture, out var channelId)
+                && ChannelAccounts.TryGetValue(channelId, out var accounts))
+            {
+                return JsonResponse(HttpStatusCode.OK, new
+                {
+                    id = channelId,
+                    channel_number = channelId,
+                    streams = accounts.Select((account, i) => new { id = (channelId * 10) + i, m3u_account = account }),
+                });
+            }
+
             if (path.StartsWith("/api/channels/recordings/", StringComparison.Ordinal))
             {
                 var rest = path["/api/channels/recordings/".Length..];
@@ -1168,12 +1322,14 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
 
                     if (request.Method == HttpMethod.Delete)
                     {
+                        bool removed;
                         lock (_gate)
                         {
-                            return _recordings.Remove(id)
-                                ? new HttpResponseMessage(HttpStatusCode.NoContent)
-                                : new HttpResponseMessage(HttpStatusCode.NotFound);
+                            removed = _recordings.Remove(id);
                         }
+
+                        OnDeleted?.Invoke();
+                        return new HttpResponseMessage(removed ? HttpStatusCode.NoContent : HttpStatusCode.NotFound);
                     }
                 }
             }

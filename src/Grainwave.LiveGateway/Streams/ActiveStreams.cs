@@ -681,9 +681,7 @@ public sealed class ActiveStreamRegistry : IDisposable
         {
             foreach (var reg in userRegs.Values)
             {
-                if (!reg.Unregistered
-                    && reg.ResolvedUpstreamChannelId == upstreamChannelId
-                    && string.Equals(reg.ResolvedBackendId, backendId, StringComparison.Ordinal))
+                if (IsOnUpstreamLocked(reg, backendId, upstreamChannelId))
                 {
                     return true;
                 }
@@ -735,6 +733,43 @@ public sealed class ActiveStreamRegistry : IDisposable
         Cancel(target);
         return true;
     }
+
+    /// <summary>
+    /// Cancels every live stream (slotted or unslotted, <c>.ts</c> or HLS) on
+    /// <paramref name="backendId"/> that plays from <paramref name="upstreamChannelId"/>.
+    /// </summary>
+    /// <returns>How many streams were cancelled by this call.</returns>
+    internal int CancelUpstreamChannel(string backendId, int upstreamChannelId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+
+        List<StreamRegistration> cancelled;
+        lock (_gate)
+        {
+            cancelled =
+            [
+                .. _byUser.Values.Concat(_unslottedByUser.Values)
+                    .SelectMany(static registrations => registrations.Values)
+                    .Where(registration => !registration.IsCancellationRequested
+                        && IsOnUpstreamLocked(registration, backendId, upstreamChannelId)),
+            ];
+        }
+
+        foreach (var registration in cancelled)
+        {
+            Cancel(registration);
+        }
+
+        return cancelled.Count;
+    }
+
+    private static bool IsOnUpstreamLocked(
+        StreamRegistration registration,
+        string backendId,
+        int upstreamChannelId) =>
+        !registration.Unregistered
+        && registration.ResolvedUpstreamChannelId == upstreamChannelId
+        && string.Equals(registration.ResolvedBackendId, backendId, StringComparison.Ordinal);
 
     private static void CollectSourceCandidatesLocked(
         Dictionary<string, Dictionary<Guid, StreamRegistration>> table,

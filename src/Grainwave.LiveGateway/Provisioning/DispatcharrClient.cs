@@ -2421,7 +2421,8 @@ public sealed class DispatcharrClient : IDispatcharrClient
             effectiveName,
             effectiveLogoId,
             effectiveStreamProfileId,
-            streamIds);
+            streamIds,
+            raw.HiddenFromOutput);
     }
 
     private static DispatcharrChannelProfile MapRequiredChannelProfile(
@@ -2557,6 +2558,9 @@ public sealed class DispatcharrClient : IDispatcharrClient
 
         [JsonPropertyName("effective_stream_profile_id")]
         public int? EffectiveStreamProfileId { get; set; }
+
+        [JsonPropertyName("hidden_from_output")]
+        public bool? HiddenFromOutput { get; set; }
 
         [JsonPropertyName("streams")]
         public List<int?>? Streams { get; set; }

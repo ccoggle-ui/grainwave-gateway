@@ -73,9 +73,9 @@ public interface IProviderListRecordingCheck
 {
     /// <summary>
     /// Returns the recordings that cannot follow the user to <paramref name="proposedEffectiveList"/>:
-    /// one that is running on a channel the list would not use, one whose channel has no allowed
-    /// stream, and one that starts soon while its copy does not exist yet. Other scheduled
-    /// recordings are moved by the recording reconciler, and removing a list never conflicts
+    /// one that is running, or about to start, on a channel the list would not use, one whose
+    /// channel has no allowed stream, and one that starts soon while its copy does not exist yet.
+    /// Other scheduled recordings are moved by the recording reconciler, and removing a list never conflicts
     /// because a recording on a copy still works. The caller holds the user's
     /// <see cref="Endpoints.UserAdminLockProvider"/> lock so that no recording is created meanwhile.
     /// </summary>
@@ -112,5 +112,11 @@ public sealed record LimitedRecordingReconcileResult(
     int InProgressMismatched,
     int Failed)
 {
+    /// <summary>
+    /// A recording that starts soon could not be judged or moved, or waits for its copy, so the
+    /// next index refresh may be too late for it.
+    /// </summary>
+    public bool RetrySoon { get; init; }
+
     public static LimitedRecordingReconcileResult Empty { get; } = new(0, 0, 0, 0, 0);
 }

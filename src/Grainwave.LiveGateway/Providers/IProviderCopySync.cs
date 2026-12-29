@@ -17,6 +17,12 @@ public interface IProviderCopySync
     event EventHandler<ProviderListProfileChangedEventArgs>? ListProfileChanged;
 
     /// <summary>
+    /// Raised when a run changed which copies are handed out: once copies were found unusable and
+    /// retired, and at the end of the run. Recordings may have to move.
+    /// </summary>
+    event EventHandler<ProviderCopiesChangedEventArgs>? CopiesChanged;
+
+    /// <summary>
     /// Asks for a run on <paramref name="backendId"/>. Requests made while a run is going on are
     /// combined into one more run; a request during a back-off waits until it ends.
     /// </summary>
@@ -31,6 +37,8 @@ public sealed record ProviderListProfileChangedEventArgs(
     ProviderList List,
     int? PreviousProfileId,
     int ProfileId);
+
+public sealed record ProviderCopiesChangedEventArgs(string BackendId);
 
 /// <param name="Pending">A run is queued or going on.</param>
 /// <param name="LastRunAtUtc">When the last run ended, whether it succeeded or not.</param>
