@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using Grainwave.LiveGateway.Backends;
+
 namespace Grainwave.LiveGateway.Provisioning;
 
 /// <summary>
@@ -29,7 +31,8 @@ public sealed record DispatcharrEnsureUserRequest(
     int StreamLimit,
     int? ExistingDispatcharrUserId,
     string? ExistingDispatcharrUsername,
-    bool HasExistingCredentials);
+    bool HasExistingCredentials,
+    ProviderList? EffectiveProviderList = null);
 
 public sealed record DispatcharrProvisionedAccount(
     int DispatcharrUserId,

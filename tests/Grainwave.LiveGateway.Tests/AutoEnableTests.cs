@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Dapper;
 using Grainwave.LiveGateway.Auth;
+using Grainwave.LiveGateway.Backends;
 using Grainwave.LiveGateway.Endpoints;
 using Grainwave.LiveGateway.Provisioning;
 using Grainwave.LiveGateway.Storage;
@@ -790,6 +791,122 @@ public sealed class AutoEnableTests : IDisposable
         Assert.Equal(1, provisioner.DisableCalls);
         Assert.Null(await store.FindUserAsync("102"));
         Assert.Empty(await store.ListPendingBackendRevocationsAsync("102"));
+    }
+
+    [Fact]
+    public async Task AutoEnable_WithLimitedDefaultGroup_PassesGroupProviderListToProvisioner()
+    {
+        var providersBackendsFile = Path.Combine(_tempDir, "backends-with-providers.json");
+        File.WriteAllText(
+            providersBackendsFile,
+            """
+            [
+              {
+                "id": "main",
+                "name": "Primary Dispatcharr",
+                "baseUrl": "http://127.0.0.1:19191",
+                "adminApiKeyFile": "/secrets/synthetic-admin-key",
+                "channelProfileId": 1,
+                "providers": [
+                  {"id": "bluefire", "name": "BlueFire", "m3uAccountIds": [4]},
+                  {"id": "xtream", "name": "Xtream Live", "m3uAccountIds": [2]}
+                ]
+              }
+            ]
+            """);
+
+        var provisioner = new FakeProvisioner();
+        using var factory = CreateFactory(provisioner, backendsFile: providersBackendsFile);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        using var user101Client = CreateClientForPort(factory, PublicPort, User101Token);
+
+        string groupId;
+        using (var createGroup = await adminClient.PostAsJsonAsync(
+                   "/admin/api/groups",
+                   new { name = "BlueFire Only", streamLimit = 2 }))
+        {
+            Assert.Equal(HttpStatusCode.Created, createGroup.StatusCode);
+            using var doc = JsonDocument.Parse(await createGroup.Content.ReadAsStringAsync());
+            groupId = doc.RootElement.GetProperty("id").GetString()!;
+        }
+
+        var expectedList = ProviderList.Create(["bluefire", "xtream"]);
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        await store.SetGroupProviderListAsync(new SetGroupProviderListCommand(groupId, expectedList, "admin"));
+
+        using (var settings = await adminClient.PutAsJsonAsync(
+                   "/admin/api/settings",
+                   new
+                   {
+                       autoEnable = true,
+                       defaultStreamLimit = 2,
+                       defaultBackendId = "main",
+                       defaultGroupId = groupId,
+                       autoEnableAfterSiloUserId = 100,
+                   }))
+        {
+            Assert.Equal(HttpStatusCode.OK, settings.StatusCode);
+        }
+
+        using (var me = await user101Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+        }
+
+        Assert.Equal(1, provisioner.EnsureCalls);
+        Assert.Equal(expectedList, provisioner.LastEnsureRequest?.EffectiveProviderList);
+
+        var row = await store.FindUserAsync("101");
+        Assert.NotNull(row);
+        Assert.Equal(groupId, row!.GroupId);
+        Assert.Equal(expectedList, row.EffectiveProviderList);
+    }
+
+    [Fact]
+    public async Task AutoEnable_WithLimitedDefaultGroupOnBackendWithoutProviders_Fails503BeforeAnyWrite()
+    {
+        var provisioner = new FakeProvisioner();
+        using var factory = CreateFactory(provisioner);
+        using var adminClient = CreateClientForPort(factory, AdminPort, AdminToken);
+        using var user101Client = CreateClientForPort(factory, PublicPort, User101Token);
+
+        string groupId;
+        using (var createGroup = await adminClient.PostAsJsonAsync(
+                   "/admin/api/groups",
+                   new { name = "Limited Group", streamLimit = 2 }))
+        {
+            Assert.Equal(HttpStatusCode.Created, createGroup.StatusCode);
+            using var doc = JsonDocument.Parse(await createGroup.Content.ReadAsStringAsync());
+            groupId = doc.RootElement.GetProperty("id").GetString()!;
+        }
+
+        var store = factory.Services.GetRequiredService<IGatewayStore>();
+        await store.SetGroupProviderListAsync(
+            new SetGroupProviderListCommand(groupId, ProviderList.Create(["bluefire"]), "admin"));
+
+        using (var settings = await adminClient.PutAsJsonAsync(
+                   "/admin/api/settings",
+                   new
+                   {
+                       autoEnable = true,
+                       defaultStreamLimit = 2,
+                       defaultBackendId = "main",
+                       defaultGroupId = groupId,
+                       autoEnableAfterSiloUserId = 100,
+                   }))
+        {
+            Assert.Equal(HttpStatusCode.OK, settings.StatusCode);
+        }
+
+        using (var me = await user101Client.GetAsync(MePath))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, me.StatusCode);
+            Assert.Equal(GatewayProblemCodes.BackendUnavailable, await ReadProblemCodeAsync(me));
+        }
+
+        Assert.Equal(0, provisioner.EnsureCalls);
+        Assert.Null(await store.FindUserAsync("101"));
+        Assert.Empty(await store.ListPendingBackendRevocationsAsync("101"));
     }
 
     public void Dispose()

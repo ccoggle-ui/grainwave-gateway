@@ -167,6 +167,41 @@ public static class ProviderChannelResolver
     }
 
     /// <summary>
+    /// Computes the set of all Dispatcharr upstream channel ids (sources that resolve to
+    /// themselves plus active copy channel ids) allowed by <paramref name="effectiveList"/>
+    /// against one stream-index snapshot and active copy index.
+    /// </summary>
+    public static FrozenSet<int> GetAllowedUpstreamChannelIds(
+        IReadOnlyList<DispatcharrProviderConfig>? backendProviders,
+        ProviderList effectiveList,
+        ChannelStreamIndexSnapshot? snapshot,
+        ProviderCopyIndex? activeCopies = null)
+    {
+        ArgumentNullException.ThrowIfNull(effectiveList);
+
+        if (snapshot is null
+            || !TryBuildAccountPriorityMap(backendProviders, effectiveList, out var accountPriority))
+        {
+            return FrozenSet<int>.Empty;
+        }
+
+        var copies = activeCopies ?? ProviderCopyIndex.Empty;
+        HashSet<int>? allowed = null;
+
+        foreach (var (sourceChannelId, channel) in snapshot.Channels)
+        {
+            var resolution = ResolveEvaluated(EvaluateChannel(channel, accountPriority), sourceChannelId, copies);
+            if (resolution.IsAllowed && resolution.UpstreamChannelId is int upstreamChannelId)
+            {
+                allowed ??= [];
+                allowed.Add(upstreamChannelId);
+            }
+        }
+
+        return allowed is null ? FrozenSet<int>.Empty : allowed.ToFrozenSet();
+    }
+
+    /// <summary>
     /// Computes the copies required for <paramref name="effectiveList"/> across one snapshot:
     /// every channel that has at least one allowed stream and cannot resolve directly to the
     /// source (because streams were filtered/reordered or the channel is 7000-7999).

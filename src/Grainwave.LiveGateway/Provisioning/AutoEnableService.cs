@@ -174,6 +174,55 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                 : AutoEnableResult.NotEnabled();
         }
 
+        StreamGroupSummary? defaultGroup = null;
+        if (settings.DefaultGroupId is not null)
+        {
+            defaultGroup = await _store.FindGroupAsync(settings.DefaultGroupId, cancellationToken);
+            if (defaultGroup is null)
+            {
+                InvalidateSettingsCache();
+                settings = await _store.GetSettingsAsync(cancellationToken);
+                if (!settings.AutoEnable)
+                {
+                    return AutoEnableResult.NotEnabled();
+                }
+
+                if (numericId <= settings.AutoEnableAfterSiloUserId)
+                {
+                    StoreNegative(NegativeCacheKey(settings.AutoEnableAfterSiloUserId, siloUserId));
+                    return AutoEnableResult.NotEnabled();
+                }
+
+                backend = TryResolveDefaultBackend(settings, siloUserId);
+                if (backend is null)
+                {
+                    return AutoEnableResult.NotEnabled();
+                }
+
+                if (settings.DefaultGroupId is not null)
+                {
+                    defaultGroup = await _store.FindGroupAsync(settings.DefaultGroupId, cancellationToken);
+                    if (defaultGroup is null)
+                    {
+                        return AutoEnableResult.BackendUnavailable();
+                    }
+                }
+            }
+        }
+
+        var effectiveProviderList = ProviderList.ResolveEffective(
+            userList: null,
+            defaultGroup?.ProviderList);
+        if (effectiveProviderList is not null && backend.Providers is not { Count: > 0 })
+        {
+            _logger.LogWarning(
+                "Auto-enable failed for Silo user {SiloUserId}: default group {GroupId} sets a provider list, but backend {BackendId} does not configure providers",
+                siloUserId,
+                settings.DefaultGroupId ?? "(none)",
+                backend.Id);
+            return AutoEnableResult.BackendUnavailable();
+        }
+
         // Once inside the lock and committed to provisioning, decouple remote work from
         // RequestAborted with a bounded timeout linked to host shutdown so client aborts
         // cannot interrupt CreateUser/GenerateApiKey or roll back a successful provision.
@@ -243,7 +292,8 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                     settings.DefaultStreamLimit,
                     ExistingDispatcharrUserId: null,
                     ExistingDispatcharrUsername: null,
-                    HasExistingCredentials: false),
+                    HasExistingCredentials: false,
+                    EffectiveProviderList: effectiveProviderList),
                 backend,
                 provisioningToken);
         }
@@ -354,6 +404,45 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                         provisioned,
                         backend);
                     return AutoEnableResult.NotEnabled();
+                }
+
+                var refreshedGroup = refreshedSettings.DefaultGroupId is not null
+                    ? await _store.FindGroupAsync(refreshedSettings.DefaultGroupId, CancellationToken.None)
+                    : null;
+                if (refreshedSettings.DefaultGroupId is not null && refreshedGroup is null)
+                {
+                    _logger.LogWarning(
+                        "Auto-enable commit retry for Silo user {SiloUserId} failed because refreshed default group {GroupId} does not exist; rolling back Dispatcharr user {DispatcharrUserId}",
+                        siloUserId,
+                        refreshedSettings.DefaultGroupId,
+                        provisioned.DispatcharrUserId);
+                    await TryRollbackProvisionedUserAsync(
+                        _store,
+                        _provisioner,
+                        _logger,
+                        siloUserId,
+                        provisioned,
+                        backend);
+                    return AutoEnableResult.BackendUnavailable();
+                }
+
+                var refreshedProviderList = ProviderList.ResolveEffective(
+                    userList: null,
+                    refreshedGroup?.ProviderList);
+                if (!Equals(refreshedProviderList, effectiveProviderList))
+                {
+                    _logger.LogWarning(
+                        "Default group changed provider list while auto-enabling Silo user {SiloUserId}; rolling back Dispatcharr user {DispatcharrUserId}",
+                        siloUserId,
+                        provisioned.DispatcharrUserId);
+                    await TryRollbackProvisionedUserAsync(
+                        _store,
+                        _provisioner,
+                        _logger,
+                        siloUserId,
+                        provisioned,
+                        backend);
+                    return AutoEnableResult.BackendUnavailable();
                 }
 
                 _logger.LogWarning(

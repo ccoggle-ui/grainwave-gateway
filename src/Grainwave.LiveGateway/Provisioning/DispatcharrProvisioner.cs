@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using Grainwave.LiveGateway.Providers;
 using Microsoft.Extensions.Logging;
 
 namespace Grainwave.LiveGateway.Provisioning;
@@ -22,13 +23,16 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
 
     private readonly IDispatcharrClient _client;
     private readonly ILogger<DispatcharrProvisioner> _logger;
+    private readonly IProviderProfileService? _providerProfiles;
 
     public DispatcharrProvisioner(
         IDispatcharrClient client,
-        ILogger<DispatcharrProvisioner> logger)
+        ILogger<DispatcharrProvisioner> logger,
+        IProviderProfileService? providerProfiles = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _providerProfiles = providerProfiles;
     }
 
     public async Task<DispatcharrProvisionedAccount> EnsureUserAsync(
@@ -48,7 +52,7 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
                 onBeforeRemoteWrite: () => remoteWriteAttempted = true,
                 cancellationToken);
         }
-        catch (DispatcharrClientException ex)
+        catch (Exception ex) when (ex is DispatcharrClientException or ProviderProfileUnavailableException)
         {
             throw new ProvisionerUnavailableException(
                 ex.Message,
@@ -79,6 +83,8 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
                 remoteWriteAttempted: false);
         }
 
+        var targetProfileId = await ResolveTargetProfileIdAsync(user, backend, cancellationToken);
+
         var existingRemote = await _client.GetUserByUsernameAsync(backend, expectedUsername, cancellationToken);
         if (existingRemote is null)
         {
@@ -92,7 +98,7 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
                     expectedUsername,
                     password,
                     StandardUserLevel,
-                    [backend.ChannelProfileId],
+                    [targetProfileId],
                     user.StreamLimit,
                     xcPassword,
                     DvrAccess: "none"),
@@ -158,7 +164,7 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
 
         if (user.HasExistingCredentials && HasRemoteCredentials(existingRemote))
         {
-            if (NeedsMetadataSync(existingRemote, backend, user.StreamLimit))
+            if (NeedsMetadataSync(existingRemote, targetProfileId, user.StreamLimit))
             {
                 onBeforeRemoteWrite();
                 var synced = await _client.UpdateUserAsync(
@@ -166,7 +172,7 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
                     existingRemoteId,
                     new DispatcharrUpdateUserRequest(
                         UserLevel: StandardUserLevel,
-                        ChannelProfiles: [backend.ChannelProfileId],
+                        ChannelProfiles: [targetProfileId],
                         StreamLimit: user.StreamLimit,
                         CustomProperties: new Dictionary<string, object?>
                         {
@@ -206,7 +212,7 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
             existingRemoteId,
             new DispatcharrUpdateUserRequest(
                 UserLevel: StandardUserLevel,
-                ChannelProfiles: [backend.ChannelProfileId],
+                ChannelProfiles: [targetProfileId],
                 StreamLimit: user.StreamLimit,
                 CustomProperties: new Dictionary<string, object?>
                 {
@@ -587,9 +593,48 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
         }
     }
 
+    private async Task<int> ResolveTargetProfileIdAsync(
+        DispatcharrEnsureUserRequest user,
+        DispatcharrBackendConfig backend,
+        CancellationToken cancellationToken)
+    {
+        if (user.EffectiveProviderList is null)
+        {
+            return backend.ChannelProfileId;
+        }
+
+        if (backend.Providers is not { Count: > 0 })
+        {
+            throw new ProvisionerUnavailableException(
+                $"Dispatcharr backend '{backend.Id}' does not configure providers for a limited user.",
+                remoteWriteAttempted: false);
+        }
+
+        if (_providerProfiles is null)
+        {
+            throw new ProvisionerUnavailableException(
+                $"Provider profile service is not configured for backend '{backend.Id}'.",
+                remoteWriteAttempted: false);
+        }
+
+        var profileId = await _providerProfiles.EnsureProfileAsync(
+            backend,
+            user.EffectiveProviderList,
+            cancellationToken);
+
+        if (profileId <= 0)
+        {
+            throw new ProvisionerUnavailableException(
+                $"Provider profile service returned an invalid profile id {profileId} for backend '{backend.Id}'.",
+                remoteWriteAttempted: false);
+        }
+
+        return profileId;
+    }
+
     private static bool NeedsMetadataSync(
         DispatcharrUser remote,
-        DispatcharrBackendConfig backend,
+        int desiredProfileId,
         int desiredStreamLimit)
     {
         if (remote.UserLevel != StandardUserLevel || remote.StreamLimit != desiredStreamLimit)
@@ -605,7 +650,7 @@ public sealed partial class DispatcharrProvisioner : IDispatcharrProvisioner
         var profiles = remote.ChannelProfiles;
         return profiles is null
                || profiles.Count != 1
-               || profiles[0] != backend.ChannelProfileId;
+               || profiles[0] != desiredProfileId;
     }
 
     [GeneratedRegex("^[A-Za-z0-9._@-]+$")]

@@ -308,13 +308,16 @@ public static class AdminEndpoints
                 GatewayProblemCodes.PreconditionFailed);
         }
 
-        if (request.HasGroupId
-            && normalizedGroupId is not null
-            && await store.FindGroupAsync(normalizedGroupId, cancellationToken) is null)
+        StreamGroupSummary? targetGroup = null;
+        if (request.HasGroupId && normalizedGroupId is not null)
         {
-            return GatewayProblem.Result(
-                StatusCodes.Status400BadRequest,
-                GatewayProblemCodes.GroupNotFound);
+            targetGroup = await store.FindGroupAsync(normalizedGroupId, cancellationToken);
+            if (targetGroup is null)
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status400BadRequest,
+                    GatewayProblemCodes.GroupNotFound);
+            }
         }
 
         if (request.Enabled)
@@ -330,6 +333,23 @@ public static class AdminEndpoints
                     StatusCodes.Status400BadRequest,
                     GatewayProblemCodes.UnknownBackend);
             }
+
+            var targetGroupProviderList = request.HasGroupId
+                ? targetGroup?.ProviderList
+                : existing?.GroupProviderList;
+            var effectiveProviderList = ProviderList.ResolveEffective(
+                existing?.ProviderList,
+                targetGroupProviderList);
+
+            if (effectiveProviderList is not null && backend.Providers is not { Count: > 0 })
+            {
+                return GatewayProblem.Result(
+                    StatusCodes.Status400BadRequest,
+                    GatewayProblemCodes.InvalidRequest);
+            }
+
+            var providerListChanged = existing is not null
+                && !Equals(effectiveProviderList, existing.EffectiveProviderList);
 
             var isBackendSwitch = existing is not null
                 && !string.IsNullOrWhiteSpace(existing.BackendId)
@@ -364,7 +384,8 @@ public static class AdminEndpoints
 
             if (!isBackendSwitch)
             {
-                if (existing is { Enabled: true }
+                if (!providerListChanged
+                    && existing is { Enabled: true }
                     && hasExistingCredentials
                     && existingDispatcharrUserId is int existingDaUserId
                     && !string.IsNullOrWhiteSpace(existingDispatcharrUsername)
@@ -422,7 +443,8 @@ public static class AdminEndpoints
                                     effectiveStreamLimit,
                                     existingDaUserId,
                                     existingDispatcharrUsername,
-                                    HasExistingCredentials: true),
+                                    HasExistingCredentials: true,
+                                    EffectiveProviderList: effectiveProviderList),
                                 backend,
                                 cancellationToken);
 
@@ -551,7 +573,8 @@ public static class AdminEndpoints
                         effectiveStreamLimit,
                         existingDispatcharrUserId,
                         existingDispatcharrUsername,
-                        hasExistingCredentials),
+                        hasExistingCredentials,
+                        EffectiveProviderList: effectiveProviderList),
                     backend,
                     cancellationToken);
             }
