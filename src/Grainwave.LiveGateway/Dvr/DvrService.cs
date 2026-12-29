@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using Grainwave.LiveGateway.Auth;
 using Grainwave.LiveGateway.Backends;
@@ -58,9 +61,16 @@ public sealed class DvrService(
     IOptions<DvrOptions> options,
     TimeProvider clock,
     ILogger<DvrService> logger,
-    ActiveStreamRegistry? activeStreams = null)
+    ActiveStreamRegistry? activeStreams = null,
+    IGatewayStore? gatewayStore = null)
 {
     private const int MaxPaddingMinutes = 60;
+    internal static readonly TimeSpan CancelLeadTime = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan MinPatchLeadTime = TimeSpan.FromSeconds(30);
+    internal const string ProviderCancelAuditActor = "system";
+    internal const string ProviderCancelAuditAction = "recording.provider_cancelled";
+
+    private readonly ConcurrentDictionary<string, byte> _loggedInProgressMismatches = new(StringComparer.Ordinal);
 
     public async Task<DvrResult<IReadOnlyList<RecordingDto>>> ListAsync(
         LiveTvUser user,
@@ -537,6 +547,8 @@ public sealed class DvrService(
             return DvrOperationStatus.NotFound;
         }
 
+        await using var userLock = await userLocks.AcquireAsync(user.SiloUserId, cancellationToken);
+
         var owner = await ownerStore.FindUserRecordingAsync(
             recordingId.Trim(),
             user.SiloUserId,
@@ -820,6 +832,464 @@ public sealed class DvrService(
         return UpstreamChannelRecordingUsage.None;
     }
 
+    /// <summary>
+    /// Keeps scheduled recordings owned by limited users on <paramref name="backendId"/>
+    /// pointed at an upstream channel allowed by each owner's effective provider list.
+    /// Moves mismatched recordings to their resolved channel (copy or source), cancels
+    /// recordings that remain denied within 5 minutes of their actual start, and logs
+    /// mismatched in-progress or imminent (&lt;30s) recordings once without modifying them.
+    /// </summary>
+    public async Task<LimitedRecordingReconcileResult> ReconcileLimitedRecordingsAsync(
+        string backendId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+
+        var backend = backendRegistry.Find(backendId);
+        if (backend is null)
+        {
+            return LimitedRecordingReconcileResult.Empty;
+        }
+
+        var ownedRows = await ownerStore.ListLimitedUserRecordingsForBackendAsync(backend.Id, cancellationToken);
+        if (ownedRows.Count == 0)
+        {
+            PruneLoggedInProgressMismatches(backend.Id, activeKeys: null);
+            return LimitedRecordingReconcileResult.Empty;
+        }
+
+        // List the backend's recordings once without holding any per-user lock.
+        IReadOnlyList<DispatcharrRecording> backendRecordings;
+        try
+        {
+            backendRecordings = await dispatcharrClient.ListRecordingsAsync(backend, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (IsTransientBackendFailure(ex))
+        {
+            logger.LogWarning(
+                "Failed to list Dispatcharr recordings during provider reconciliation on backend {BackendId}: {ErrorType}",
+                backend.Id,
+                ex.GetType().Name);
+            return LimitedRecordingReconcileResult.Empty;
+        }
+
+        var ownedById = new Dictionary<int, LimitedUserRecordingOwner>(ownedRows.Count);
+        foreach (var row in ownedRows)
+        {
+            ownedById[row.Owner.DispatcharrRecordingId] = row;
+        }
+
+        var activeKeys = new HashSet<string>(StringComparer.Ordinal);
+        var candidates = new List<ReconcileCandidate>();
+        var moved = 0;
+        var cancelled = 0;
+        var deferred = 0;
+        var inProgressMismatched = 0;
+        var failed = 0;
+
+        foreach (var rec in backendRecordings)
+        {
+            if (!ownedById.TryGetValue(rec.Id, out var limitedOwner))
+            {
+                continue;
+            }
+
+            var now = clock.GetUtcNow();
+            var status = ClassifyStatus(rec, now);
+            if (status is not (RecordingStatuses.Scheduled or RecordingStatuses.InProgress))
+            {
+                continue;
+            }
+
+            activeKeys.Add(limitedOwner.Owner.RecordingKey);
+
+            try
+            {
+                var sourceChannelId = ResolveSourceChannelId(limitedOwner.Owner, rec);
+                var snapshotResolution = await providerResolver.ResolveFromSnapshotAsync(
+                    backend.Id,
+                    limitedOwner.EffectiveProviderList,
+                    sourceChannelId,
+                    cancellationToken);
+
+                if (snapshotResolution.Status == ProviderResolutionStatus.TemporarilyUnavailable)
+                {
+                    continue;
+                }
+
+                if (snapshotResolution.Status == ProviderResolutionStatus.Allowed
+                    && snapshotResolution.UpstreamChannelId == rec.ChannelId)
+                {
+                    _loggedInProgressMismatches.TryRemove(limitedOwner.Owner.RecordingKey, out _);
+                    continue;
+                }
+
+                var timeUntilStart = rec.StartTime - now;
+                var treatAsInProgress = status == RecordingStatuses.InProgress
+                    || timeUntilStart < MinPatchLeadTime;
+
+                if (treatAsInProgress && _loggedInProgressMismatches.ContainsKey(limitedOwner.Owner.RecordingKey))
+                {
+                    inProgressMismatched++;
+                    continue;
+                }
+
+                if (!treatAsInProgress
+                    && snapshotResolution.Status == ProviderResolutionStatus.Denied
+                    && timeUntilStart > CancelLeadTime)
+                {
+                    deferred++;
+                    continue;
+                }
+
+                candidates.Add(new ReconcileCandidate(limitedOwner, rec, sourceChannelId));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                logger.LogWarning(
+                    "Failed to evaluate recording {RecordingKey} on backend {BackendId} during provider reconciliation: {ErrorType}",
+                    limitedOwner.Owner.RecordingKey,
+                    backend.Id,
+                    ex.GetType().Name);
+            }
+        }
+
+        PruneLoggedInProgressMismatches(backend.Id, activeKeys);
+
+        if (candidates.Count == 0)
+        {
+            return new LimitedRecordingReconcileResult(moved, cancelled, deferred, inProgressMismatched, failed);
+        }
+
+        var catalogSnapshot = catalog.GetSnapshot(backend.Id);
+        foreach (var candidate in candidates)
+        {
+            try
+            {
+                var outcome = await ReconcileCandidateUnderLockAsync(
+                    backend,
+                    candidate,
+                    catalogSnapshot,
+                    cancellationToken);
+                switch (outcome)
+                {
+                    case ReconcileItemOutcome.Moved:
+                        moved++;
+                        break;
+                    case ReconcileItemOutcome.Cancelled:
+                        cancelled++;
+                        break;
+                    case ReconcileItemOutcome.Deferred:
+                        deferred++;
+                        break;
+                    case ReconcileItemOutcome.InProgressMismatched:
+                        inProgressMismatched++;
+                        break;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                logger.LogWarning(
+                    "Failed to reconcile recording {RecordingKey} for user {SiloUserId} on backend {BackendId}: {ErrorType}",
+                    candidate.LimitedOwner.Owner.RecordingKey,
+                    candidate.LimitedOwner.Owner.SiloUserId,
+                    backend.Id,
+                    ex.GetType().Name);
+            }
+        }
+
+        return new LimitedRecordingReconcileResult(moved, cancelled, deferred, inProgressMismatched, failed);
+    }
+
+    private async Task<ReconcileItemOutcome> ReconcileCandidateUnderLockAsync(
+        DispatcharrBackendConfig backend,
+        ReconcileCandidate candidate,
+        ChannelCatalogSnapshot? catalogSnapshot,
+        CancellationToken cancellationToken)
+    {
+        var initialOwner = candidate.LimitedOwner.Owner;
+        var initialRec = candidate.InitialRecording;
+
+        await using var userLock = await userLocks.AcquireAsync(initialOwner.SiloUserId, cancellationToken);
+
+        var currentUser = await userStore.FindAsync(initialOwner.SiloUserId, cancellationToken);
+        if (currentUser is null
+            || !currentUser.Enabled
+            || !string.Equals(currentUser.BackendId, backend.Id, StringComparison.Ordinal)
+            || currentUser.EffectiveProviderList is not { } currentList)
+        {
+            _loggedInProgressMismatches.TryRemove(initialOwner.RecordingKey, out _);
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        var currentOwner = await ownerStore.FindUserRecordingAsync(
+            initialOwner.RecordingKey,
+            initialOwner.SiloUserId,
+            backend.Id,
+            cancellationToken);
+        if (currentOwner is null)
+        {
+            _loggedInProgressMismatches.TryRemove(initialOwner.RecordingKey, out _);
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        var currentRec = await dispatcharrClient.GetRecordingAsync(
+            backend,
+            currentOwner.DispatcharrRecordingId,
+            cancellationToken);
+        if (currentRec is null)
+        {
+            _loggedInProgressMismatches.TryRemove(initialOwner.RecordingKey, out _);
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        var currentSourceChannelId = ResolveSourceChannelId(currentOwner, currentRec);
+        if (currentRec.ChannelId != initialRec.ChannelId
+            || currentRec.StartTime != initialRec.StartTime
+            || currentRec.EndTime != initialRec.EndTime
+            || currentSourceChannelId != candidate.SourceChannelId)
+        {
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        var now = clock.GetUtcNow();
+        var currentStatus = ClassifyStatus(currentRec, now);
+        if (currentStatus is not (RecordingStatuses.Scheduled or RecordingStatuses.InProgress))
+        {
+            _loggedInProgressMismatches.TryRemove(initialOwner.RecordingKey, out _);
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        var fresh = await providerResolver.ResolveFreshAsync(
+            backend.Id,
+            currentList,
+            currentSourceChannelId,
+            cancellationToken);
+
+        if (fresh.Status == ProviderResolutionStatus.TemporarilyUnavailable)
+        {
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        if (fresh.Status == ProviderResolutionStatus.Allowed
+            && fresh.UpstreamChannelId == currentRec.ChannelId)
+        {
+            _loggedInProgressMismatches.TryRemove(initialOwner.RecordingKey, out _);
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        now = clock.GetUtcNow();
+        currentStatus = ClassifyStatus(currentRec, now);
+        if (currentStatus is not (RecordingStatuses.Scheduled or RecordingStatuses.InProgress))
+        {
+            _loggedInProgressMismatches.TryRemove(initialOwner.RecordingKey, out _);
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        var timeUntilStart = currentRec.StartTime - now;
+        var treatAsInProgress = currentStatus == RecordingStatuses.InProgress
+            || timeUntilStart < MinPatchLeadTime;
+
+        if (treatAsInProgress)
+        {
+            LogInProgressMismatchOnce(backend.Id, currentOwner, currentRec, currentSourceChannelId, fresh);
+            return ReconcileItemOutcome.InProgressMismatched;
+        }
+
+        if (fresh.Status == ProviderResolutionStatus.Allowed
+            && fresh.UpstreamChannelId is { } targetChannelId
+            && targetChannelId > 0)
+        {
+            // Legacy pre-010 rows have NULL source_channel_id; backfill it before moving off the
+            // source channel so apps and later reconciliations never see a copy id as the source.
+            if (currentOwner.SourceChannelId is null)
+            {
+                await ownerStore.SetRecordingSourceChannelIdIfNullAsync(
+                    currentOwner.RecordingKey,
+                    currentOwner.SiloUserId,
+                    backend.Id,
+                    currentSourceChannelId,
+                    cancellationToken);
+            }
+
+            try
+            {
+                await dispatcharrClient.UpdateRecordingChannelAsync(
+                    backend,
+                    currentRec.Id,
+                    targetChannelId,
+                    currentRec.StartTime,
+                    currentRec.EndTime,
+                    cancellationToken);
+            }
+            catch (DispatcharrClientException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                _loggedInProgressMismatches.TryRemove(currentOwner.RecordingKey, out _);
+                return ReconcileItemOutcome.Skipped;
+            }
+
+            _loggedInProgressMismatches.TryRemove(currentOwner.RecordingKey, out _);
+            logger.LogInformation(
+                "Moved scheduled recording {RecordingKey} for user {SiloUserId} on backend {BackendId} from channel {OldChannelId} to {NewChannelId} (source channel {SourceChannelId})",
+                currentOwner.RecordingKey,
+                currentOwner.SiloUserId,
+                backend.Id,
+                currentRec.ChannelId,
+                targetChannelId,
+                currentSourceChannelId);
+            return ReconcileItemOutcome.Moved;
+        }
+
+        if (timeUntilStart > CancelLeadTime)
+        {
+            return ReconcileItemOutcome.Deferred;
+        }
+
+        var deleted = await dispatcharrClient.DeleteRecordingAsync(backend, currentRec.Id, cancellationToken);
+        await ownerStore.DeleteRecordingOwnerAsync(
+            currentOwner.RecordingKey,
+            currentOwner.SiloUserId,
+            backend.Id,
+            cancellationToken);
+        activeStreams?.CancelRecording(currentOwner.SiloUserId, currentOwner.DispatcharrRecordingId);
+        _loggedInProgressMismatches.TryRemove(currentOwner.RecordingKey, out _);
+
+        if (!deleted)
+        {
+            return ReconcileItemOutcome.Skipped;
+        }
+
+        string? channelName = null;
+        if (catalogSnapshot is not null
+            && catalogSnapshot.TryGetChannel(currentSourceChannelId, out var channel)
+            && channel is not null)
+        {
+            channelName = channel.Name;
+        }
+
+        var auditTarget = FormatProviderCancelAuditTarget(
+            currentOwner.RecordingKey,
+            currentUser,
+            currentRec.Title,
+            currentSourceChannelId,
+            channelName);
+
+        if (gatewayStore is not null)
+        {
+            try
+            {
+                await gatewayStore.RecordAuditAsync(
+                    ProviderCancelAuditActor,
+                    ProviderCancelAuditAction,
+                    auditTarget,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(
+                    "Failed to record audit entry for provider-cancelled recording {RecordingKey} on backend {BackendId}: {ErrorType}",
+                    currentOwner.RecordingKey,
+                    backend.Id,
+                    ex.GetType().Name);
+            }
+        }
+
+        logger.LogWarning(
+            "Cancelled scheduled recording {RecordingKey} for user {SiloUserId} on backend {BackendId} on channel {UpstreamChannelId} (source channel {SourceChannelId}, title {Title}, reason: provider_denied)",
+            currentOwner.RecordingKey,
+            currentOwner.SiloUserId,
+            backend.Id,
+            currentRec.ChannelId,
+            currentSourceChannelId,
+            currentRec.Title ?? "(untitled)");
+        return ReconcileItemOutcome.Cancelled;
+    }
+
+    private void LogInProgressMismatchOnce(
+        string backendId,
+        RecordingOwnerRecord owner,
+        DispatcharrRecording recording,
+        int sourceChannelId,
+        ProviderChannelResolution resolution)
+    {
+        if (!_loggedInProgressMismatches.TryAdd(owner.RecordingKey, 0))
+        {
+            return;
+        }
+
+        var reason = resolution.Status == ProviderResolutionStatus.Denied
+            ? "provider_denied"
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"expected_channel_{resolution.UpstreamChannelId}");
+
+        logger.LogWarning(
+            "Leaving in-progress or imminent recording {RecordingKey} for user {SiloUserId} on backend {BackendId} untouched on channel {UpstreamChannelId} (source channel {SourceChannelId}, title {Title}, reason: {Reason})",
+            owner.RecordingKey,
+            owner.SiloUserId,
+            backendId,
+            recording.ChannelId,
+            sourceChannelId,
+            recording.Title ?? "(untitled)",
+            reason);
+    }
+
+    private void PruneLoggedInProgressMismatches(string backendId, HashSet<string>? activeKeys)
+    {
+        var prefix = backendId + ":";
+        foreach (var key in _loggedInProgressMismatches.Keys)
+        {
+            if (key.StartsWith(prefix, StringComparison.Ordinal)
+                && (activeKeys is null || !activeKeys.Contains(key)))
+            {
+                _loggedInProgressMismatches.TryRemove(key, out _);
+            }
+        }
+    }
+
+    private static string FormatProviderCancelAuditTarget(
+        string recordingKey,
+        LiveTvUser user,
+        string? title,
+        int sourceChannelId,
+        string? channelName)
+    {
+        var userLabel = string.IsNullOrWhiteSpace(user.Username)
+            ? user.SiloUserId
+            : $"{SanitizeAuditFragment(user.Username)} ({user.SiloUserId})";
+        var titleLabel = string.IsNullOrWhiteSpace(title)
+            ? "(untitled)"
+            : SanitizeAuditFragment(title);
+        var channelLabel = string.IsNullOrWhiteSpace(channelName)
+            ? sourceChannelId.ToString(CultureInfo.InvariantCulture)
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{sourceChannelId} ({SanitizeAuditFragment(channelName)})");
+
+        return $"{recordingKey} (user={userLabel}, title={titleLabel}, channel={channelLabel}, reason=provider_denied)";
+    }
+
+    private static string SanitizeAuditFragment(string value) =>
+        value.Trim().ReplaceLineEndings(" ");
+
     private async Task<DvrResult<ResolvedRecordingWindow>> TryResolveWindowAsync(
         string backendId,
         CreateRecordingRequest request,
@@ -1029,4 +1499,18 @@ public sealed class DvrService(
         string? Title,
         string? SubTitle,
         string? Description);
+
+    private sealed record ReconcileCandidate(
+        LimitedUserRecordingOwner LimitedOwner,
+        DispatcharrRecording InitialRecording,
+        int SourceChannelId);
+
+    private enum ReconcileItemOutcome
+    {
+        Skipped,
+        Moved,
+        Cancelled,
+        Deferred,
+        InProgressMismatched,
+    }
 }

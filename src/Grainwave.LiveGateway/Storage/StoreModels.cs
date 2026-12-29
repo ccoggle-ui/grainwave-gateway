@@ -486,6 +486,11 @@ public sealed record RecordingOwnerRecord(
     int? PadEndMinutes = null,
     int? SourceChannelId = null);
 
+public sealed record LimitedUserRecordingOwner(
+    RecordingOwnerRecord Owner,
+    string Username,
+    ProviderList EffectiveProviderList);
+
 /// <summary>
 /// Per-user DVR recording ownership persisted in the SQLite <c>recordings_owner</c> table.
 /// Every lookup is scoped to the caller's <c>silo_user_id</c> and <c>backend_id</c>.
@@ -496,6 +501,11 @@ public interface IRecordingOwnerStore
         string siloUserId,
         string backendId,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<LimitedUserRecordingOwner>> ListLimitedUserRecordingsForBackendAsync(
+        string backendId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<LimitedUserRecordingOwner>>([]);
 
     Task<RecordingOwnerRecord?> FindUserRecordingAsync(
         string recordingKey,
@@ -545,6 +555,14 @@ public interface IRecordingOwnerStore
             padStartMinutes,
             padEndMinutes,
             cancellationToken);
+
+    Task<bool> SetRecordingSourceChannelIdIfNullAsync(
+        string recordingKey,
+        string siloUserId,
+        string backendId,
+        int sourceChannelId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
 
     Task<bool> DeleteRecordingOwnerAsync(
         string recordingKey,
