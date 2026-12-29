@@ -1045,6 +1045,33 @@ public sealed class DispatcharrClient : IDispatcharrClient
         return result;
     }
 
+    public async Task<IReadOnlySet<int>> ListRecordedChannelIdsAsync(
+        DispatcharrBackendConfig backend,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+
+        var rawList = await ReadAllPagesAsync<RawDispatcharrRecording?>(
+            backend,
+            "api/channels/recordings/",
+            "ListRecordedChannelIds",
+            cancellationToken);
+
+        var channelIds = new HashSet<int>();
+        foreach (var raw in rawList)
+        {
+            if (raw is not { Channel: > 0 })
+            {
+                throw new DispatcharrClientException(
+                    $"Dispatcharr backend '{backend.Id}' returned a recording without a readable channel for ListRecordedChannelIds.");
+            }
+
+            channelIds.Add(raw.Channel);
+        }
+
+        return channelIds;
+    }
+
     public async Task<DispatcharrRecording?> GetRecordingAsync(
         DispatcharrBackendConfig backend,
         int recordingId,

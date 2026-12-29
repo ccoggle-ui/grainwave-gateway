@@ -68,6 +68,15 @@ public interface IDispatcharrClient
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("DVR recordings are not implemented by this client.");
 
+    /// <summary>
+    /// The channels that any recording belongs to, whatever its status. Unlike
+    /// <see cref="ListRecordingsAsync"/> it fails when a recording has no readable channel.
+    /// </summary>
+    async Task<IReadOnlySet<int>> ListRecordedChannelIdsAsync(
+        DispatcharrBackendConfig backend,
+        CancellationToken cancellationToken = default) =>
+        (await ListRecordingsAsync(backend, cancellationToken)).Select(static recording => recording.ChannelId).ToHashSet();
+
     Task<DispatcharrRecording?> GetRecordingAsync(
         DispatcharrBackendConfig backend,
         int recordingId,

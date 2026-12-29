@@ -833,15 +833,14 @@ public sealed class ProviderCopySyncService : BackgroundService, IProviderCopySy
     /// The channels any recording refers to, whatever its status or owner, or null when they
     /// cannot be read and every copy must be kept. One read covers all candidates of a run.
     /// </summary>
-    private async Task<HashSet<int>?> ReadRecordedChannelIdsAsync(
+    private async Task<IReadOnlySet<int>?> ReadRecordedChannelIdsAsync(
         BackendState state,
         SyncRun run,
         CancellationToken cancellationToken)
     {
         try
         {
-            var recordings = await _client.ListRecordingsAsync(state.Backend, cancellationToken);
-            return recordings.Select(static recording => recording.ChannelId).ToHashSet();
+            return await _client.ListRecordedChannelIdsAsync(state.Backend, cancellationToken);
         }
         catch (Exception ex) when (!IsCancellation(ex, cancellationToken))
         {

@@ -42,6 +42,18 @@ public sealed class DispatcharrCopyProfileClientTests : IDisposable
     }
 
     [Fact]
+    public async Task ListRecordedChannelIds_CountsUnreadableTimesAndFailsWithoutAChannel()
+    {
+        var handler = new StubHttpHandler();
+        handler.Enqueue(HttpStatusCode.OK, """[{"id":1,"channel":9001,"start_time":"not a time"},{"id":2,"channel":9001},{"id":3,"channel":9002}]""");
+        handler.Enqueue(HttpStatusCode.OK, """[{"id":1,"channel":9001},{"id":2}]""");
+        var (client, _) = CreateClient(handler);
+
+        Assert.Equal([9001, 9002], (await client.ListRecordedChannelIdsAsync(_backend)).Order());
+        await Assert.ThrowsAsync<DispatcharrClientException>(() => client.ListRecordedChannelIdsAsync(_backend));
+    }
+
+    [Fact]
     public async Task ListHiddenChannels_PagesAndParsesOrderedStreamIdsWithoutIncludeStreams()
     {
         var handler = new StubHttpHandler();
