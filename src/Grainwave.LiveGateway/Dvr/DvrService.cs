@@ -878,21 +878,19 @@ public sealed class DvrService(
             try
             {
                 var sourceChannelId = ResolveSourceChannelId(limitedOwner.Owner, rec);
-                var resolution = await providerResolver.ResolveFromSnapshotAsync(
-                    backend.Id,
-                    limitedOwner.EffectiveProviderList,
-                    sourceChannelId,
-                    cancellationToken);
-                if (resolution.Status == ProviderResolutionStatus.TemporarilyUnavailable
-                    && !hasStarted
-                    && timeUntilStart <= CancelLeadTime)
-                {
-                    resolution = await providerResolver.ResolveFreshAsync(
+
+                // The index can be minutes old, too old for a recording that is about to start.
+                var resolution = !hasStarted && timeUntilStart <= CancelLeadTime
+                    ? await providerResolver.ResolveFreshAsync(
+                        backend.Id,
+                        limitedOwner.EffectiveProviderList,
+                        sourceChannelId,
+                        cancellationToken)
+                    : await providerResolver.ResolveFromSnapshotAsync(
                         backend.Id,
                         limitedOwner.EffectiveProviderList,
                         sourceChannelId,
                         cancellationToken);
-                }
 
                 if (resolution.Status == ProviderResolutionStatus.TemporarilyUnavailable)
                 {
@@ -1244,6 +1242,8 @@ public sealed class DvrService(
     {
         var channel = await dispatcharrClient.GetChannelWithStreamsAsync(backend, channelId, cancellationToken);
         return channel is null
+            // Teamarr can still change the streams of its channels during the recording.
+            || ProviderChannelResolver.IsTeamarrChannelNumber(channel.EffectiveChannelNumber)
             || ProviderChannelResolver.HasDisallowedStream(
                 effectiveList,
                 backend.Providers,

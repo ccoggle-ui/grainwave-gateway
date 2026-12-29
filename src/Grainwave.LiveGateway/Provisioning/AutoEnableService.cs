@@ -168,7 +168,8 @@ public sealed class AutoEnableService : IAutoEnableService, IDisposable
                     ? await _userLocks.AcquireAsync([lockedGroupId], [siloUserId], cancellationToken)
                     : await _userLocks.AcquireAsync(siloUserId, cancellationToken);
 
-                settings = await GetSettingsCachedAsync(cancellationToken);
+                // Not from the cache: it can still hold the previous default group.
+                settings = await _store.GetSettingsAsync(cancellationToken);
                 if (!settings.AutoEnable)
                 {
                     return AutoEnableResult.NotEnabled();

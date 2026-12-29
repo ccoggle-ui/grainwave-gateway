@@ -288,7 +288,7 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         Assert.Null(await ownerStore.FindUserRecordingAsync($"alpha:{recId}", "42", "alpha"));
 
         // Fresh check was performed before deleting.
-        Assert.Single(resolver.FreshCalls);
+        Assert.Equal(2, resolver.FreshCalls.Count);
 
         // Audit entry recorded with actor "system", user, title, channel, and reason.
         var audit = Assert.Single(
@@ -856,17 +856,49 @@ public sealed class ProviderRecordingReconcilerTests : IDisposable
         var onOldCopy = backend.SeedRecording(9002, start, start.AddHours(1), title: "On Older Copy");
         await ownerStore.AddRecordingOwnerAsync($"alpha:{onOldCopy}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 102);
 
-        var waiting = LimitedRecordingReconcileResult.Empty with { Deferred = 2, RetrySoon = true };
+        // Its streams are allowed now, but Teamarr can change them during the recording.
+        backend.ChannelAccounts[7001] = [4];
+        var onTeamarr = backend.SeedRecording(7001, start, start.AddHours(1), title: "On Teamarr Channel");
+        await ownerStore.AddRecordingOwnerAsync($"alpha:{onTeamarr}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 7001);
+
+        var waiting = LimitedRecordingReconcileResult.Empty with { Deferred = 3, RetrySoon = true };
         Assert.Equal(waiting, await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
         clock.Advance(TimeSpan.FromSeconds(170));
         Assert.Equal(waiting, await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
 
         clock.Advance(TimeSpan.FromSeconds(20));
         Assert.Equal(
-            LimitedRecordingReconcileResult.Empty with { Cancelled = 1, InProgressMismatched = 1 },
+            LimitedRecordingReconcileResult.Empty with { Cancelled = 2, InProgressMismatched = 1 },
             await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
         Assert.Null(backend.TryGetStored(onSource));
+        Assert.Null(backend.TryGetStored(onTeamarr));
         Assert.Equal(9002, backend.TryGetStored(onOldCopy)?.ChannelId);
+    }
+
+    [Fact]
+    public async Task Reconcile_IndexStillShowsTheOldStreams_MovesARecordingThatIsAboutToStart()
+    {
+        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        var backend = new FakeDispatcharrServer();
+        var resolver = new StubProviderChannelResolver(
+            onSnapshot: (_, _, channelId) => ProviderChannelResolution.Source(channelId),
+            onFresh: (_, _, _) => ProviderChannelResolution.Copy(9001, "20"));
+        using var factory = CreateFactory(backend.HandleAsync, clock, CreateCatalog("alpha", 101), resolver);
+        await EnableUserAsync(factory, "42", "alice", "alpha");
+        await SetUserProviderListAsync(factory, "42", BluefireOnly);
+        var dvrService = factory.Services.GetRequiredService<DvrService>();
+        var start = clock.GetUtcNow().AddMinutes(6);
+        var id = backend.SeedRecording(101, start, start.AddHours(1), title: "Starts Soon");
+        await factory.Services.GetRequiredService<IRecordingOwnerStore>()
+            .AddRecordingOwnerAsync($"alpha:{id}", "alpha", "42", start, start.AddHours(1), 0, 0, sourceChannelId: 101);
+
+        Assert.Equal(LimitedRecordingReconcileResult.Empty, await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
+        clock.Advance(TimeSpan.FromMinutes(2));
+
+        Assert.Equal(
+            LimitedRecordingReconcileResult.Empty with { Moved = 1 },
+            await dvrService.ReconcileLimitedRecordingsAsync("alpha"));
+        Assert.Equal(9001, backend.TryGetStored(id)?.ChannelId);
     }
 
     [Fact]

@@ -1201,18 +1201,9 @@ public sealed class AutoEnableTests : IDisposable
             await Task.Delay(100);
             Assert.False(autoEnableTask.IsCompleted);
 
-            // Switch default group from g1 to g2 while auto-enable is waiting on g1's lock.
-            using var updated = await adminClient.PutAsJsonAsync(
-                "/admin/api/settings",
-                new
-                {
-                    autoEnable = true,
-                    defaultStreamLimit = 2,
-                    defaultBackendId = "main",
-                    defaultGroupId = g2.Id,
-                    autoEnableAfterSiloUserId = 100,
-                }).WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+            // Switch default group from g1 to g2 while auto-enable is waiting on g1's lock. Written straight
+            // to the store, so the cached settings still name g1.
+            await store.UpdateSettingsAsync(new UpdateGatewaySettingsCommand(true, 2, "main", g2.Id, 100, "admin"));
         }
 
         var result = await autoEnableTask.WaitAsync(TimeSpan.FromSeconds(5));
