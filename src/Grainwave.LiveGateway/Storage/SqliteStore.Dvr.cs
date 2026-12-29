@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System.Globalization;
 using Dapper;
+using Grainwave.LiveGateway.Backends;
 
 namespace Grainwave.LiveGateway.Storage;
 
@@ -77,6 +78,64 @@ public sealed partial class SqliteStore
             {
                 result.Add(MapRecordingOwner(row, dispatcharrId));
             }
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<LimitedUserRecordingOwner>> ListLimitedUserRecordingsForBackendAsync(
+        string backendId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+
+        await using var connection = await OpenReadyConnectionAsync(cancellationToken);
+        var rows = await connection.QueryAsync<LimitedRecordingOwnerRow>(
+            new CommandDefinition(
+                """
+                SELECT r.dispatcharr_recording_id AS RecordingKey,
+                       r.backend_id               AS BackendId,
+                       r.silo_user_id             AS SiloUserId,
+                       r.programme_start          AS ProgrammeStart,
+                       r.programme_end            AS ProgrammeEnd,
+                       r.pad_start_minutes        AS PadStartMinutes,
+                       r.pad_end_minutes          AS PadEndMinutes,
+                       r.source_channel_id        AS SourceChannelId,
+                       u.username                 AS Username,
+                       u.provider_list            AS ProviderList,
+                       g.provider_list            AS GroupProviderList
+                FROM recordings_owner r
+                INNER JOIN users u ON u.silo_user_id = r.silo_user_id
+                LEFT JOIN stream_groups g ON g.id = u.group_id
+                WHERE r.backend_id = @BackendId
+                  AND u.backend_id = @BackendId
+                  AND u.enabled <> 0
+                  AND (u.provider_list IS NOT NULL OR g.provider_list IS NOT NULL)
+                ORDER BY r.silo_user_id ASC, r.rowid ASC;
+                """,
+                new { BackendId = backendId },
+                cancellationToken: cancellationToken));
+
+        var result = new List<LimitedUserRecordingOwner>();
+        foreach (var row in rows)
+        {
+            if (!TryExtractDispatcharrId(row.RecordingKey, row.BackendId, out var dispatcharrId))
+            {
+                continue;
+            }
+
+            var effectiveList = ProviderList.ResolveEffective(
+                ProviderList.ParseStored(row.ProviderList),
+                ProviderList.ParseStored(row.GroupProviderList));
+            if (effectiveList is null)
+            {
+                continue;
+            }
+
+            result.Add(new LimitedUserRecordingOwner(
+                MapRecordingOwner(row, dispatcharrId),
+                row.Username,
+                effectiveList));
         }
 
         return result;
@@ -250,6 +309,41 @@ public sealed partial class SqliteStore
         return affected > 0;
     }
 
+    public async Task<bool> SetRecordingSourceChannelIdIfNullAsync(
+        string recordingKey,
+        string siloUserId,
+        string backendId,
+        int sourceChannelId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(recordingKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(siloUserId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(backendId);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sourceChannelId, 0);
+
+        await using var connection = await OpenReadyConnectionAsync(cancellationToken);
+        var affected = await connection.ExecuteAsync(
+            new CommandDefinition(
+                """
+                UPDATE recordings_owner
+                SET source_channel_id = @SourceChannelId
+                WHERE dispatcharr_recording_id = @RecordingKey
+                  AND silo_user_id = @SiloUserId
+                  AND backend_id = @BackendId
+                  AND source_channel_id IS NULL;
+                """,
+                new
+                {
+                    RecordingKey = recordingKey,
+                    SiloUserId = siloUserId,
+                    BackendId = backendId,
+                    SourceChannelId = sourceChannelId,
+                },
+                cancellationToken: cancellationToken));
+
+        return affected > 0;
+    }
+
     private static RecordingOwnerRecord MapRecordingOwner(RecordingOwnerRow row, int dispatcharrId) =>
         new(
             row.RecordingKey,
@@ -287,7 +381,7 @@ public sealed partial class SqliteStore
             && dispatcharrId > 0;
     }
 
-    private sealed class RecordingOwnerRow
+    private class RecordingOwnerRow
     {
         public string RecordingKey { get; init; } = string.Empty;
         public string BackendId { get; init; } = string.Empty;
@@ -297,5 +391,12 @@ public sealed partial class SqliteStore
         public int? PadStartMinutes { get; init; }
         public int? PadEndMinutes { get; init; }
         public int? SourceChannelId { get; init; }
+    }
+
+    private sealed class LimitedRecordingOwnerRow : RecordingOwnerRow
+    {
+        public string Username { get; init; } = string.Empty;
+        public string? ProviderList { get; init; }
+        public string? GroupProviderList { get; init; }
     }
 }

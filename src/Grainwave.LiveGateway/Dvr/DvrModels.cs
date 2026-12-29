@@ -91,3 +91,13 @@ public enum UpstreamChannelRecordingUsage
     InUse,
     Unknown,
 }
+
+public sealed record LimitedRecordingReconcileResult(
+    int Moved,
+    int Cancelled,
+    int Deferred,
+    int InProgressMismatched,
+    int Failed)
+{
+    public static LimitedRecordingReconcileResult Empty { get; } = new(0, 0, 0, 0, 0);
+}
